@@ -1,0 +1,143 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using SplitScreen.Core;
+
+namespace SplitScreen.App.Native;
+
+/// <summary>Opérations sur les fenêtres des autres applications.</summary>
+internal static class WindowOps
+{
+    private static readonly uint OwnPid = (uint)Environment.ProcessId;
+    private static readonly Dictionary<uint, string> ProcessNames = new();
+
+    public static string ProcessName(nint hwnd)
+    {
+        Win32.GetWindowThreadProcessId(hwnd, out uint pid);
+        if (ProcessNames.TryGetValue(pid, out var name)) return name;
+        if (ProcessNames.Count > 512) ProcessNames.Clear();
+        name = "";
+        nint h = Win32.OpenProcess(Win32.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h != 0)
+        {
+            try
+            {
+                var sb = new StringBuilder(1024);
+                int size = sb.Capacity;
+                if (Win32.QueryFullProcessImageName(h, 0, sb, ref size)) name = Path.GetFileName(sb.ToString());
+            }
+            finally { Win32.CloseHandle(h); }
+        }
+        return ProcessNames[pid] = name;
+    }
+
+    public static bool IsOwnProcess(nint hwnd)
+    {
+        Win32.GetWindowThreadProcessId(hwnd, out uint pid);
+        return pid == OwnPid;
+    }
+
+    public static WindowFacts Facts(nint hwnd) => new(
+        Win32.ClassName(hwnd),
+        Win32.Title(hwnd),
+        ProcessName(hwnd),
+        Win32.Style(hwnd),
+        Win32.ExStyle(hwnd),
+        Win32.GetWindow(hwnd, Win32.GW_OWNER) != 0,
+        Win32.IsWindowVisible(hwnd),
+        Win32.IsCloaked(hwnd),
+        IsOwnProcess(hwnd));
+
+    public static bool IsTopLevel(nint hwnd) => hwnd != 0 && Win32.GetAncestor(hwnd, Win32.GA_ROOT) == hwnd;
+
+    /// <summary>Marges invisibles (fenêtre − partie visible) d'une fenêtre à l'état normal.</summary>
+    public static Thickness FrameMargins(nint hwnd)
+    {
+        var wr = Win32.WindowRect(hwnd);
+        var vr = Win32.VisibleRect(hwnd);
+        if (wr is null || vr is null) return default;
+        return Thickness.Between(wr.Value, vr.Value).ClampNonNegative();
+    }
+
+    /// <summary>Marges hors écran d'une fenêtre agrandie, calculées depuis les métriques système (repli).</summary>
+    public static Thickness DefaultMaxInset(nint hwnd, int dpi)
+    {
+        uint style = Win32.Style(hwnd);
+        uint d = (uint)dpi;
+        int pad = Win32.GetSystemMetricsForDpi(Win32.SM_CXPADDEDBORDER, d);
+        int cx, cy;
+        if ((style & WindowStyles.WS_THICKFRAME) != 0)
+        {
+            cx = Win32.GetSystemMetricsForDpi(Win32.SM_CXSIZEFRAME, d) + pad;
+            cy = Win32.GetSystemMetricsForDpi(Win32.SM_CYSIZEFRAME, d) + pad;
+        }
+        else if ((style & WindowStyles.WS_CAPTION) == WindowStyles.WS_CAPTION)
+        {
+            cx = Win32.GetSystemMetricsForDpi(Win32.SM_CXFIXEDFRAME, d) + pad;
+            cy = Win32.GetSystemMetricsForDpi(Win32.SM_CYFIXEDFRAME, d) + pad;
+        }
+        else return default;
+        return new Thickness(cx, cy, cx, cy);
+    }
+
+    /// <summary>Rectangle normal (restauré) d'après GetWindowPlacement, converti en coordonnées écran.</summary>
+    public static RectI? NormalRect(nint hwnd, MonitorInfo? primary)
+    {
+        var wp = new WINDOWPLACEMENT { length = Marshal.SizeOf<WINDOWPLACEMENT>() };
+        if (!Win32.GetWindowPlacement(hwnd, ref wp)) return null;
+        var r = wp.rcNormalPosition.ToRectI();
+        if ((Win32.ExStyle(hwnd) & WindowStyles.WS_EX_TOOLWINDOW) == 0 && primary is not null)
+            r = r.Offset(primary.WorkArea.Left - primary.Bounds.Left, primary.WorkArea.Top - primary.Bounds.Top);
+        return r;
+    }
+
+    public enum MoveResult { Ok, Failed, AccessDenied }
+
+    /// <summary>Applique un rectangle fenêtre exact (sans activer ni changer l'ordre Z).</summary>
+    public static MoveResult SetRect(nint hwnd, RectI r)
+    {
+        bool ok = Win32.SetWindowPos(hwnd, 0, r.Left, r.Top, r.Width, r.Height,
+            Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE | Win32.SWP_NOOWNERZORDER);
+        if (ok) return MoveResult.Ok;
+        return Marshal.GetLastWin32Error() == Win32.ERROR_ACCESS_DENIED ? MoveResult.AccessDenied : MoveResult.Failed;
+    }
+
+    /// <summary>
+    /// Place une fenêtre à l'état normal pour que sa partie visible couvre <paramref name="visible"/>.
+    /// Deux passes si le DPI change en route (les bordures invisibles dépendent du DPI).
+    /// </summary>
+    public static MoveResult PlaceVisible(nint hwnd, RectI visible)
+    {
+        if (Win32.IsIconic(hwnd) || Win32.IsZoomed(hwnd)) Win32.ShowWindow(hwnd, Win32.SW_RESTORE);
+        var margins = FrameMargins(hwnd);
+        var res = SetRect(hwnd, PlacementMath.WindowRectForVisible(visible, margins));
+        if (res != MoveResult.Ok) return res;
+        var after = FrameMargins(hwnd);
+        if (after != margins) res = SetRect(hwnd, PlacementMath.WindowRectForVisible(visible, after));
+        return res;
+    }
+
+    /// <summary>Fenêtres de premier niveau, de la plus haute à la plus basse dans l'ordre Z.</summary>
+    public static List<nint> TopLevelWindowsZOrder()
+    {
+        var list = new List<nint>();
+        Win32.EnumWindows((h, _) => { list.Add(h); return true; }, 0);
+        return list;
+    }
+
+    public static string Describe(nint hwnd)
+    {
+        try { return $"0x{hwnd:X} {ProcessName(hwnd)} « {Truncate(Win32.Title(hwnd), 40)} »"; }
+        catch { return $"0x{hwnd:X}"; }
+    }
+
+    private static string Truncate(string s, int n) => s.Length <= n ? s : s[..n] + "…";
+
+    public static bool IsProcessElevated()
+    {
+        using var id = System.Security.Principal.WindowsIdentity.GetCurrent();
+        return new System.Security.Principal.WindowsPrincipal(id).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+    }
+
+    public static void OpenWithShell(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+}

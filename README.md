@@ -1,0 +1,102 @@
+# SplitScreen
+
+Découpe chaque écran en **écrans virtuels** (zones) pour Windows 11 (x64). Une fenêtre agrandie ou en
+plein écran ne remplit que **sa zone**, et un raccourci bascule entre l'écran découpé et l'écran entier.
+
+## Installation
+
+1. Construire l'exécutable : `.\scripts\build.ps1` → `publish\SplitScreen.exe` (autonome, aucun runtime à installer).
+2. Lancer `SplitScreen.exe` : une icône apparaît dans la zone de notification.
+3. Facultatif : menu de l'icône → **Démarrer avec Windows**.
+
+Par défaut, chaque écran reçoit la disposition **4 quarts (2×2)**. On la change avec `Ctrl+Alt+Win+PgSuiv`
+ou depuis le menu de l'icône.
+
+## Raccourcis
+
+`Mod` = `Ctrl+Alt+Win`. Tous les raccourcis se modifient dans `config.json`.
+
+| Raccourci | Action |
+|---|---|
+| `Mod+Entrée` | **Zoom** : la fenêtre active passe en écran entier ; même raccourci = retour exact dans sa zone |
+| `Mod+Z` | **Bascule globale** : zones de l'écran actif suspendues (les fenêtres agrandies prennent tout l'écran) ↔ zones rétablies |
+| `Mod+←/→/↑/↓` | Envoyer la fenêtre active dans la zone voisine (y compris sur l'écran d'à côté) |
+| `Mod+1` … `Mod+9` | Envoyer la fenêtre active dans la zone n° |
+| `Mod+S` puis une flèche | Échanger la fenêtre active avec celle de la zone voisine |
+| `Mod+PgSuiv` / `Mod+PgPréc` | Disposition suivante / précédente sur l'écran actif |
+| `Mod+N` | Fenêtre suivante de la même zone (pile) |
+| `Mod+Espace` | Afficher les zones et leurs numéros (aussi : clic gauche sur l'icône) |
+
+**Souris** : glisser une fenêtre en maintenant `Maj` affiche les zones ; la relâcher la dépose dans la zone
+survolée. Ajouter `Ctrl` pendant le glisser étire la fenêtre sur toutes les zones entre la première et celle survolée.
+
+**Agrandir dans la zone** : bouton Agrandir, double-clic sur la barre de titre, `Win+↑` ou plein écran F11 :
+la fenêtre ne remplit que sa zone. « Restaurer » lui rend sa taille flottante d'avant.
+
+## Menu de l'icône
+
+- **Écran N** : choisir la disposition, suspendre les zones, ouvrir l'**éditeur**, montrer les zones.
+- **Espaces de travail** : enregistrer la position de toutes les fenêtres sous un nom (avec raccourci facultatif,
+  ex. `Mod+F1`) et la restaurer d'un coup.
+- **Règles par application** : « toujours ouvrir l'application active dans sa zone actuelle » ou « ne jamais la gérer ».
+- Agrandir dans la zone / Plein écran dans la zone (activables séparément), marge entre zones.
+- Démarrer avec Windows, démarrer en administrateur, configuration, journaux, pause, aide.
+
+## Éditeur de disposition
+
+Menu → *Écran N* → *Créer / modifier une disposition…* (ou `SplitScreen.exe --editor`).
+
+- clic : couper la zone verticalement · `Maj`+clic : horizontalement
+- glisser un trait : redimensionner (pas de 1 %, zone minimale 5 %)
+- clic droit : fusionner avec une zone voisine, ou tout réinitialiser · `Ctrl+Z` : annuler
+- **Enregistrer et appliquer** : la disposition est ajoutée à la liste et appliquée à l'écran.
+
+## Configuration
+
+`%APPDATA%\SplitScreen\config.json` (copie de secours `config.json.bak`), relue par *Configuration → Recharger*.
+
+| Clé | Rôle |
+|---|---|
+| `gap` | Marge entre zones en pixels à 100 % (mise à l'échelle par écran) |
+| `defaultLayoutId` | Disposition d'un écran jamais vu (`full`, `cols2`, `cols3`, `grid2x2`, `rows2`, `main-stack`, `center`, `grid3x2`) |
+| `maximizeInZone`, `fullscreenInZone` | Activer agrandir / plein écran dans la zone |
+| `resnapOnDisplayChange` | Replacer les fenêtres dans leurs zones après branchement/débranchement d'un écran |
+| `dragModifier` | Touche du glisser (`Shift`, `Ctrl` ou `Alt`) |
+| `hotkeys` | Action → combinaison (`"Ctrl+Alt+Win+Enter"`) ; chaîne vide = désactivé |
+| `monitorSets` | Disposition par écran, mémorisée **par configuration d'écrans** (dock/hors dock) |
+| `customLayouts` | Dispositions de l'éditeur (zones en coordonnées 0..1) |
+| `ignoredProcesses` | Exécutables jamais gérés, ex. `["obs64.exe"]` |
+| `rules` | `{ "process": "outlook.exe", "monitor": 2, "zones": [1], "maximize": true }` ou `"action": "Ignore"` |
+| `snapshots` | Espaces de travail enregistrés |
+
+Journaux : `%LOCALAPPDATA%\SplitScreen\logs\splitscreen.log` (1 Mo × 3). `--verbose` ajoute le détail.
+
+Ligne de commande : `--config <fichier>`, `--log-dir <dossier>`, `--verbose`, `--editor` (ouvre l'éditeur, y compris
+dans l'instance déjà lancée), `--exit` (ferme proprement l'instance lancée).
+
+## Limites connues
+
+- **Plein écran exclusif** (jeux DirectX/Vulkan) : non contraignable ; ignoré automatiquement.
+- **Fenêtres administrateur** : Windows interdit de les déplacer depuis une application normale. SplitScreen le
+  signale une fois ; menu → *Démarrer en administrateur* crée une tâche planifiée (confirmation UAC).
+- **Taille minimale** : une fenêtre plus grande que sa zone est centrée dans la zone (message à l'écran), sans boucle.
+- **Applications qui imposent leur taille** : après 6 corrections en 2 s, SplitScreen les laisse tranquilles 5 s.
+- Les fenêtres déjà agrandies au lancement de SplitScreen ne sont replacées qu'à leur prochain agrandissement.
+- Le raccourci `Ctrl+Alt+Win+Tab` est intercepté par Windows malgré un enregistrement réussi : il est refusé.
+- Notepad (Windows 11) agrandi dans une zone dépasse de 2 px à droite et en bas, comme lorsqu'il est agrandi
+  normalement (cadre propre à l'application).
+
+## Développement
+
+```
+SplitScreen.slnx
+src/SplitScreen.Core     cœur pur (géométrie, dispositions, voisinage, état, config) — testé
+src/SplitScreen.App      Win32, moteur, superpositions, icône, éditeur (WinForms)
+tests/SplitScreen.Core.Tests
+scripts/build.ps1        tests + publication autonome (-Smoke : + test de fumée)
+scripts/smoke-test.ps1   test sur le bureau réel : F2/F3/F4, glisser, CPU/mémoire
+scripts/app-test.ps1     agrandir-dans-la-zone sur Explorateur, Calculatrice, Notepad, Terminal
+```
+
+Voir [ARCHITECTURE.md](ARCHITECTURE.md). Les scripts de test manipulent une fenêtre de test et simulent
+clavier/souris pendant ~25 s : ne pas utiliser le PC pendant leur exécution.

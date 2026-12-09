@@ -1,0 +1,15 @@
+# SplitScreen — notes pour Claude
+
+## Scripts PowerShell (`scripts/*.ps1`, exécutés par Windows PowerShell 5.1)
+
+- **Encodage** : enregistrer les `.ps1` en UTF-8 **avec BOM**. Sans BOM, PS 5.1 les lit en ANSI et un `→`
+  devient `â†’`, dont le `’` est traité comme un guillemet → erreurs d'analyse trompeuses.
+- **Variables insensibles à la casse** : `$H` et `$h` sont la même variable. Ne jamais réutiliser un nom
+  qui ne diffère que par la casse (ex. `$h` = handle de fenêtre écrasé par `$H` = hauteur).
+- **SendInput** : la structure `INPUT` doit faire **40 octets** en x64 (l'union inclut `MOUSEINPUT`).
+  Une structure clavier seule (32 octets) fait échouer `SendInput` sans erreur visible.
+- **`$null` vers une méthode .NET** : un paramètre `string` reçoit `""`, pas `null`. Passer
+  `[NullString]::Value` (ex. `FindWindow([NullString]::Value, $titre)`).
+- **Pas d'accélérateur `[ushort]`** en PS 5.1 : écrire `[UInt16]` / `[UInt16[]]`.
+- **Alias prioritaires sur les fonctions** : une fonction `R` est masquée par l'alias `R` (`Invoke-History`).
+  Nommer les fonctions en `Verbe-Nom` (ex. `New-Rect`).

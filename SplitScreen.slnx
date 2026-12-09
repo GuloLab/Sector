@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SplitScreen.Core/SplitScreen.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SplitScreen.Core.Tests/SplitScreen.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,100 @@
+﻿<#
+.SYNOPSIS
+  Vérifie « agrandir dans la zone » sur de vraies applications (Explorateur, Calculatrice UWP, Notepad, Terminal…).
+.DESCRIPTION
+  Lance SplitScreen (config temporaire 2×2, marge 0), ouvre chaque application, place sa fenêtre en zone 1,
+  l'agrandit, vérifie que la partie visible couvre exactement la zone 1, puis ferme la fenêtre ouverte.
+  Seules les fenêtres créées par le script sont manipulées.
+#>
+param(
+    [string]$Exe = (Join-Path $PSScriptRoot '..\src\SplitScreen.App\bin\Release\net10.0-windows\SplitScreen.exe'),
+    [string[]]$Apps = @('explorer.exe', 'calc.exe', 'notepad.exe', 'wt.exe')
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class AT {
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; public override string ToString() { return "[" + L + "," + T + " " + (R - L) + "x" + (B - T) + "]"; } }
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int s);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder sb, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder sb, int n);
+    [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, uint f);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    public static List<IntPtr> AppWindows() {
+        var list = new List<IntPtr>();
+        EnumWindows((h, l) => { int c; if (IsWindowVisible(h) && GetWindow(h, 4) == IntPtr.Zero && !(DwmGetWindowAttribute(h, 14, out c, 4) == 0 && c != 0)) list.Add(h); return true; }, IntPtr.Zero);
+        return list;
+    }
+    public static string Cls(IntPtr h) { var sb = new StringBuilder(256); GetClassName(h, sb, 256); return sb.ToString(); }
+    public static string Title(IntPtr h) { var sb = new StringBuilder(256); GetWindowText(h, sb, 256); return sb.ToString(); }
+    public static RECT Vis(IntPtr h) { RECT r; if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) GetWindowRect(h, out r); return r; }
+    public static MONITORINFO Primary() { var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(mi); GetMonitorInfo(MonitorFromPoint(new POINT(), 1), ref mi); return mi; }
+}
+'@
+[void][AT]::SetThreadDpiAwarenessContext([IntPtr]-4)
+function Near($a, $b, $tol = 2) { [Math]::Abs($a.L - $b.L) -le $tol -and [Math]::Abs($a.T - $b.T) -le $tol -and [Math]::Abs($a.R - $b.R) -le $tol -and [Math]::Abs($a.B - $b.B) -le $tol }
+
+$Exe = (Resolve-Path $Exe).Path
+$work = Join-Path ([IO.Path]::GetTempPath()) ('splitscreen-apps-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force $work | Out-Null
+$cfg = Join-Path $work 'config.json'
+'{ "version": 1, "gap": 0, "defaultLayoutId": "grid2x2" }' | Set-Content -Encoding UTF8 $cfg
+$app = Start-Process $Exe -ArgumentList @('--config', "`"$cfg`"", '--log-dir', "`"$work`"") -PassThru
+Start-Sleep -Milliseconds 1500
+if ($app.HasExited) { throw "SplitScreen ne démarre pas (instance déjà lancée ?)" }
+
+$wa = ([AT]::Primary()).rcWork
+$z0 = New-Object AT+RECT
+$z0.L = $wa.L; $z0.T = $wa.T
+$z0.R = $wa.L + [int][Math]::Round(($wa.R - $wa.L) * 0.5, [MidpointRounding]::AwayFromZero)
+$z0.B = $wa.T + [int][Math]::Round(($wa.B - $wa.T) * 0.5, [MidpointRounding]::AwayFromZero)
+$rows = @()
+try {
+    foreach ($a in $Apps) {
+        if (-not (Get-Command $a -ErrorAction SilentlyContinue)) { $rows += [pscustomobject]@{ Application = $a; OK = '—'; Détail = 'non installée' }; continue }
+        $before = [AT]::AppWindows()
+        Start-Process $a | Out-Null
+        $h = [IntPtr]::Zero
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        while ($sw.ElapsedMilliseconds -lt 8000 -and $h -eq [IntPtr]::Zero) {
+            Start-Sleep -Milliseconds 200
+            $new = [AT]::AppWindows() | Where-Object { $before -notcontains $_ -and [AT]::Title($_) -ne '' }
+            if ($new) { $h = @($new)[0] }
+        }
+        if ($h -eq [IntPtr]::Zero) { $rows += [pscustomobject]@{ Application = $a; OK = $false; Détail = 'fenêtre introuvable' }; continue }
+        Start-Sleep -Milliseconds 1200 # laisser l'application finir son placement initial
+        $cls = [AT]::Cls($h)
+        [void][AT]::ShowWindow($h, 9)
+        [void][AT]::SetWindowPos($h, [IntPtr]::Zero, $wa.L + 80, $wa.T + 80, 900, 500, 0x14)
+        Start-Sleep -Milliseconds 400
+        [void][AT]::ShowWindow($h, 3)
+        $sw.Restart(); $ok = $false
+        while ($sw.ElapsedMilliseconds -lt 2000) { if ([AT]::IsZoomed($h) -and (Near ([AT]::Vis($h)) $z0)) { $ok = $true; break }; Start-Sleep -Milliseconds 5 }
+        $ms = $sw.ElapsedMilliseconds
+        Start-Sleep -Milliseconds 500
+        $stable = Near ([AT]::Vis($h)) $z0
+        $rows += [pscustomobject]@{ Application = "$a ($cls)"; OK = ($ok -and $stable); Détail = "visible $([AT]::Vis($h)) attendu $z0 en $ms ms, stable=$stable" }
+        [void][AT]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CLOSE
+        Start-Sleep -Milliseconds 600
+    }
+}
+finally {
+    & $Exe --exit | Out-Null
+    Start-Sleep -Milliseconds 800
+    if (-not $app.HasExited) { $app.Kill() }
+}
+$rows | Format-Table -AutoSize -Wrap | Out-String -Width 220 | Write-Host
+Write-Host "Journal : $(Join-Path $work 'splitscreen.log')"
