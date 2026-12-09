@@ -35,6 +35,11 @@ public static class AT {
     [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, uint f);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    public static int Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return (int)p; }
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    public static void Key(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
     public static List<IntPtr> AppWindows() {
         var list = new List<IntPtr>();
         EnumWindows((h, l) => { int c; if (IsWindowVisible(h) && GetWindow(h, 4) == IntPtr.Zero && !(DwmGetWindowAttribute(h, 14, out c, 4) == 0 && c != 0)) list.Add(h); return true; }, IntPtr.Zero);
@@ -47,6 +52,13 @@ public static class AT {
 }
 '@
 [void][AT]::SetThreadDpiAwarenessContext([IntPtr]-4)
+# Fenêtre appartenant à l'application lancée (une autre application peut ouvrir une fenêtre pendant le test).
+$owners = @{ 'explorer.exe' = 'explorer'; 'calc.exe' = 'ApplicationFrameHost|CalculatorApp'; 'wt.exe' = 'WindowsTerminal|OpenConsole' }
+function Test-Owner($h, $name) {
+    $proc = (Get-Process -Id ([AT]::Pid($h)) -ErrorAction SilentlyContinue).ProcessName
+    $want = $owners[$name]; if (-not $want) { $want = [regex]::Escape([IO.Path]::GetFileNameWithoutExtension($name)) }
+    return $proc -match "^($want)$"
+}
 function Near($a, $b, $tol = 2) { [Math]::Abs($a.L - $b.L) -le $tol -and [Math]::Abs($a.T - $b.T) -le $tol -and [Math]::Abs($a.R - $b.R) -le $tol -and [Math]::Abs($a.B - $b.B) -le $tol }
 
 $Exe = (Resolve-Path $Exe).Path
@@ -85,7 +97,7 @@ try {
         $sw = [Diagnostics.Stopwatch]::StartNew()
         while ($sw.ElapsedMilliseconds -lt 8000 -and $h -eq [IntPtr]::Zero) {
             Start-Sleep -Milliseconds 200
-            $new = [AT]::AppWindows() | Where-Object { $before -notcontains $_ -and [AT]::Title($_) -ne '' }
+            $new = [AT]::AppWindows() | Where-Object { $before -notcontains $_ -and [AT]::Title($_) -ne '' -and (Test-Owner $_ $a) }
             if ($new) { $h = @($new)[0] }
         }
         if ($h -eq [IntPtr]::Zero) { $rows += [pscustomobject]@{ Application = $a; OK = $false; Détail = 'fenêtre introuvable' }; continue }
@@ -106,10 +118,19 @@ try {
         $detail = "$mode, visible $([AT]::Vis($h)) attendu $z0 en $ms ms, stable=$stable"
         $back = $true
         if ($mode -eq 'pseudo-agrandie') {
-            # Cliquer à nouveau sur Agrandir doit rendre la taille flottante d'origine.
+            # Agrandir à nouveau : la fenêtre doit rester dans sa zone.
             [void][AT]::ShowWindow($h, 3); Start-Sleep -Milliseconds 600
-            $back = (-not [AT]::IsZoomed($h)) -and (Near ([AT]::Vis($h)) $normal 3)
-            $detail += " ; 2e Agrandir → $([AT]::Vis($h)) (attendu $normal)"
+            $back = Near ([AT]::Vis($h)) $z0
+            $detail += " ; 2e Agrandir → $([AT]::Vis($h)) (attendu $z0)"
+            if ($tgt.Args) {
+                # Plein écran F11 : doit rester dans la zone (Chromium refuse SetWindowPos sans SWP_NOSENDCHANGING).
+                [void][AT]::SetForegroundWindow($h); Start-Sleep -Milliseconds 300
+                [AT]::Key(0x7A); Start-Sleep -Milliseconds 1500
+                $fs = [AT]::Vis($h)
+                $back = $back -and (Near $fs $z0)
+                $detail += " ; F11 → $fs"
+                [AT]::Key(0x7A); Start-Sleep -Milliseconds 800
+            }
         }
         $rows += [pscustomobject]@{ Application = "$a ($cls)"; OK = ($ok -and $stable -and $back); Détail = $detail }
         [void][AT]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CLOSE

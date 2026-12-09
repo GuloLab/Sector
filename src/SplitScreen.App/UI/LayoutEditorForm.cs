@@ -28,15 +28,21 @@ internal sealed class LayoutEditorForm : Form
     private bool? _dragVertical;
     private double _dragValue;
 
-    public static void Open(SplitScreenContext ctx, MonitorState ms)
+    /// <param name="layoutId">Disposition à charger (null = celle de l'écran).</param>
+    public static void Open(SplitScreenContext ctx, MonitorState ms, string? layoutId = null)
     {
-        if (_open is { IsDisposed: false }) { _open.Activate(); return; }
-        _open = new LayoutEditorForm(ctx, ms);
+        if (_open is { IsDisposed: false })
+        {
+            if (layoutId is not null) _open.Preselect(layoutId);
+            _open.Activate();
+            return;
+        }
+        _open = new LayoutEditorForm(ctx, ms, layoutId);
         _open.Show();
         _open.Activate();
     }
 
-    private LayoutEditorForm(SplitScreenContext ctx, MonitorState ms)
+    private LayoutEditorForm(SplitScreenContext ctx, MonitorState ms, string? layoutId)
     {
         _ctx = ctx;
         _monitor = ms;
@@ -86,9 +92,14 @@ internal sealed class LayoutEditorForm : Form
         Controls.Add(top);
 
         _from.SelectedIndexChanged += (_, _) => { if (_from.SelectedItem is LayoutItem li) LoadLayout(li.Layout); };
-        int idx = ctx.Config.AllLayouts().ToList().FindIndex(l => l.Id == ms.Layout.Id);
-        _from.SelectedIndex = Math.Max(0, idx);
+        Preselect(layoutId ?? ms.Layout.Id);
         KeyDown += (_, e) => { if (e.Control && e.KeyCode == Keys.Z) Undo(); };
+    }
+
+    private void Preselect(string layoutId)
+    {
+        int idx = _from.Items.OfType<LayoutItem>().ToList().FindIndex(l => l.Layout.Id == layoutId);
+        _from.SelectedIndex = Math.Max(0, idx);
     }
 
     private sealed record LayoutItem(LayoutDefinition Layout)

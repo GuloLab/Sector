@@ -127,6 +127,7 @@ public class WindowLogicTests
         Assert.False(WindowFilter.IsBorderlessFullscreen(mon, mon, WindowStyles.WS_CAPTION, false));
         Assert.False(WindowFilter.IsBorderlessFullscreen(mon, mon, WindowStyles.WS_POPUP, true));
         Assert.False(WindowFilter.IsBorderlessFullscreen(new RectI(0, 0, 1920, 1040), mon, WindowStyles.WS_POPUP, false));
+        Assert.True(WindowFilter.IsBorderlessFullscreen(RectI.FromXYWH(0, 0, 1920, 1079), mon, WindowStyles.WS_POPUP, false));
     }
 
     [Fact]

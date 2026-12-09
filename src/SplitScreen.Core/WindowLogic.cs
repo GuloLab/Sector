@@ -55,8 +55,9 @@ public static class WindowFilter
     }
 
     /// <summary>Plein écran sans bordure : non agrandie, sans barre de titre, couvrant exactement le moniteur.</summary>
+    /// <remarks>Tolérance de 2 px : Chrome se place parfois 1 px plus court que l'écran en plein écran.</remarks>
     public static bool IsBorderlessFullscreen(RectI windowRect, RectI monitorRect, uint style, bool maximized) =>
-        !maximized && (style & WindowStyles.WS_CAPTION) != WindowStyles.WS_CAPTION && windowRect.NearlyEquals(monitorRect, 0);
+        !maximized && (style & WindowStyles.WS_CAPTION) != WindowStyles.WS_CAPTION && windowRect.NearlyEquals(monitorRect, 2);
 }
 
 public static class PlacementMath

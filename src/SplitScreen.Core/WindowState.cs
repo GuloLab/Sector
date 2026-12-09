@@ -36,6 +36,10 @@ public sealed class WindowRecord
     public bool RefusesMaximizedMove { get; set; }
     /// <summary>Refus consécutifs observés (un refus isolé peut venir d'une application en cours d'ouverture).</summary>
     public int RefusalCount { get; set; }
+    /// <summary>Le refus du plein écran dans la zone a déjà été signalé pour cette fenêtre.</summary>
+    public bool FullscreenRefusalReported { get; set; }
+    /// <summary>Refus consécutifs du placement plein écran dans la zone.</summary>
+    public int FullscreenRefusals { get; set; }
     /// <summary>Fenêtre pseudo-agrandie dans sa zone.</summary>
     public bool PseudoMaximized { get; set; }
     /// <summary>Rectangle flottant à rendre quand on « restaure » une fenêtre pseudo-agrandie.</summary>

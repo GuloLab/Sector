@@ -37,6 +37,29 @@ SetWinEventHook (hors contexte, thread UI)          RegisterHotKey → WM_HOTKEY
 - **Zoom / bascule globale** : enregistrements par fenêtre (Core `WindowStateStore`) ; une fenêtre zoomée
   est exclue de l'application des zones ; un moniteur suspendu se comporte comme une zone unique.
 
+## Fenêtre principale
+
+```
+Menu de l'icône ─┐                       ┌─► ZoneEngine (SetLayout, ToggleZones, ApplyConfigChange, Paused…)
+                 ├─► AppCommands ────────┼─► HotkeyManager (RegisterAll, Suspend, IsAvailable)
+MainForm/pages ──┘  (seul service        └─► SaveConfig (écriture atomique) puis StateChanged
+                     d'actions)
+ZoneEngine.StateChanged ──► TrayController (icône pause) + MainForm ─(minuteur 100 ms)─► page.Reload()
+```
+
+- **Pages** (`UI/Pages.cs`, `UI/Pages2.cs`) : Accueil, Écrans et dispositions, Raccourcis, Règles, Espaces de
+  travail, Options. Construites à la première visite (mise en page suspendue : ≤ 20 ms), rechargées à chaque
+  `StateChanged` ; un drapeau `Loading` empêche les contrôles de réécrire la configuration pendant le rechargement.
+- **Cycle de vie** : une seule `MainForm`, libérée à la fermeture (rien ne tourne quand elle est fermée) ;
+  taille, position et page dans `ui-state.json`. Relancer l'exe poste `SplitScreen.Open` à l'instance existante
+  (`AllowSetForegroundWindow` pour qu'elle puisse passer au premier plan).
+- **Capture de raccourci** (`HotkeyBox`) : les touches sont prises avant la navigation (`PreProcessMessage`),
+  les raccourcis de SplitScreen sont désenregistrés pendant la capture puis réenregistrés.
+- **Logique pure dans Core** (`UiLogic.cs`) : libellés, capture, conflits, validation des règles, opérations sur
+  les dispositions et espaces, mise à l'échelle des aperçus, état de la fenêtre.
+- **Thème** : `Application.SetColorMode(System)` ; le dessin personnalisé (cartes d'écrans, vignettes) prend ses
+  couleurs dans `Theme` selon `Application.IsDarkModeEnabled`.
+
 ## Modèle de données
 
 - `LayoutDefinition` : liste de zones en coordonnées normalisées (0..1) de la zone de travail ; calcul
@@ -61,6 +84,7 @@ SetWinEventHook (hors contexte, thread UI)          RegisterHotKey → WM_HOTKEY
 |---|---|
 | Applications qui ré-imposent leur taille (vidéo, jeux) | limiteur anti-combat + liste d'exclusion |
 | Marges invisibles variables (Chrome/Edge, UWP) | mesure par fenêtre, repli sur `DWMWA_EXTENDED_FRAME_BOUNDS` |
+| Chromium refuse le redimensionnement agrandi ou en plein écran | pseudo-agrandissement ; plein écran replacé avec `SWP_NOSENDCHANGING` |
 | DPI différent entre écrans | double `SetWindowPos` (déplacer puis dimensionner) |
 | Fenêtres élevées (UIPI) | échec `SetWindowPos` détecté → notification unique + démarrage élevé optionnel |
 | F2 (cœur) non prouvé | `scripts/smoke-test.ps1` (fenêtre de test : F2/F3/F4, glisser) et `scripts/app-test.ps1` (Explorateur, Calculatrice UWP, Notepad, Terminal) |

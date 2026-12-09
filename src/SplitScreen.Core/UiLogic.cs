@@ -1,0 +1,279 @@
+using System.Text.Json;
+
+namespace SplitScreen.Core;
+
+// Logique pure de la fenêtre principale (« Centre de contrôle ») : testée sans interface.
+
+/// <summary>Libellés français des actions, pour le tableau des raccourcis, l'aide et les messages.</summary>
+public static class HotkeyLabels
+{
+    public static string For(HotkeyAction a) => a switch
+    {
+        HotkeyAction.ZoomWindow => "Fenêtre active : écran entier ↔ sa zone",
+        HotkeyAction.ToggleZones => "Écran entier ↔ zones (écran actif)",
+        HotkeyAction.MoveLeft => "Envoyer dans la zone de gauche",
+        HotkeyAction.MoveUp => "Envoyer dans la zone du haut",
+        HotkeyAction.MoveRight => "Envoyer dans la zone de droite",
+        HotkeyAction.MoveDown => "Envoyer dans la zone du bas",
+        >= HotkeyAction.SendToZone1 and <= HotkeyAction.SendToZone9 => $"Envoyer dans la zone {a - HotkeyAction.SendToZone1 + 1}",
+        HotkeyAction.SwapStart => "Échanger avec une zone voisine (puis flèche)",
+        HotkeyAction.NextLayout => "Disposition suivante",
+        HotkeyAction.PreviousLayout => "Disposition précédente",
+        HotkeyAction.CycleStack => "Fenêtre suivante de la zone",
+        HotkeyAction.ShowZones => "Afficher les zones et leurs numéros",
+        _ => a.ToString(),
+    };
+
+    /// <summary>Les quatre raccourcis essentiels rappelés sur la page d'accueil.</summary>
+    public static IReadOnlyList<HotkeyAction> Essentials { get; } =
+        [HotkeyAction.ShowZones, HotkeyAction.ZoomWindow, HotkeyAction.ToggleZones, HotkeyAction.NextLayout];
+}
+
+public enum CaptureState { Empty, Partial, Complete, Invalid }
+
+/// <summary>Résultat d'une frappe dans le champ de capture.</summary>
+public sealed record CaptureResult(CaptureState State, Hotkey? Hotkey, string Display, string? Error = null);
+
+/// <summary>Transforme une frappe (modificateurs + touche virtuelle) en combinaison enregistrable.</summary>
+public static class HotkeyCapture
+{
+    /// <summary>Maj, Ctrl, Alt, Win (gauche/droite comprises).</summary>
+    public static bool IsModifierKey(int vk) => vk is 0x10 or 0x11 or 0x12 or 0x5B or 0x5C or (>= 0xA0 and <= 0xA5);
+
+    public static string ModifiersText(KeyModifiers m)
+    {
+        var parts = new List<string>();
+        if (m.HasFlag(KeyModifiers.Control)) parts.Add("Ctrl");
+        if (m.HasFlag(KeyModifiers.Alt)) parts.Add("Alt");
+        if (m.HasFlag(KeyModifiers.Shift)) parts.Add("Shift");
+        if (m.HasFlag(KeyModifiers.Win)) parts.Add("Win");
+        return string.Join('+', parts);
+    }
+
+    public static CaptureResult FromKeys(KeyModifiers mods, int vk)
+    {
+        string prefix = ModifiersText(mods);
+        if (IsModifierKey(vk))
+            return mods == KeyModifiers.None ? new(CaptureState.Empty, null, "") : new(CaptureState.Partial, null, prefix + "+…");
+        if (!Hotkey.IsSupportedKey(vk))
+            return new(CaptureState.Invalid, null, prefix, "Touche non prise en charge : utilisez une lettre, un chiffre, F1–F24, une flèche, Entrée, Espace, Tab, PgPréc/PgSuiv…");
+        if ((mods & ~KeyModifiers.Shift) == KeyModifiers.None)
+            return new(CaptureState.Invalid, null, prefix.Length > 0 ? prefix + "+…" : "",
+                "Ajoutez Ctrl, Alt ou Win : une touche seule (ou avec Maj) empêcherait de taper du texte.");
+        var hk = new Hotkey(mods, vk);
+        return new(CaptureState.Complete, hk, hk.ToString());
+    }
+}
+
+/// <summary>Conflits d'un raccourci avec Windows et avec les autres raccourcis de SplitScreen.</summary>
+public static class HotkeyConflicts
+{
+    /// <param name="forAction">Action modifiée (exclue de la recherche de doublons), sinon null.</param>
+    /// <param name="forSnapshot">Espace de travail modifié (exclu), sinon null.</param>
+    public static IReadOnlyList<string> Find(AppConfig cfg, Hotkey hk, HotkeyAction? forAction, Snapshot? forSnapshot)
+    {
+        var list = new List<string>();
+        if (Hotkey.IsKnownWindowsShortcut(hk))
+            list.Add($"« {hk} » est un raccourci réservé par Windows.");
+        foreach (var (action, text) in cfg.Hotkeys.OrderBy(k => k.Key))
+            if (action != forAction && Hotkey.Parse(text) == hk)
+                list.Add($"« {hk} » est déjà utilisé par « {HotkeyLabels.For(action)} ».");
+        foreach (var s in cfg.Snapshots)
+            if (!ReferenceEquals(s, forSnapshot) && Hotkey.Parse(s.Hotkey) == hk)
+                list.Add($"« {hk} » est déjà utilisé par l'espace de travail « {s.Name} ».");
+        return list;
+    }
+}
+
+/// <summary>Validation et description des règles par application.</summary>
+public static class RuleLogic
+{
+    public static IReadOnlyList<string> Validate(WindowRule r)
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(r.Process)) errors.Add("Indiquez le nom de l'exécutable (ex. outlook.exe).");
+        else if (r.Process.IndexOfAny(['\\', '/', ':']) >= 0) errors.Add("Indiquez le nom de l'exécutable seul, sans chemin.");
+        if (r.Action == RuleAction.Zone)
+        {
+            if (r.Monitor < 1) errors.Add("Numéro d'écran invalide.");
+            if (r.Zones is null || r.Zones.Count == 0) errors.Add("Choisissez au moins une zone.");
+            else if (r.Zones.Any(z => z < 1)) errors.Add("Numéro de zone invalide.");
+        }
+        return errors;
+    }
+
+    public static string Describe(WindowRule r)
+    {
+        string who = r.Process
+                     + (string.IsNullOrEmpty(r.ClassName) ? "" : $" [{r.ClassName}]")
+                     + (string.IsNullOrEmpty(r.TitleContains) ? "" : $" « {r.TitleContains} »");
+        return r.Action == RuleAction.Ignore
+            ? $"{who} : ignorée"
+            : $"{who} → écran {r.Monitor}, zone {string.Join("+", r.Zones)}{(r.Maximize ? " (agrandie)" : "")}";
+    }
+
+    public static string ActionText(WindowRule r) => r.Action == RuleAction.Ignore
+        ? "Ne jamais gérer"
+        : $"Écran {r.Monitor}, zone {string.Join("+", r.Zones)}{(r.Maximize ? ", agrandie" : "")}";
+
+    public static WindowRule Clone(WindowRule r) => new()
+    {
+        Process = r.Process, ClassName = r.ClassName, TitleContains = r.TitleContains, Action = r.Action,
+        Monitor = r.Monitor, Zones = r.Zones.ToList(), Maximize = r.Maximize,
+    };
+
+    /// <summary>Nom d'exécutable normalisé (« Outlook » → « Outlook.exe »), espaces retirés.</summary>
+    public static string NormalizeProcess(string text)
+    {
+        var t = text.Trim();
+        if (t.Length == 0) return t;
+        return t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? t : t + ".exe";
+    }
+}
+
+/// <summary>Opérations sur les dispositions personnalisées.</summary>
+public static class LayoutOps
+{
+    public static bool IsCustom(AppConfig cfg, string id) => cfg.CustomLayouts.Any(l => l.Id == id);
+
+    public static string NewId(AppConfig cfg)
+    {
+        string id;
+        do id = "custom-" + Guid.NewGuid().ToString("N")[..8];
+        while (cfg.FindLayout(id) is not null);
+        return id;
+    }
+
+    /// <summary>« Nom », sinon « Nom (2) », « Nom (3) »… parmi les noms existants (casse ignorée).</summary>
+    public static string UniqueName(string wanted, IEnumerable<string> existing)
+    {
+        var set = new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
+        var name = string.IsNullOrWhiteSpace(wanted) ? "Ma disposition" : wanted.Trim();
+        if (!set.Contains(name)) return name;
+        for (int i = 2; ; i++)
+            if (!set.Contains($"{name} ({i})")) return $"{name} ({i})";
+    }
+
+    public static LayoutDefinition Duplicate(AppConfig cfg, string id)
+    {
+        var src = cfg.FindLayout(id) ?? throw new ArgumentException($"Disposition inconnue : {id}", nameof(id));
+        var copy = new LayoutDefinition(NewId(cfg), UniqueName($"Copie de {src.Name}", cfg.AllLayouts().Select(l => l.Name)), src.Zones.ToList());
+        cfg.CustomLayouts.Add(copy);
+        return copy;
+    }
+
+    public static bool Rename(AppConfig cfg, string id, string name)
+    {
+        int i = cfg.CustomLayouts.FindIndex(l => l.Id == id);
+        if (i < 0 || string.IsNullOrWhiteSpace(name)) return false;
+        cfg.CustomLayouts[i] = cfg.CustomLayouts[i] with { Name = name.Trim() };
+        return true;
+    }
+
+    /// <summary>
+    /// Supprime une disposition personnalisée. Les écrans qui l'utilisaient reprennent la disposition par
+    /// défaut ; si c'était la disposition par défaut, celle-ci redevient « 4 quarts ». Renvoie le nombre d'écrans touchés.
+    /// </summary>
+    public static int Remove(AppConfig cfg, string id)
+    {
+        if (cfg.CustomLayouts.RemoveAll(l => l.Id == id) == 0) return 0;
+        if (cfg.DefaultLayoutId == id) cfg.DefaultLayoutId = new AppConfig().DefaultLayoutId;
+        int touched = 0;
+        foreach (var set in cfg.MonitorSets.Values)
+            foreach (var key in set.Where(kv => kv.Value == id).Select(kv => kv.Key).ToList())
+            {
+                set.Remove(key);
+                touched++;
+            }
+        return touched;
+    }
+}
+
+/// <summary>Opérations sur les espaces de travail (instantanés).</summary>
+public static class SnapshotOps
+{
+    public static bool NameTaken(AppConfig cfg, string name, Snapshot? except = null) =>
+        cfg.Snapshots.Any(s => !ReferenceEquals(s, except) && s.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Ajoute ou remplace (même nom, casse ignorée) un espace capturé.</summary>
+    public static void AddOrReplace(AppConfig cfg, Snapshot snap)
+    {
+        int i = cfg.Snapshots.FindIndex(s => s.Name.Equals(snap.Name, StringComparison.OrdinalIgnoreCase));
+        if (i >= 0)
+        {
+            snap.Hotkey ??= cfg.Snapshots[i].Hotkey;
+            cfg.Snapshots[i] = snap;
+        }
+        else cfg.Snapshots.Add(snap);
+    }
+
+    /// <summary>Emplacement lisible d'une fenêtre mémorisée.</summary>
+    public static string Placement(SnapshotEntry e) =>
+        e.Zones.Count > 0 ? $"zone {string.Join("+", e.Zones.Select(z => z + 1))}{(e.Maximized ? ", agrandie" : "")}"
+        : e.Maximized ? "agrandie"
+        : e.Rect is { } r ? $"libre {r.Width}×{r.Height} en {r.Left},{r.Top}"
+        : "libre";
+}
+
+/// <summary>Mise à l'échelle d'un ensemble de rectangles (écrans, zones) dans une vignette.</summary>
+public readonly record struct PreviewTransform(double Scale, double OffsetX, double OffsetY)
+{
+    public RectI Apply(RectI r)
+    {
+        int l = (int)Math.Round(OffsetX + r.Left * Scale), t = (int)Math.Round(OffsetY + r.Top * Scale);
+        int rr = (int)Math.Round(OffsetX + r.Right * Scale), b = (int)Math.Round(OffsetY + r.Bottom * Scale);
+        return new RectI(l, t, rr, b);
+    }
+
+    /// <summary>Point de la vignette → coordonnées d'origine.</summary>
+    public (double X, double Y) Unapply(double x, double y) => ((x - OffsetX) / Scale, (y - OffsetY) / Scale);
+
+    /// <summary>Rectangles contenus dans <paramref name="width"/>×<paramref name="height"/> (marge comprise), centrés, proportions conservées.</summary>
+    public static PreviewTransform Fit(IEnumerable<RectI> rects, int width, int height, int padding = 0)
+    {
+        var list = rects.ToList();
+        if (list.Count == 0) return new(1, padding, padding);
+        int minX = list.Min(r => r.Left), minY = list.Min(r => r.Top);
+        int maxX = list.Max(r => r.Right), maxY = list.Max(r => r.Bottom);
+        double cw = Math.Max(1, maxX - minX), ch = Math.Max(1, maxY - minY);
+        double aw = Math.Max(1, width - 2 * padding), ah = Math.Max(1, height - 2 * padding);
+        double s = Math.Min(aw / cw, ah / ch);
+        double ox = padding + (aw - cw * s) / 2 - minX * s;
+        double oy = padding + (ah - ch * s) / 2 - minY * s;
+        return new(s, ox, oy);
+    }
+}
+
+/// <summary>État de la fenêtre principale (taille, position, page) dans <c>ui-state.json</c>, à côté de la configuration.</summary>
+public sealed class UiState
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public bool Maximized { get; set; }
+    public string Page { get; set; } = "home";
+
+    public static UiState Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new();
+        try { return JsonSerializer.Deserialize<UiState>(json, ConfigStore.Json) ?? new(); }
+        catch (JsonException) { return new(); }
+    }
+
+    public string Serialize() => JsonSerializer.Serialize(this, ConfigStore.Json);
+
+    /// <summary>Rectangle mémorisé s'il reste visible (au moins 120×80 px) sur l'un des écrans, sinon null.</summary>
+    public RectI? RestorableBounds(IEnumerable<RectI> workAreas, int minWidth, int minHeight)
+    {
+        if (Width < minWidth || Height < minHeight) return null;
+        var r = RectI.FromXYWH(X, Y, Width, Height);
+        foreach (var wa in workAreas)
+        {
+            int iw = Math.Min(r.Right, wa.Right) - Math.Max(r.Left, wa.Left);
+            int ih = Math.Min(r.Bottom, wa.Bottom) - Math.Max(r.Top, wa.Top);
+            if (iw >= 120 && ih >= 80) return r;
+        }
+        return null;
+    }
+}

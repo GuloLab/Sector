@@ -5,7 +5,10 @@ using SplitScreen.Core;
 
 namespace SplitScreen.App.UI;
 
-/// <summary>Icône de la zone de notification et son menu (reconstruit à chaque ouverture).</summary>
+/// <summary>
+/// Icône de la zone de notification et son menu (reconstruit à chaque ouverture). Les actions passent par
+/// <see cref="AppCommands"/>, partagé avec la fenêtre principale.
+/// </summary>
 internal sealed class TrayController : IDisposable
 {
     private readonly SplitScreenContext _ctx;
@@ -13,26 +16,40 @@ internal sealed class TrayController : IDisposable
     private readonly ContextMenuStrip _menu = new();
     private readonly Icon _active = DrawIcon(Color.FromArgb(0, 120, 215));
     private readonly Icon _paused = DrawIcon(Color.Gray);
+    private readonly System.Windows.Forms.Timer _click = new() { Interval = SystemInformation.DoubleClickTime };
 
     public TrayController(SplitScreenContext ctx)
     {
         _ctx = ctx;
         _menu.Opening += (_, e) => { e.Cancel = false; Build(); };
         _icon = new NotifyIcon { Icon = _active, Text = "SplitScreen", ContextMenuStrip = _menu, Visible = true };
-        _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) _ctx.Engine.OnHotkey(HotkeyAction.ShowZones); };
+        // Clic : afficher les zones ; double-clic : ouvrir la fenêtre (le clic simple attend d'être sûr).
+        _click.Tick += (_, _) => { _click.Stop(); Engine.OnHotkey(HotkeyAction.ShowZones); };
+        _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) { _click.Stop(); _click.Start(); } };
+        _icon.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) { _click.Stop(); Cmd.OpenMainWindow(); } };
         _menu.Items.Add("…"); // le menu doit contenir un élément pour que Opening soit déclenché
+        ctx.Engine.StateChanged += UpdateIcon;
     }
+
+    public Icon AppIcon => _active;
 
     private ZoneEngine Engine => _ctx.Engine;
     private AppConfig Config => _ctx.Config;
+    private AppCommands Cmd => _ctx.Commands;
 
-    private string Key(HotkeyAction a) => _ctx.Hotkeys.Effective.TryGetValue(a, out var k) ? k : "";
+    private void UpdateIcon()
+    {
+        _icon.Icon = Engine.Paused ? _paused : _active;
+        _icon.Text = Engine.Paused ? "SplitScreen (en pause)" : "SplitScreen";
+    }
 
     private void Build()
     {
         _menu.Items.Clear();
-        var title = new ToolStripMenuItem("SplitScreen") { Enabled = false, Font = new Font(_menu.Font, FontStyle.Bold) };
-        _menu.Items.Add(title);
+        var open = new ToolStripMenuItem("Ouvrir SplitScreen") { Font = new Font(_menu.Font, FontStyle.Bold) };
+        open.Click += (_, _) => Cmd.OpenMainWindow();
+        _menu.Items.Add(open);
+        _menu.Items.Add(new ToolStripSeparator());
         Engine.RefreshMonitors();
 
         foreach (var ms in Engine.MonitorStates)
@@ -42,69 +59,65 @@ internal sealed class TrayController : IDisposable
             {
                 var id = layout.Id;
                 var item = new ToolStripMenuItem(layout.Name) { Checked = ms.Layout.Id == id };
-                item.Click += (_, _) => Engine.SetLayout(ms, id);
+                item.Click += (_, _) => Cmd.SetLayout(ms, id);
                 sub.DropDownItems.Add(item);
             }
             sub.DropDownItems.Add(new ToolStripSeparator());
             var suspend = new ToolStripMenuItem("Écran entier temporaire (zones suspendues)")
             {
-                Checked = Engine.IsSuspended(ms), Enabled = !ms.Layout.IsFull, ShortcutKeyDisplayString = Key(HotkeyAction.ToggleZones),
+                Checked = Engine.IsSuspended(ms), Enabled = !ms.Layout.IsFull, ShortcutKeyDisplayString = Cmd.KeyText(HotkeyAction.ToggleZones),
             };
-            suspend.Click += (_, _) => Engine.ToggleZones(ms);
+            suspend.Click += (_, _) => Cmd.ToggleZones(ms);
             sub.DropDownItems.Add(suspend);
             var edit = new ToolStripMenuItem("Créer / modifier une disposition…");
-            edit.Click += (_, _) => LayoutEditorForm.Open(_ctx, ms);
+            edit.Click += (_, _) => Cmd.EditLayout(ms, null);
             sub.DropDownItems.Add(edit);
             var show = new ToolStripMenuItem("Montrer les zones");
-            show.Click += (_, _) => Engine.FlashMonitor(ms);
+            show.Click += (_, _) => Cmd.FlashMonitor(ms);
             sub.DropDownItems.Add(show);
             _menu.Items.Add(sub);
         }
 
-        var showAll = new ToolStripMenuItem("Afficher les zones") { ShortcutKeyDisplayString = Key(HotkeyAction.ShowZones) };
-        showAll.Click += (_, _) => Engine.OnHotkey(HotkeyAction.ShowZones);
+        var showAll = new ToolStripMenuItem("Afficher les zones") { ShortcutKeyDisplayString = Cmd.KeyText(HotkeyAction.ShowZones) };
+        showAll.Click += (_, _) => Cmd.ShowAllZones();
         _menu.Items.Add(showAll);
         _menu.Items.Add(BuildSnapshots());
         _menu.Items.Add(new ToolStripSeparator());
 
         var maxInZone = new ToolStripMenuItem("Agrandir dans la zone") { Checked = Config.MaximizeInZone };
-        maxInZone.Click += (_, _) => { Config.MaximizeInZone = !Config.MaximizeInZone; _ctx.SaveConfig(); };
+        maxInZone.Click += (_, _) => Cmd.SetMaximizeInZone(!Config.MaximizeInZone);
         var fsInZone = new ToolStripMenuItem("Plein écran (F11, vidéo) dans la zone") { Checked = Config.FullscreenInZone };
-        fsInZone.Click += (_, _) => { Config.FullscreenInZone = !Config.FullscreenInZone; _ctx.SaveConfig(); };
+        fsInZone.Click += (_, _) => Cmd.SetFullscreenInZone(!Config.FullscreenInZone);
         var gap = new ToolStripMenuItem("Marge entre zones");
         foreach (int g in new[] { 0, 4, 8, 12, 16, 24 })
         {
             var item = new ToolStripMenuItem($"{g} px") { Checked = Config.Gap == g };
-            item.Click += (_, _) => { Config.Gap = g; _ctx.SaveConfig(); Engine.ApplyConfigChange(); };
+            item.Click += (_, _) => Cmd.SetGap(g);
             gap.DropDownItems.Add(item);
         }
         _menu.Items.AddRange([maxInZone, fsInZone, gap, BuildRules()]);
         _menu.Items.Add(new ToolStripSeparator());
 
-        var autostart = new ToolStripMenuItem("Démarrer avec Windows") { Checked = AutoStart.IsEnabled() };
-        autostart.Click += (_, _) => AutoStart.Set(!autostart.Checked);
-        var elevated = new ToolStripMenuItem(WindowOps.IsProcessElevated()
+        var autostart = new ToolStripMenuItem("Démarrer avec Windows") { Checked = Cmd.AutoStartEnabled };
+        autostart.Click += (_, _) => Cmd.SetAutoStart(!autostart.Checked);
+        var elevated = new ToolStripMenuItem(Cmd.IsElevated
             ? "Lancé en administrateur ✓ (gère aussi les fenêtres admin)"
             : "Démarrer en administrateur (gérer les fenêtres admin)…");
-        elevated.Click += (_, _) => ToggleElevatedTask();
+        elevated.Click += (_, _) => Cmd.ToggleElevatedTask(null);
         _menu.Items.AddRange([autostart, elevated]);
 
         var cfg = new ToolStripMenuItem("Configuration");
-        cfg.DropDownItems.Add("Ouvrir config.json", null, (_, _) => OpenConfig());
-        cfg.DropDownItems.Add("Recharger la configuration", null, (_, _) => _ctx.ReloadConfig());
-        cfg.DropDownItems.Add("Ouvrir les journaux", null, (_, _) => WindowOps.OpenWithShell(Log.Directory));
+        cfg.DropDownItems.Add("Ouvrir config.json", null, (_, _) => Cmd.OpenConfigFile());
+        cfg.DropDownItems.Add("Recharger la configuration", null, (_, _) => Cmd.ReloadConfig());
+        cfg.DropDownItems.Add("Ouvrir les journaux", null, (_, _) => Cmd.OpenLogs());
         _menu.Items.Add(cfg);
-        _menu.Items.Add("Aide — raccourcis", null, (_, _) => ShowHelp());
+        _menu.Items.Add("Aide — raccourcis", null, (_, _) =>
+            MessageBox.Show(Cmd.HelpText(), "SplitScreen — raccourcis", MessageBoxButtons.OK, MessageBoxIcon.Information));
 
         var pause = new ToolStripMenuItem("Pause") { Checked = Engine.Paused };
-        pause.Click += (_, _) =>
-        {
-            Engine.Paused = !Engine.Paused;
-            _icon.Icon = Engine.Paused ? _paused : _active;
-            _icon.Text = Engine.Paused ? "SplitScreen (en pause)" : "SplitScreen";
-        };
+        pause.Click += (_, _) => Cmd.SetPaused(!Engine.Paused);
         _menu.Items.Add(pause);
-        _menu.Items.Add("Quitter", null, (_, _) => _ctx.Exit());
+        _menu.Items.Add("Quitter", null, (_, _) => Cmd.Exit());
     }
 
     private ToolStripMenuItem BuildSnapshots()
@@ -115,21 +128,13 @@ internal sealed class TrayController : IDisposable
         foreach (var s in Config.Snapshots.ToList())
         {
             var item = new ToolStripMenuItem($"{s.Name} ({s.Entries.Count} fenêtres)") { ShortcutKeyDisplayString = s.Hotkey ?? "" };
-            item.DropDownItems.Add("Restaurer", null, (_, _) => Engine.RestoreSnapshot(s));
-            item.DropDownItems.Add("Remplacer par l'espace actuel", null, (_, _) =>
-            {
-                var fresh = Engine.CaptureSnapshot(s.Name);
-                s.Entries = fresh.Entries;
-                _ctx.SaveConfig();
-            });
-            item.DropDownItems.Add("Supprimer", null, (_, _) =>
-            {
-                Config.Snapshots.Remove(s);
-                _ctx.SaveConfig();
-                _ctx.ReregisterHotkeys();
-            });
+            item.DropDownItems.Add("Restaurer", null, (_, _) => Cmd.RestoreSnapshot(s));
+            item.DropDownItems.Add("Remplacer par l'espace actuel", null, (_, _) => Cmd.ReplaceSnapshot(s));
+            item.DropDownItems.Add("Supprimer", null, (_, _) => Cmd.DeleteSnapshot(s));
             root.DropDownItems.Add(item);
         }
+        root.DropDownItems.Add(new ToolStripSeparator());
+        root.DropDownItems.Add("Gérer les espaces…", null, (_, _) => Cmd.OpenMainWindow("workspaces"));
         return root;
     }
 
@@ -144,13 +149,9 @@ internal sealed class TrayController : IDisposable
             MessageBox.Show($"Raccourci « {hotkey} » invalide : l'espace est enregistré sans raccourci.", "SplitScreen");
             hotkey = null;
         }
-        var snap = Engine.CaptureSnapshot(name.Trim());
-        snap.Hotkey = string.IsNullOrWhiteSpace(hotkey) ? null : Hotkey.Parse(hotkey)!.Value.ToString();
-        Config.Snapshots.RemoveAll(s => s.Name.Equals(snap.Name, StringComparison.OrdinalIgnoreCase));
-        Config.Snapshots.Add(snap);
-        _ctx.SaveConfig();
-        _ctx.ReregisterHotkeys();
-        Engine.ShowMessage($"Espace « {snap.Name} » enregistré ({snap.Entries.Count} fenêtres)");
+        Cmd.SaveSnapshot(name, hotkey);
+        if (_ctx.Hotkeys.SnapshotProblems.TryGetValue(name.Trim(), out var p))
+            Balloon("Raccourcis", $"Espace « {name.Trim()} » : {p}.", ToolTipIcon.Warning);
     }
 
     private ToolStripMenuItem BuildRules()
@@ -162,79 +163,20 @@ internal sealed class TrayController : IDisposable
         if (Config.Rules.Count > 0) root.DropDownItems.Add(new ToolStripSeparator());
         foreach (var r in Config.Rules.ToList())
         {
-            string label = r.Action == RuleAction.Ignore
-                ? $"{r.Process} : ignorée"
-                : $"{r.Process} → écran {r.Monitor}, zone {string.Join("+", r.Zones)}{(r.Maximize ? " (agrandie)" : "")}";
-            var item = new ToolStripMenuItem(label);
-            item.DropDownItems.Add("Supprimer", null, (_, _) => { Config.Rules.Remove(r); _ctx.SaveConfig(); });
+            var item = new ToolStripMenuItem(RuleLogic.Describe(r));
+            item.DropDownItems.Add("Supprimer", null, (_, _) => Cmd.DeleteRule(r));
             root.DropDownItems.Add(item);
         }
+        root.DropDownItems.Add(new ToolStripSeparator());
+        root.DropDownItems.Add("Gérer les règles…", null, (_, _) => Cmd.OpenMainWindow("rules"));
         return root;
     }
 
     private void AddRuleFromActive(nint hwnd, bool ignore)
     {
-        if (hwnd == 0 || WindowOps.IsOwnProcess(hwnd)) { Balloon("Règles", "Activez d'abord la fenêtre de l'application, puis ouvrez le menu.", ToolTipIcon.Info); return; }
-        var f = WindowOps.Facts(hwnd);
-        if (string.IsNullOrEmpty(f.ProcessName)) return;
-        Config.Rules.RemoveAll(r => r.Process.Equals(f.ProcessName, StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(r.TitleContains));
-        if (ignore)
-        {
-            Config.Rules.Add(new WindowRule { Process = f.ProcessName, Action = RuleAction.Ignore });
-            Balloon("Règle ajoutée", $"{f.ProcessName} ne sera plus géré (prend effet pour les nouvelles fenêtres).", ToolTipIcon.Info);
-        }
-        else
-        {
-            var mon = Engine.MonitorStates.FirstOrDefault(m => m.Info.Handle == Monitors.FromWindow(hwnd));
-            if (mon is null) return;
-            var vis = Win32.VisibleRect(hwnd) ?? mon.Info.WorkArea;
-            var zones = Engine.EffectiveZones(mon);
-            int zone = ZoneNavigator.MajorityZone(zones, vis) + 1;
-            Config.Rules.Add(new WindowRule { Process = f.ProcessName, Monitor = mon.Info.Number, Zones = [zone], Maximize = Win32.IsZoomed(hwnd) });
-            Balloon("Règle ajoutée", $"{f.ProcessName} s'ouvrira sur l'écran {mon.Info.Number}, zone {zone}.", ToolTipIcon.Info);
-        }
-        _ctx.SaveConfig();
-    }
-
-    private void ToggleElevatedTask()
-    {
-        if (WindowOps.IsProcessElevated() && AutoStart.IsElevatedTaskInstalled())
-        {
-            if (MessageBox.Show("Supprimer le démarrage automatique en administrateur ?", "SplitScreen", MessageBoxButtons.YesNo) == DialogResult.Yes)
-                AutoStart.SetElevatedTask(false);
-            return;
-        }
-        var answer = MessageBox.Show(
-            "Windows empêche une application normale de déplacer les fenêtres lancées en administrateur.\n\n" +
-            "SplitScreen peut créer une tâche planifiée qui le lance en administrateur à chaque ouverture de session " +
-            "(une confirmation Windows va s'afficher). Relancez ensuite votre session ou démarrez la tâche.\n\nContinuer ?",
-            "SplitScreen", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-        if (answer == DialogResult.Yes && AutoStart.SetElevatedTask(true))
-            Balloon("SplitScreen", "Tâche créée : SplitScreen démarrera en administrateur à la prochaine session.", ToolTipIcon.Info);
-    }
-
-    private void OpenConfig()
-    {
-        if (!File.Exists(_ctx.ConfigPath)) _ctx.SaveConfig();
-        WindowOps.OpenWithShell(_ctx.ConfigPath);
-    }
-
-    private void ShowHelp()
-    {
-        string K(HotkeyAction a) => Key(a) is { Length: > 0 } k ? k : "(désactivé)";
-        var text =
-            $"{K(HotkeyAction.ZoomWindow)}\tfenêtre active : écran entier ↔ sa zone\n" +
-            $"{K(HotkeyAction.ToggleZones)}\técran entier ↔ zones (tout l'écran)\n" +
-            $"{K(HotkeyAction.MoveLeft)} / Up / Right / Down\tenvoyer dans la zone voisine\n" +
-            $"{K(HotkeyAction.SendToZone1)} … 9\tenvoyer dans la zone n°\n" +
-            $"{K(HotkeyAction.SwapStart)} puis flèche\téchanger avec la zone voisine\n" +
-            $"{K(HotkeyAction.NextLayout)} / PageUp\tdisposition suivante / précédente\n" +
-            $"{K(HotkeyAction.CycleStack)}\tfenêtre suivante de la zone\n" +
-            $"{K(HotkeyAction.ShowZones)}\tafficher les zones et leurs numéros\n\n" +
-            $"Glisser une fenêtre en maintenant {Config.DragModifier} : déposer dans une zone\n" +
-            $"{Config.DragModifier}+Ctrl pendant le glisser : étendre sur plusieurs zones\n" +
-            "Agrandir (bouton, double-clic, Win+↑) ou F11 : la fenêtre remplit seulement sa zone.";
-        MessageBox.Show(text, "SplitScreen — raccourcis", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        var done = Cmd.AddRuleFromActive(hwnd, ignore);
+        if (done is null) Balloon("Règles", "Activez d'abord la fenêtre de l'application, puis ouvrez le menu.", ToolTipIcon.Info);
+        else Balloon("Règle ajoutée", done, ToolTipIcon.Info);
     }
 
     public void Balloon(string title, string text, ToolTipIcon icon)
@@ -262,6 +204,8 @@ internal sealed class TrayController : IDisposable
 
     public void Dispose()
     {
+        _ctx.Engine.StateChanged -= UpdateIcon;
+        _click.Dispose();
         _icon.Visible = false;
         _icon.Dispose();
         _menu.Dispose();

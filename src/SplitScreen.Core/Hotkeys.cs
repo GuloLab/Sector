@@ -70,6 +70,10 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int VirtualKey)
         return null;
     }
 
+    /// <summary>Touche représentable dans la configuration (lettre, chiffre, F1–F24, touches nommées).</summary>
+    public static bool IsSupportedKey(int vk) =>
+        vk is (>= 'A' and <= 'Z') or (>= '0' and <= '9') or (>= 0x70 and <= 0x87) || Named.ContainsValue(vk);
+
     public override string ToString()
     {
         var parts = new List<string>();

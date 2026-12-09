@@ -7,14 +7,33 @@ plein écran ne remplit que **sa zone**, et un raccourci bascule entre l'écran 
 
 1. Construire l'exécutable : `.\scripts\build.ps1` → `publish\SplitScreen.exe` (autonome, aucun runtime à installer).
 2. Lancer `SplitScreen.exe` : une icône apparaît dans la zone de notification.
-3. Facultatif : menu de l'icône → **Démarrer avec Windows**.
+3. Facultatif : fenêtre SplitScreen → *Options* → **Démarrer SplitScreen avec Windows**.
 
-Par défaut, chaque écran reçoit la disposition **4 quarts (2×2)**. On la change avec `Ctrl+Alt+Win+PgSuiv`
-ou depuis le menu de l'icône.
+Par défaut, chaque écran reçoit la disposition **4 quarts (2×2)**. On la change avec `Ctrl+Alt+Win+PgSuiv`,
+depuis la fenêtre SplitScreen ou depuis le menu de l'icône.
+
+## Fenêtre SplitScreen
+
+Tout se règle à la souris, sans éditer `config.json`. Ouverture : **double-clic sur l'icône**, menu de l'icône →
+**Ouvrir SplitScreen**, `SplitScreen.exe --ui`, ou simplement **relancer `SplitScreen.exe`** quand il tourne déjà.
+Fermer la fenêtre ne quitte pas SplitScreen (seul *Quitter* l'arrête) ; taille, position et page sont mémorisées.
+Le thème suit le mode clair/sombre de Windows. `Ctrl+1` à `Ctrl+6` (ou `Ctrl+Tab`) changent de page.
+
+| Page | Contenu |
+|---|---|
+| **Accueil** | État (actif / en pause), aperçu de chaque écran avec ses zones numérotées, suspendre/rétablir les zones, afficher les zones, rappel des raccourcis essentiels |
+| **Écrans et dispositions** | Carte des écrans ; vignettes des dispositions appliquées en un clic ; créer, modifier (éditeur), dupliquer, renommer, supprimer (clic droit sur une vignette) ; marge entre zones avec aperçu immédiat ; disposition des nouveaux écrans |
+| **Raccourcis** | Tableau action → combinaison → état ; capture (cliquer dans le champ puis appuyer sur la combinaison), refus des conflits (Windows, autre action, autre application) ; désactiver, réinitialiser ; touche du glisser |
+| **Règles par application** | Liste ; ajout depuis une fenêtre ouverte ou à la main ; écran, zones, agrandie ou « ne jamais gérer » ; test des fenêtres correspondantes ; applications ignorées |
+| **Espaces de travail** | Enregistrer, restaurer (double-clic), remplacer, renommer, raccourci (capture), supprimer ; détail des fenêtres mémorisées |
+| **Options** | Agrandir / plein écran dans la zone, replacer après changement d'écrans, démarrage avec Windows et en administrateur, `config.json`, journaux, aide, version |
+
+Chaque changement s'applique et s'enregistre aussitôt ; les suppressions demandent confirmation. Un changement fait
+au clavier ou depuis le menu de l'icône apparaît dans la fenêtre ouverte (en moins de 300 ms).
 
 ## Raccourcis
 
-`Mod` = `Ctrl+Alt+Win`. Tous les raccourcis se modifient dans `config.json`.
+`Mod` = `Ctrl+Alt+Win`. Tous les raccourcis se modifient dans la fenêtre SplitScreen (page *Raccourcis*).
 
 | Raccourci | Action |
 |---|---|
@@ -25,7 +44,7 @@ ou depuis le menu de l'icône.
 | `Mod+S` puis une flèche | Échanger la fenêtre active avec celle de la zone voisine |
 | `Mod+PgSuiv` / `Mod+PgPréc` | Disposition suivante / précédente sur l'écran actif |
 | `Mod+N` | Fenêtre suivante de la même zone (pile) |
-| `Mod+Espace` | Afficher les zones et leurs numéros (aussi : clic gauche sur l'icône) |
+| `Mod+Espace` | Afficher les zones et leurs numéros (aussi : clic sur l'icône ; double-clic = fenêtre SplitScreen) |
 
 **Souris** : glisser une fenêtre en maintenant `Maj` affiche les zones ; la relâcher la dépose dans la zone
 survolée. Ajouter `Ctrl` pendant le glisser étire la fenêtre sur toutes les zones entre la première et celle survolée.
@@ -35,10 +54,12 @@ la fenêtre ne remplit que sa zone. « Restaurer » lui rend sa taille flottante
 
 Les navigateurs Chromium (Brave, Chrome, Edge) et les applications Electron refusent d'être redimensionnés
 une fois agrandis : SplitScreen les **pseudo-agrandit** (fenêtre normale exactement à la taille de la zone).
-Cliquer de nouveau sur Agrandir leur rend leur taille d'origine.
+Cliquer de nouveau sur Agrandir les laisse dans leur zone ; les glisser par la barre de titre leur rend leur taille
+flottante (comme une fenêtre agrandie qu'on détache). Leur **plein écran** (F11, vidéo) reste lui aussi dans la zone.
 
 ## Menu de l'icône
 
+- **Ouvrir SplitScreen** : la fenêtre de gestion (voir ci-dessus).
 - **Écran N** : choisir la disposition, suspendre les zones, ouvrir l'**éditeur**, montrer les zones.
 - **Espaces de travail** : enregistrer la position de toutes les fenêtres sous un nom (avec raccourci facultatif,
   ex. `Mod+F1`) et la restaurer d'un coup.
@@ -48,7 +69,8 @@ Cliquer de nouveau sur Agrandir leur rend leur taille d'origine.
 
 ## Éditeur de disposition
 
-Menu → *Écran N* → *Créer / modifier une disposition…* (ou `SplitScreen.exe --editor`).
+Fenêtre SplitScreen → *Écrans et dispositions* → *Nouvelle disposition…* / *Modifier…*, menu → *Écran N* →
+*Créer / modifier une disposition…*, ou `SplitScreen.exe --editor`.
 
 - clic : couper la zone verticalement · `Maj`+clic : horizontalement
 - glisser un trait : redimensionner (pas de 1 %, zone minimale 5 %)
@@ -58,6 +80,8 @@ Menu → *Écran N* → *Créer / modifier une disposition…* (ou `SplitScreen.
 ## Configuration
 
 `%APPDATA%\SplitScreen\config.json` (copie de secours `config.json.bak`), relue par *Configuration → Recharger*.
+Tout s'y règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possible. La fenêtre mémorise son état
+dans `ui-state.json`, à côté.
 
 | Clé | Rôle |
 |---|---|
@@ -75,8 +99,8 @@ Menu → *Écran N* → *Créer / modifier une disposition…* (ou `SplitScreen.
 
 Journaux : `%LOCALAPPDATA%\SplitScreen\logs\splitscreen.log` (1 Mo × 3). `--verbose` ajoute le détail.
 
-Ligne de commande : `--config <fichier>`, `--log-dir <dossier>`, `--verbose`, `--editor` (ouvre l'éditeur, y compris
-dans l'instance déjà lancée), `--exit` (ferme proprement l'instance lancée).
+Ligne de commande : `--config <fichier>`, `--log-dir <dossier>`, `--verbose`, `--ui` (ouvre la fenêtre SplitScreen,
+y compris dans l'instance déjà lancée), `--editor` (ouvre l'éditeur, idem), `--exit` (ferme proprement l'instance lancée).
 
 ## Limites connues
 
@@ -89,13 +113,17 @@ dans l'instance déjà lancée), `--exit` (ferme proprement l'instance lancée).
 - Le raccourci `Ctrl+Alt+Win+Tab` est intercepté par Windows malgré un enregistrement réussi : il est refusé.
 - Notepad (Windows 11) agrandi dans une zone dépasse de 2 px à droite et en bas, comme lorsqu'il est agrandi
   normalement (cadre propre à l'application).
+- La capture de raccourci ne reçoit pas les combinaisons que Windows intercepte (`Ctrl+Win+←`, `Win+L`…) : elles
+  ne peuvent de toute façon pas servir de raccourci.
+- La première ouverture de la fenêtre coûte environ 10 Mo de mémoire, conservés après fermeture (code chargé) ;
+  rien de plus tant qu'elle n'a jamais été ouverte.
 
 ## Développement
 
 ```
 SplitScreen.slnx
 src/SplitScreen.Core     cœur pur (géométrie, dispositions, voisinage, état, config) — testé
-src/SplitScreen.App      Win32, moteur, superpositions, icône, éditeur (WinForms)
+src/SplitScreen.App      Win32, moteur, superpositions, icône, éditeur, fenêtre principale (WinForms)
 tests/SplitScreen.Core.Tests
 scripts/build.ps1        tests + publication autonome (-Smoke : + test de fumée)
 scripts/smoke-test.ps1   test sur le bureau réel : F2/F3/F4, glisser, CPU/mémoire

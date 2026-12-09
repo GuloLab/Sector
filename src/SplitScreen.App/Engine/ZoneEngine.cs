@@ -39,7 +39,12 @@ internal sealed class ZoneEngine : IDisposable
     private IReadOnlyList<int> _dragSel = [];
 
     public AppConfig Config { get; set; }
-    public bool Paused { get; set; }
+    public bool Paused
+    {
+        get => _paused;
+        set { if (_paused == value) return; _paused = value; RaiseStateChanged(); }
+    }
+    private bool _paused;
     public IReadOnlyList<MonitorState> MonitorStates => _monitors;
     public string SetKey => _setKey;
 
@@ -47,6 +52,14 @@ internal sealed class ZoneEngine : IDisposable
     public event Action<string>? Notify;
     /// <summary>La configuration a changé et doit être enregistrée.</summary>
     public event Action? ConfigChanged;
+    /// <summary>
+    /// État visible changé (disposition, suspension, pause, écrans, configuration) : la fenêtre principale
+    /// et l'icône se mettent à jour. Jamais déclenché par le simple déplacement d'une fenêtre.
+    /// </summary>
+    public event Action? StateChanged;
+
+    public void RaiseStateChanged() => StateChanged?.Invoke();
+
     /// <summary>Le mode échange (Mod+S) commence ou finit : activer/désactiver les flèches seules.</summary>
     public event Action<bool>? SwapModeChanged;
 
@@ -128,6 +141,7 @@ internal sealed class ZoneEngine : IDisposable
                     ReapplyWindow(h, rec, ms);
         RescueOffscreenWindows();
         _badges.Invalidate();
+        RaiseStateChanged();
     }
 
     private MonitorState? Find(string id) => _monitors.FirstOrDefault(m => m.Id == id);
@@ -282,12 +296,6 @@ internal sealed class ZoneEngine : IDisposable
                 }
                 return;
             }
-            if (rec.PseudoMaximized)
-            {
-                // Agrandir une fenêtre pseudo-agrandie = la « restaurer » : retour à sa taille flottante.
-                UnPseudoMaximize(hwnd, rec);
-                return;
-            }
             var asg = ResolveAssignment(hwnd, rec, ms);
             rec.Assignment = asg;
             MaximizeIntoZone(hwnd, rec, ms, asg, rect);
@@ -300,7 +308,21 @@ internal sealed class ZoneEngine : IDisposable
             var asg = ResolveAssignment(hwnd, rec, ms);
             rec.Assignment = asg;
             rec.InFullscreen = true;
-            Apply(hwnd, rec, rect, ZoneUnion(ms, asg));
+            var fsResult = ApplyFullscreen(hwnd, rec, rect, ZoneUnion(ms, asg));
+            if (fsResult == ApplyResult.Applied) rec.FullscreenRefusals = 0;
+            if (fsResult == ApplyResult.Refused)
+            {
+                rec.InFullscreen = false;
+                // Refus passager fréquent pendant la transition vers le plein écran (Chrome, Edge) : réessayer.
+                if (++rec.FullscreenRefusals < 3) { Delay(300, () => { if (Win32.IsWindow(hwnd)) Evaluate(hwnd); }); return; }
+                if (!rec.FullscreenRefusalReported)
+                {
+                    // Refus même sans WM_WINDOWPOSCHANGING : l'application se redimensionne elle-même.
+                    rec.FullscreenRefusalReported = true;
+                    Log.Info($"Plein écran non limitable à la zone (l'application impose l'écran entier) : {WindowOps.Describe(hwnd)}");
+                    _osd.Show(ms, $"{facts.ProcessName} impose l'écran entier en plein écran");
+                }
+            }
             return;
         }
         if (fullscreen) return; // plein écran réel voulu (zoom, zones suspendues, jeu) : ne pas le prendre pour l'état normal
@@ -356,15 +378,20 @@ internal sealed class ZoneEngine : IDisposable
         _badges.Invalidate();
     }
 
-    private void UnPseudoMaximize(nint hwnd, WindowRecord rec)
+    /// <summary>
+    /// Fenêtre pseudo-agrandie glissée hors de sa zone : elle reprend sa taille flottante autour du curseur,
+    /// comme une fenêtre agrandie que l'on détache.
+    /// </summary>
+    private void LeavePseudoMaximize(nint hwnd, WindowRecord rec)
     {
         rec.PseudoMaximized = false;
-        rec.Assignment = null;
         var back = rec.PseudoRestoreRect;
         rec.PseudoRestoreRect = null;
-        Win32.ShowWindow(hwnd, Win32.SW_RESTORE);
-        if (back is { } r) WindowOps.SetRect(hwnd, r);
-        _badges.Invalidate();
+        if (back is not { } b || Win32.WindowRect(hwnd) is not { } cur || cur.Width <= 0) return;
+        var c = Monitors.Cursor();
+        double ratio = Math.Clamp((c.X - cur.Left) / (double)cur.Width, 0, 1);
+        int left = (int)Math.Round(c.X - ratio * b.Width);
+        WindowOps.SetRect(hwnd, RectI.FromXYWH(left, cur.Top, b.Width, b.Height));
     }
 
     private Thickness MaxInset(nint hwnd, WindowRecord rec, MonitorState ms) =>
@@ -391,7 +418,7 @@ internal sealed class ZoneEngine : IDisposable
     private enum ApplyResult { NoOp, Applied, Refused, Skipped }
 
     /// <summary>Applique un rectangle fenêtre exact si nécessaire (limiteur anti-combat, refus, taille minimale, UIPI).</summary>
-    private ApplyResult Apply(nint hwnd, WindowRecord rec, RectI current, RectI target)
+    private ApplyResult Apply(nint hwnd, WindowRecord rec, RectI current, RectI target, bool force = false)
     {
         if (current.NearlyEquals(target)) return ApplyResult.NoOp;
         if (rec.AcceptedTarget == target && rec.AcceptedRect is { } acc && current.NearlyEquals(acc)) return ApplyResult.NoOp;
@@ -402,7 +429,7 @@ internal sealed class ZoneEngine : IDisposable
             if (rec.Limiter.IsBlocked(now)) Log.Warn($"L'application résiste au placement, pause de 5 s : {WindowOps.Describe(hwnd)}");
             return ApplyResult.Skipped;
         }
-        var res = WindowOps.SetRect(hwnd, target);
+        var res = WindowOps.SetRect(hwnd, target, force);
         if (res == WindowOps.MoveResult.AccessDenied) { ReportDenied(hwnd, rec); return ApplyResult.Skipped; }
         Log.Debug($"Placée {target} : {WindowOps.Describe(hwnd)}");
         var after = Win32.WindowRect(hwnd);
@@ -420,6 +447,16 @@ internal sealed class ZoneEngine : IDisposable
             if (MonitorOf(hwnd) is { } m) _osd.Show(m, "Fenêtre trop grande pour la zone : centrée");
         }
         return ApplyResult.Applied;
+    }
+
+    /// <summary>
+    /// Plein écran sans bordure dans la zone. Chromium/Electron annulent le redimensionnement dans
+    /// WM_WINDOWPOSCHANGING : en cas de refus, on réessaie sans envoyer ce message.
+    /// </summary>
+    private ApplyResult ApplyFullscreen(nint hwnd, WindowRecord rec, RectI current, RectI zone)
+    {
+        var r = Apply(hwnd, rec, current, zone);
+        return r == ApplyResult.Refused ? Apply(hwnd, rec, current, zone, force: true) : r;
     }
 
     private void ReportDenied(nint hwnd, WindowRecord rec)
@@ -489,7 +526,7 @@ internal sealed class ZoneEngine : IDisposable
         if (Win32.IsZoomed(hwnd) || rec.InFullscreen)
         {
             rec.Assignment = a;
-            if (rec.InFullscreen && Win32.WindowRect(hwnd) is { } cur) Apply(hwnd, rec, cur, ZoneUnion(ms, a));
+            if (rec.InFullscreen && Win32.WindowRect(hwnd) is { } cur) ApplyFullscreen(hwnd, rec, cur, ZoneUnion(ms, a));
             else Evaluate(hwnd);
         }
         else Snap(hwnd, rec, ms, a.Zones, maximize: false);
@@ -584,6 +621,7 @@ internal sealed class ZoneEngine : IDisposable
         {
             // Déplacée ou redimensionnée librement : la fenêtre devient flottante.
             rec.Assignment = null;
+            if (rec.PseudoMaximized && _dragIsMove == true) LeavePseudoMaximize(hwnd, rec);
             rec.PseudoMaximized = false;
             rec.PseudoRestoreRect = null;
             if (!Win32.IsZoomed(hwnd)) rec.LastNormalRect = Win32.WindowRect(hwnd);
@@ -755,6 +793,7 @@ internal sealed class ZoneEngine : IDisposable
             _osd.Show(ms, $"Zones rétablies — {ms.Layout.Name}");
         }
         _badges.Invalidate();
+        RaiseStateChanged();
     }
 
     private void BeginSwap()
@@ -847,6 +886,7 @@ internal sealed class ZoneEngine : IDisposable
             if (rec.Assignment is { } a && Find(a.MonitorId) is { } m && Win32.IsWindow(h) && !Win32.IsIconic(h) && rec.Zoom is null)
                 ReapplyWindow(h, rec, m);
         _badges.Invalidate();
+        RaiseStateChanged();
     }
 
     public void FlashMonitor(MonitorState ms)

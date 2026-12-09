@@ -11,7 +11,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         string? configPath = null, logDir = null, testWindow = null;
-        bool verbose = false, exit = false, editor = false;
+        bool verbose = false, exit = false, editor = false, ui = false;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i].ToLowerInvariant())
@@ -21,6 +21,7 @@ internal static class Program
                 case "--verbose": verbose = true; break;
                 case "--exit": exit = true; break;
                 case "--editor": editor = true; break;
+                case "--ui": ui = true; break;
                 case "--test-window" when i + 1 < args.Length: testWindow = args[++i]; break;
             }
         }
@@ -34,7 +35,10 @@ internal static class Program
         if (!first && editor) return MessageWindow.PostEditor() ? 0 : 1;
         if (!first)
         {
-            if (!customConfig) MessageBox.Show("SplitScreen est déjà lancé (icône dans la zone de notification).", "SplitScreen",
+            // Relancer l'exe ouvre la fenêtre de l'instance existante (une configuration de test reste silencieuse).
+            if (customConfig && !ui) return 2;
+            if (MessageWindow.PostOpen()) return 0;
+            MessageBox.Show("SplitScreen est déjà lancé (icône dans la zone de notification).", "SplitScreen",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 2;
         }
@@ -45,11 +49,13 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        Application.SetColorMode(SystemColorMode.System);
         Application.ThreadException += (_, e) => Log.Error("Exception non gérée (UI)", e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Exception non gérée", e.ExceptionObject as Exception);
 
         using var context = new SplitScreenContext(configPath);
         if (editor) context.OpenEditor();
+        if (ui) context.OpenMainWindow(null);
         Application.Run(context);
         Log.Info("Arrêt.");
         return 0;
@@ -64,12 +70,16 @@ internal sealed class SplitScreenContext : ApplicationContext
     private readonly HotkeyManager _hotkeys;
     private readonly ZoneEngine _engine;
     private readonly TrayController _tray;
+    private readonly AppCommands _commands;
+    private MainForm? _main;
     private bool _disposed;
 
     public AppConfig Config => _engine.Config;
     public string ConfigPath => _configPath;
     public ZoneEngine Engine => _engine;
     public HotkeyManager Hotkeys => _hotkeys;
+    public AppCommands Commands => _commands;
+    public Icon AppIcon => _tray.AppIcon;
 
     public SplitScreenContext(string configPath)
     {
@@ -86,8 +96,10 @@ internal sealed class SplitScreenContext : ApplicationContext
         _messages.Hotkey += OnHotkey;
         _messages.ExitRequested += Exit;
         _messages.EditorRequested += OpenEditor;
+        _messages.OpenRequested += () => OpenMainWindow(null);
         if (loaded.Migrated) SaveConfig();
 
+        _commands = new AppCommands(this);
         _tray = new TrayController(this);
         _engine.Notify += msg => _tray.Balloon("SplitScreen", msg, ToolTipIcon.Warning);
         _engine.Start();
@@ -117,6 +129,28 @@ internal sealed class SplitScreenContext : ApplicationContext
             Log.Error("Enregistrement de la configuration", ex);
             _tray?.Balloon("SplitScreen", $"Impossible d'enregistrer la configuration : {ex.Message}", ToolTipIcon.Error);
         }
+    }
+
+    public void Balloon(string title, string text, ToolTipIcon icon) => _tray.Balloon(title, text, icon);
+
+    /// <summary>Ouvre (ou ramène au premier plan) la fenêtre principale, éventuellement sur une page.</summary>
+    public void OpenMainWindow(string? page)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        if (_main is { IsDisposed: false })
+        {
+            if (page is not null) _main.ShowPage(page);
+            if (_main.WindowState == FormWindowState.Minimized) _main.WindowState = FormWindowState.Normal;
+            _main.Show();
+            Win32.Activate(_main.Handle);
+            return;
+        }
+        _main = new MainForm(this, page);
+        _main.Shown += (_, _) => Log.Info($"Fenêtre principale ouverte en {sw.ElapsedMilliseconds} ms.");
+        // Fermer = cacher l'interface sans quitter : la fenêtre est libérée pour ne rien coûter en arrière-plan.
+        _main.FormClosed += (_, _) => { _main = null; GC.Collect(); GC.WaitForPendingFinalizers(); };
+        _main.Show();
+        Win32.Activate(_main.Handle);
     }
 
     /// <summary>Relit config.json (modifiée à la main) et réapplique tout.</summary>
@@ -158,6 +192,7 @@ internal sealed class SplitScreenContext : ApplicationContext
         if (disposing && !_disposed)
         {
             _disposed = true;
+            _main?.Dispose();
             _hotkeys.Dispose();
             _engine.Dispose();
             _tray.Dispose();

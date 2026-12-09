@@ -1,5 +1,30 @@
 # Journal des modifications
 
+## 1.1.0 — 2026-12-09
+
+### Fenêtre principale (« Centre de contrôle »)
+- Nouvelle fenêtre de gestion en 6 pages : Accueil, Écrans et dispositions, Raccourcis, Règles par application,
+  Espaces de travail, Options. Tout `config.json` y est modifiable (sauf `monitorSets`, géré via la page Écrans).
+- Ouverture : double-clic sur l'icône, « Ouvrir SplitScreen » en tête du menu, `--ui`, ou relance de l'exe
+  (l'instance existante ouvre sa fenêtre au lieu d'afficher « déjà lancé »). Fermer la fenêtre ne quitte pas.
+- Capture des raccourcis au clavier avec détection des conflits avant validation (raccourcis réservés par Windows,
+  doublons internes, essai réel `RegisterHotKey`) ; les raccourcis sont libérés pendant la capture.
+- Synchronisation dans les deux sens : nouvel événement `ZoneEngine.StateChanged` (pause, disposition,
+  suspension, écrans, configuration) ; mesuré à 170–260 ms entre `Mod+PgSuiv` et la mise à jour de la fenêtre.
+- Thème clair/sombre de Windows (`Application.SetColorMode`, stable en .NET 10), accent de l'icône ;
+  navigation complète au clavier, noms accessibles.
+- Service partagé `AppCommands` : le menu de l'icône et la fenêtre appellent les mêmes actions.
+- Logique pure ajoutée au cœur et testée (capture, conflits, validation de règle, dispositions, aperçus, état
+  de la fenêtre) : 100 tests, couverture du cœur 97 % des lignes.
+
+### Corrections
+- Navigateurs Chromium : agrandir à nouveau une fenêtre pseudo-agrandie la laisse dans sa zone (auparavant elle
+  reprenait sa taille flottante) ; la glisser par la barre de titre lui rend sa taille flottante.
+- Plein écran Chromium (F11, vidéo) limité à la zone : le redimensionnement refusé est réappliqué sans
+  `WM_WINDOWPOSCHANGING` (`SWP_NOSENDCHANGING`) ; refus passagers de la transition réessayés ; Chrome se plaçant
+  1 px plus court que l'écran est reconnu comme plein écran (tolérance de 2 px).
+- `scripts/app-test.ps1` vérifie aussi F11 sur Brave, Chrome et Edge, et ne retient que les fenêtres du processus lancé.
+
 ## 1.0.1 — 2026-12-09
 
 ### Corrections

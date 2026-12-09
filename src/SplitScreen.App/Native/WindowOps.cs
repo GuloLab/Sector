@@ -94,10 +94,13 @@ internal static class WindowOps
     public enum MoveResult { Ok, Failed, AccessDenied }
 
     /// <summary>Applique un rectangle fenêtre exact (sans activer ni changer l'ordre Z).</summary>
-    public static MoveResult SetRect(nint hwnd, RectI r)
+    /// <param name="force">Ne pas envoyer WM_WINDOWPOSCHANGING : l'application ne peut plus annuler
+    /// le déplacement (Chromium en plein écran).</param>
+    public static MoveResult SetRect(nint hwnd, RectI r, bool force = false)
     {
-        bool ok = Win32.SetWindowPos(hwnd, 0, r.Left, r.Top, r.Width, r.Height,
-            Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE | Win32.SWP_NOOWNERZORDER);
+        uint flags = Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE | Win32.SWP_NOOWNERZORDER;
+        if (force) flags |= Win32.SWP_NOSENDCHANGING;
+        bool ok = Win32.SetWindowPos(hwnd, 0, r.Left, r.Top, r.Width, r.Height, flags);
         if (ok) return MoveResult.Ok;
         return Marshal.GetLastWin32Error() == Win32.ERROR_ACCESS_DENIED ? MoveResult.AccessDenied : MoveResult.Failed;
     }
