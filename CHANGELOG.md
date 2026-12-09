@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 1.0.1 — 2026-12-09
+
+### Corrections
+- Navigateurs Chromium (Brave, Chrome, Edge) et applications Electron : ils refusent tout redimensionnement
+  une fois agrandis et restaient en plein écran (pris à tort pour une « taille minimale »). Ils sont désormais
+  pseudo-agrandis dans leur zone ; un second Agrandir rend la taille d'origine. Bascule `Mod+Z` prise en charge.
+- Une fenêtre flottante sortie de sa zone perd son affectation : le prochain agrandissement suit sa position
+  réelle (auparavant, elle pouvait retourner dans une ancienne zone).
+- `scripts/app-test.ps1` couvre Brave, Chrome et Edge avec un profil temporaire.
+
 ## 1.0.0 — 2026-12-09
 
 ### V1

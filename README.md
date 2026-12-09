@@ -33,6 +33,10 @@ survolée. Ajouter `Ctrl` pendant le glisser étire la fenêtre sur toutes les z
 **Agrandir dans la zone** : bouton Agrandir, double-clic sur la barre de titre, `Win+↑` ou plein écran F11 :
 la fenêtre ne remplit que sa zone. « Restaurer » lui rend sa taille flottante d'avant.
 
+Les navigateurs Chromium (Brave, Chrome, Edge) et les applications Electron refusent d'être redimensionnés
+une fois agrandis : SplitScreen les **pseudo-agrandit** (fenêtre normale exactement à la taille de la zone).
+Cliquer de nouveau sur Agrandir leur rend leur taille d'origine.
+
 ## Menu de l'icône
 
 - **Écran N** : choisir la disposition, suspendre les zones, ouvrir l'**éditeur**, montrer les zones.
@@ -95,7 +99,8 @@ src/SplitScreen.App      Win32, moteur, superpositions, icône, éditeur (WinFor
 tests/SplitScreen.Core.Tests
 scripts/build.ps1        tests + publication autonome (-Smoke : + test de fumée)
 scripts/smoke-test.ps1   test sur le bureau réel : F2/F3/F4, glisser, CPU/mémoire
-scripts/app-test.ps1     agrandir-dans-la-zone sur Explorateur, Calculatrice, Notepad, Terminal
+scripts/app-test.ps1     agrandir-dans-la-zone sur Explorateur, Calculatrice, Notepad, Terminal,
+                         Brave/Chrome/Edge (profil temporaire, la session de l'utilisateur n'est pas touchée)
 ```
 
 Voir [ARCHITECTURE.md](ARCHITECTURE.md). Les scripts de test manipulent une fenêtre de test et simulent

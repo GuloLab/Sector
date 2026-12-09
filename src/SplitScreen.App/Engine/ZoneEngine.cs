@@ -282,9 +282,15 @@ internal sealed class ZoneEngine : IDisposable
                 }
                 return;
             }
+            if (rec.PseudoMaximized)
+            {
+                // Agrandir une fenêtre pseudo-agrandie = la « restaurer » : retour à sa taille flottante.
+                UnPseudoMaximize(hwnd, rec);
+                return;
+            }
             var asg = ResolveAssignment(hwnd, rec, ms);
             rec.Assignment = asg;
-            Apply(hwnd, rec, rect, ZoneUnion(ms, asg).Inflate(MaxInset(hwnd, rec, ms)));
+            MaximizeIntoZone(hwnd, rec, ms, asg, rect);
             return;
         }
 
@@ -302,7 +308,63 @@ internal sealed class ZoneEngine : IDisposable
 
         rec.InFullscreen = false;
         rec.Zoom = null; // restaurée par l'utilisateur pendant un zoom : le zoom est terminé
-        if (_dragHwnd != hwnd) rec.LastNormalRect = rect;
+        if (_dragHwnd != hwnd)
+        {
+            rec.LastNormalRect = rect;
+            // Fenêtre flottante sortie de sa zone (restaurée ailleurs, déplacée au clavier ou par l'application) :
+            // l'affectation est périmée, le prochain agrandissement suivra sa position réelle.
+            if (rec.Assignment is { } a && !rec.PseudoMaximized && HasZones(ms) && Win32.VisibleRect(hwnd) is { } vis
+                && (a.MonitorId != ms.Id || !a.Zones.Contains(ZoneNavigator.MajorityZone(ms.Zones, vis))))
+            {
+                rec.Assignment = null;
+                _badges.Invalidate();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Place une fenêtre agrandie sur sa zone. Si l'application refuse tout redimensionnement à l'état agrandi
+    /// (Chromium, Electron), bascule en pseudo-agrandissement : état normal à la taille exacte de la zone.
+    /// </summary>
+    private void MaximizeIntoZone(nint hwnd, WindowRecord rec, MonitorState ms, ZoneAssignment asg, RectI current)
+    {
+        var zone = ZoneUnion(ms, asg);
+        if (rec.RefusesMaximizedMove) { PseudoMaximize(hwnd, rec, zone); return; }
+        var result = Apply(hwnd, rec, current, zone.Inflate(MaxInset(hwnd, rec, ms)));
+        if (result == ApplyResult.Applied) rec.RefusalCount = 0;
+        if (result != ApplyResult.Refused) return;
+        // Chromium/Electron refusent toujours ; ailleurs, un refus isolé (fenêtre en cours d'ouverture) est revérifié.
+        bool knownRefuser = Win32.ClassName(hwnd).StartsWith("Chrome_WidgetWin", StringComparison.Ordinal);
+        if (!knownRefuser && ++rec.RefusalCount < 2)
+        {
+            Delay(250, () => { if (Win32.IsWindow(hwnd)) Evaluate(hwnd); });
+            return;
+        }
+        rec.RefusesMaximizedMove = true;
+        Log.Info($"Refuse d'être redimensionnée une fois agrandie, pseudo-agrandissement : {WindowOps.Describe(hwnd)}");
+        PseudoMaximize(hwnd, rec, zone);
+    }
+
+    private void PseudoMaximize(nint hwnd, WindowRecord rec, RectI zone)
+    {
+        if (!rec.PseudoMaximized)
+        {
+            rec.PseudoRestoreRect = rec.LastNormalRect; // rectangle flottant d'avant l'agrandissement
+            rec.PseudoMaximized = true;
+        }
+        if (WindowOps.PlaceVisible(hwnd, zone) == WindowOps.MoveResult.AccessDenied) ReportDenied(hwnd, rec);
+        _badges.Invalidate();
+    }
+
+    private void UnPseudoMaximize(nint hwnd, WindowRecord rec)
+    {
+        rec.PseudoMaximized = false;
+        rec.Assignment = null;
+        var back = rec.PseudoRestoreRect;
+        rec.PseudoRestoreRect = null;
+        Win32.ShowWindow(hwnd, Win32.SW_RESTORE);
+        if (back is { } r) WindowOps.SetRect(hwnd, r);
+        _badges.Invalidate();
     }
 
     private Thickness MaxInset(nint hwnd, WindowRecord rec, MonitorState ms) =>
@@ -326,31 +388,38 @@ internal sealed class ZoneEngine : IDisposable
         return new ZoneAssignment(ms.Id, [Math.Max(0, idx)]);
     }
 
-    /// <summary>Applique un rectangle fenêtre exact si nécessaire (limiteur anti-combat, taille minimale, UIPI).</summary>
-    private void Apply(nint hwnd, WindowRecord rec, RectI current, RectI target)
+    private enum ApplyResult { NoOp, Applied, Refused, Skipped }
+
+    /// <summary>Applique un rectangle fenêtre exact si nécessaire (limiteur anti-combat, refus, taille minimale, UIPI).</summary>
+    private ApplyResult Apply(nint hwnd, WindowRecord rec, RectI current, RectI target)
     {
-        if (current.NearlyEquals(target)) return;
-        if (rec.AcceptedTarget == target && rec.AcceptedRect is { } acc && current.NearlyEquals(acc)) return;
-        if (Win32.IsHungAppWindow(hwnd)) return;
+        if (current.NearlyEquals(target)) return ApplyResult.NoOp;
+        if (rec.AcceptedTarget == target && rec.AcceptedRect is { } acc && current.NearlyEquals(acc)) return ApplyResult.NoOp;
+        if (Win32.IsHungAppWindow(hwnd)) return ApplyResult.Skipped;
         var now = DateTime.UtcNow;
         if (!rec.Limiter.TryRegister(now))
         {
             if (rec.Limiter.IsBlocked(now)) Log.Warn($"L'application résiste au placement, pause de 5 s : {WindowOps.Describe(hwnd)}");
-            return;
+            return ApplyResult.Skipped;
         }
         var res = WindowOps.SetRect(hwnd, target);
-        if (res == WindowOps.MoveResult.AccessDenied) { ReportDenied(hwnd, rec); return; }
+        if (res == WindowOps.MoveResult.AccessDenied) { ReportDenied(hwnd, rec); return ApplyResult.Skipped; }
         Log.Debug($"Placée {target} : {WindowOps.Describe(hwnd)}");
-        if (Win32.WindowRect(hwnd) is { } after && (after.Width > target.Width + 2 || after.Height > target.Height + 2))
+        var after = Win32.WindowRect(hwnd);
+        // Rectangle strictement inchangé : l'application a annulé le déplacement (ce n'est pas une taille minimale).
+        if (after is { } same && same.NearlyEquals(current, 0)) return ApplyResult.Refused;
+        if (after is { } big && (big.Width > target.Width + 2 || big.Height > target.Height + 2))
         {
+            var after2 = big;
             // Taille minimale supérieure à la zone : centrer, accepter, signaler une fois.
-            var centered = RectI.FromXYWH((int)(target.CenterX - after.Width / 2.0), (int)(target.CenterY - after.Height / 2.0), after.Width, after.Height);
+            var centered = RectI.FromXYWH((int)(target.CenterX - after2.Width / 2.0), (int)(target.CenterY - after2.Height / 2.0), after2.Width, after2.Height);
             WindowOps.SetRect(hwnd, centered);
             rec.AcceptedTarget = target;
             rec.AcceptedRect = Win32.WindowRect(hwnd);
             Log.Info($"Fenêtre plus grande que sa zone (taille minimale) : {WindowOps.Describe(hwnd)}");
             if (MonitorOf(hwnd) is { } m) _osd.Show(m, "Fenêtre trop grande pour la zone : centrée");
         }
+        return ApplyResult.Applied;
     }
 
     private void ReportDenied(nint hwnd, WindowRecord rec)
@@ -380,8 +449,11 @@ internal sealed class ZoneEngine : IDisposable
         {
             if (isMax && MonitorOf(hwnd) == ms)
             {
-                var target = (HasZones(ms) ? visible : ms.Info.WorkArea).Inflate(MaxInset(hwnd, rec, ms));
-                if (Win32.WindowRect(hwnd) is { } cur) Apply(hwnd, rec, cur, target);
+                if (Win32.WindowRect(hwnd) is { } cur)
+                {
+                    if (HasZones(ms)) MaximizeIntoZone(hwnd, rec, ms, asg, cur);
+                    else Apply(hwnd, rec, cur, ms.Info.WorkArea.Inflate(MaxInset(hwnd, rec, ms)));
+                }
             }
             else
             {
@@ -512,6 +584,8 @@ internal sealed class ZoneEngine : IDisposable
         {
             // Déplacée ou redimensionnée librement : la fenêtre devient flottante.
             rec.Assignment = null;
+            rec.PseudoMaximized = false;
+            rec.PseudoRestoreRect = null;
             if (!Win32.IsZoomed(hwnd)) rec.LastNormalRect = Win32.WindowRect(hwnd);
             _badges.Invalidate();
         }
@@ -653,13 +727,14 @@ internal sealed class ZoneEngine : IDisposable
             {
                 if (!Win32.IsWindow(h) || rec.Zoom is not null || rec.Assignment is not { } a || a.MonitorId != ms.Id) continue;
                 if (MonitorOf(h) != ms) continue;
-                if (Win32.IsZoomed(h) || rec.InFullscreen) saved[h] = a;
+                if (Win32.IsZoomed(h) || rec.InFullscreen || rec.PseudoMaximized) saved[h] = a;
             }
             _store.Suspend(ms.Id, saved);
             foreach (var h in saved.Keys)
             {
                 var rec = _store.Get(h);
-                if (Win32.IsZoomed(h)) WindowOps.SetRect(h, ms.Info.WorkArea.Inflate(MaxInset(h, rec, ms)));
+                if (rec.PseudoMaximized && !Win32.IsZoomed(h)) Win32.ShowWindow(h, Win32.SW_MAXIMIZE); // vrai agrandissement plein écran
+                else if (Win32.IsZoomed(h)) WindowOps.SetRect(h, ms.Info.WorkArea.Inflate(MaxInset(h, rec, ms)));
                 else { rec.InFullscreen = false; WindowOps.SetRect(h, ms.Info.Bounds); }
             }
             Log.Info($"Zones suspendues sur {ms.Label} ({saved.Count} fenêtre(s) agrandie(s)).");
@@ -671,8 +746,10 @@ internal sealed class ZoneEngine : IDisposable
             foreach (var (h, a) in back)
             {
                 if (!Win32.IsWindow(h)) continue;
-                _store.Get(h).Assignment = a;
-                Evaluate(h);
+                var r = _store.Get(h);
+                r.Assignment = a;
+                if (r.PseudoMaximized && Win32.IsZoomed(h) && Find(a.MonitorId) is { } pm) PseudoMaximize(h, r, ZoneUnion(pm, a));
+                else Evaluate(h);
             }
             Log.Info($"Zones rétablies sur {ms.Label} ({back.Count} fenêtre(s)).");
             _osd.Show(ms, $"Zones rétablies — {ms.Layout.Name}");

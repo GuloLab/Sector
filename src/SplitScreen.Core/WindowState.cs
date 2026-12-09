@@ -29,6 +29,17 @@ public sealed class WindowRecord
     /// </summary>
     public RectI? AcceptedRect { get; set; }
     public RectI? AcceptedTarget { get; set; }
+    /// <summary>
+    /// L'application refuse d'être redimensionnée tant qu'elle est agrandie (navigateurs Chromium, Electron) :
+    /// on la « pseudo-agrandit » (état normal, taille de la zone).
+    /// </summary>
+    public bool RefusesMaximizedMove { get; set; }
+    /// <summary>Refus consécutifs observés (un refus isolé peut venir d'une application en cours d'ouverture).</summary>
+    public int RefusalCount { get; set; }
+    /// <summary>Fenêtre pseudo-agrandie dans sa zone.</summary>
+    public bool PseudoMaximized { get; set; }
+    /// <summary>Rectangle flottant à rendre quand on « restaure » une fenêtre pseudo-agrandie.</summary>
+    public RectI? PseudoRestoreRect { get; set; }
     /// <summary>Exclue par une règle « Ignore ».</summary>
     public bool Ignored { get; set; }
     public FightLimiter Limiter { get; } = new();
