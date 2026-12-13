@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using SplitScreen.Core;
 using FormsTimer = System.Windows.Forms.Timer;
 
@@ -5,20 +6,69 @@ namespace SplitScreen.App.UI;
 
 /// <summary>
 /// Fenêtre principale (« Centre de contrôle »). Une seule instance ; la fermer ne quitte pas SplitScreen.
-/// Les pages sont créées à la première visite et rechargées sur <see cref="Engine.ZoneEngine.StateChanged"/>
-/// (regroupé par un minuteur de 100 ms : un changement au clavier apparaît en moins de 500 ms).
+/// Navigation à gauche (recherche d'un réglage, 6 pages, Options séparé en bas). Les pages sont créées à la
+/// première visite et rechargées sur <see cref="Engine.ZoneEngine.StateChanged"/> (regroupé par un minuteur
+/// de 100 ms : un changement au clavier apparaît en moins de 500 ms).
 /// </summary>
 internal sealed class MainForm : Form
 {
     private static readonly string[] Order = ["home", "screens", "hotkeys", "rules", "workspaces", "options"];
+    private const int NavWidth = 268, NavItemHeight = 40, NavSeparator = 17;
 
     private readonly SplitScreenContext _ctx;
-    private readonly ListBox _nav;
-    private readonly Panel _host;
+    private readonly ListBox _nav, _results;
+    private readonly SearchBox _search;
+    private readonly Panel _left, _host;
     private readonly Dictionary<string, Page> _pages = new();
     private readonly FormsTimer _refresh = new() { Interval = 100 };
     private readonly string _statePath;
     private Page? _current;
+    private int _hoverIndex = -1;
+
+    /// <summary>Réglages proposés par la recherche (texte affiché, page, texte du contrôle à atteindre).</summary>
+    private static readonly SettingsSearch.Entry[] SearchEntries =
+    [
+        new("Mettre en pause ou reprendre", "home", "Mettre en pause"),
+        new("Afficher les zones", "home"),
+        new("Suspendre les zones d'un écran", "home", "Suspendre les zones"),
+        new("Choisir la disposition d'un écran", "screens", "Carte des écrans"),
+        new("Nouvelle disposition", "screens"),
+        new("Modifier la disposition actuelle", "screens"),
+        new("Dupliquer une disposition", "screens", "Dupliquer"),
+        new("Renommer une disposition", "screens", "Renommer"),
+        new("Supprimer une disposition", "screens", "Supprimer"),
+        new("Marge entre zones", "screens"),
+        new("Disposition des nouveaux écrans", "screens", "Disposition des écrans jamais vus"),
+        new("Modifier un raccourci", "hotkeys", "Nouvelle combinaison"),
+        new("Désactiver un raccourci", "hotkeys", "Désactiver"),
+        new("Réinitialiser les raccourcis", "hotkeys", "Tout réinitialiser"),
+        new("Touche du glisser (Maj, Ctrl, Alt)", "hotkeys", "Touche du glisser"),
+        new("Ajouter une règle depuis une fenêtre", "rules", "Ajouter depuis une fenêtre ouverte"),
+        new("Ajouter une règle à la main", "rules", "Ajouter à la main"),
+        new("Ne jamais gérer une application", "rules", "Ne jamais gérer"),
+        new("Tester une règle", "rules", "Tester"),
+        new("Applications ignorées", "rules"),
+        new("Enregistrer l'espace actuel", "workspaces"),
+        new("Restaurer un espace de travail", "workspaces", "Restaurer"),
+        new("Raccourci d'un espace de travail", "workspaces", "Raccourci de l'espace"),
+        new("Fenêtres mémorisées", "workspaces"),
+        new("Bouton Agrandir des fenêtres", "options"),
+        new("Réafficher le bouton Agrandir dans la zone", "options", "Réafficher le bouton"),
+        new("Plein écran (F11, vidéo) limité à la zone", "options"),
+        new("Replacer les fenêtres après un changement d'écrans", "options"),
+        new("Démarrer avec Windows", "options", "Démarrer SplitScreen avec Windows"),
+        new("Démarrer en administrateur", "options", "Fenêtres lancées en administrateur"),
+        new("Ouvrir config.json", "options"),
+        new("Recharger la configuration", "options"),
+        new("Ouvrir les journaux", "options"),
+        new("Aide — raccourcis", "options", "Aide des raccourcis"),
+        new("Quitter SplitScreen", "options"),
+    ];
+
+    private static readonly Dictionary<string, string> Glyphs = new()
+    {
+        ["home"] = "", ["screens"] = "", ["hotkeys"] = "", ["rules"] = "", ["workspaces"] = "", ["options"] = "",
+    };
 
     public MainForm(SplitScreenContext ctx, string? page)
     {
@@ -32,22 +82,50 @@ internal sealed class MainForm : Form
         Font = Theme.Body;
         BackColor = Theme.Content;
         ForeColor = Theme.Text;
-        MinimumSize = new Size(780, 520);
-        ClientSize = new Size(1080, 740);
+        MinimumSize = new Size(880, 600);
+        ClientSize = new Size(1160, 800);
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
 
+        _left = new Panel { Dock = DockStyle.Left, Width = NavWidth, BackColor = Theme.Nav, Padding = new Padding(12, 8, 8, 8) };
         _nav = new ListBox
         {
-            Dock = DockStyle.Left, Width = 230, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawFixed,
-            ItemHeight = 40, BackColor = Theme.Nav, ForeColor = Theme.Text, IntegralHeight = false,
+            Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawVariable,
+            BackColor = Theme.Nav, ForeColor = Theme.Text, IntegralHeight = false,
             AccessibleName = "Navigation", AccessibleDescription = "Pages de SplitScreen (Ctrl+1 à Ctrl+6)",
         };
+        _nav.MeasureItem += (_, e) => e.ItemHeight = LogicalToDeviceUnits(NavItemHeight + (Order[e.Index] == "options" ? NavSeparator : 0));
         _nav.DrawItem += DrawNavItem;
+        _nav.MouseMove += (_, e) => SetHover(_nav.IndexFromPoint(e.Location));
+        _nav.MouseLeave += (_, _) => SetHover(-1);
         _nav.SelectedIndexChanged += (_, _) => { if (_nav.SelectedIndex >= 0) ShowPage(Order[_nav.SelectedIndex]); };
+
+        _search = new SearchBox("Rechercher un réglage") { Dock = DockStyle.Top };
+        _search.Box.AccessibleDescription = "Tapez quelques lettres, flèche bas pour choisir, Entrée pour ouvrir (Ctrl+F)";
+        _search.Box.TextChanged += (_, _) => UpdateResults();
+        _search.Box.KeyDown += OnSearchKey;
+        _results = new ListBox
+        {
+            Dock = DockStyle.Top, BorderStyle = BorderStyle.None, BackColor = Theme.Card, ForeColor = Theme.Text, IntegralHeight = false,
+            Visible = false, AccessibleName = "Résultats de la recherche", DrawMode = DrawMode.OwnerDrawFixed,
+        };
+        _results.DrawItem += DrawResult;
+        _results.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter) { e.Handled = e.SuppressKeyPress = true; OpenResult(); }
+            else if (e.KeyCode == Keys.Escape) { e.Handled = true; _search.Box.Focus(); }
+            else if (e.KeyCode == Keys.Up && _results.SelectedIndex <= 0) { e.Handled = true; _search.Box.Focus(); }
+        };
+        _results.MouseClick += (_, _) => OpenResult();
+        _left.Controls.Add(_nav);
+        _left.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 12, BackColor = Theme.Nav });
+        _left.Controls.Add(_results);
+        _left.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 4, BackColor = Theme.Nav });
+        _left.Controls.Add(_search);
+
         _host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Content };
         Controls.Add(_host);
-        Controls.Add(_nav);
+        Controls.Add(_left);
         foreach (var key in Order) _nav.Items.Add(PageTitle(key));
         ResumeLayout(false);
 
@@ -62,6 +140,7 @@ internal sealed class MainForm : Form
         string first = page ?? state.Page;
         int idx = Array.IndexOf(Order, first);
         _nav.SelectedIndex = idx < 0 ? 0 : idx;
+        ActiveControl = _nav; // focus initial : la navigation (flèches pour changer de page)
 
         _refresh.Tick += (_, _) => { _refresh.Stop(); _current?.Reload(); };
         _ctx.Engine.StateChanged += OnStateChanged;
@@ -79,19 +158,18 @@ internal sealed class MainForm : Form
         "rules" => "Règles par application", "workspaces" => "Espaces de travail", _ => "Options",
     };
 
-    private static readonly Dictionary<string, string> Glyphs = new()
-    {
-        ["home"] = "", ["screens"] = "", ["hotkeys"] = "", ["rules"] = "", ["workspaces"] = "", ["options"] = "",
-    };
-
-    private static readonly Font IconFont = new(
-        FontFamily.Families.Any(f => f.Name == "Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets", 12f);
-
     private void OnStateChanged()
     {
         if (IsDisposed || !Visible) return;
         _refresh.Stop();
         _refresh.Start();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        // Barre de titre de la couleur de la fenêtre : un seul fond, comme les applications de Windows 11.
+        Native.Win32.SetCaptionColor(Handle, Theme.Window);
     }
 
     /// <summary>Affiche une page (clé) ; inconnue = accueil.</summary>
@@ -130,48 +208,157 @@ internal sealed class MainForm : Form
             System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantMostRecent, page.Title);
     }
 
+    // ── Recherche ──
+
+    private void UpdateResults()
+    {
+        var found = SettingsSearch.Find(_search.Box.Text, SearchEntries).Take(6).ToList();
+        _results.BeginUpdate();
+        _results.Items.Clear();
+        foreach (var r in found) _results.Items.Add(r);
+        _results.EndUpdate();
+        _results.ItemHeight = LogicalToDeviceUnits(44);
+        _results.Height = found.Count * _results.ItemHeight;
+        _results.Visible = _search.Box.Text.Trim().Length > 0;
+        if (_results.Visible && found.Count == 0)
+        {
+            _results.Items.Add("Aucun réglage trouvé");
+            _results.Height = _results.ItemHeight;
+        }
+        if (_results.Visible)
+            _search.Box.AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.Other,
+                System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantMostRecent,
+                found.Count == 0 ? "Aucun réglage trouvé" : $"{found.Count} résultat{(found.Count > 1 ? "s" : "")}");
+    }
+
+    private void OnSearchKey(object? sender, KeyEventArgs e)
+    {
+        switch (e.KeyCode)
+        {
+            case Keys.Down when _results.Visible && _results.Items.Count > 0 && _results.Items[0] is SettingsSearch.Entry:
+                e.Handled = e.SuppressKeyPress = true;
+                _results.Focus();
+                _results.SelectedIndex = 0;
+                break;
+            case Keys.Enter:
+                e.Handled = e.SuppressKeyPress = true;
+                if (_results.Items.Count > 0 && _results.SelectedIndex < 0) _results.SelectedIndex = 0;
+                OpenResult();
+                break;
+            case Keys.Escape when _search.Box.Text.Length > 0:
+                e.Handled = e.SuppressKeyPress = true;
+                _search.Box.Clear();
+                break;
+        }
+    }
+
+    private void OpenResult()
+    {
+        if (_results.SelectedItem is not SettingsSearch.Entry entry) return;
+        _search.Box.Clear();
+        ShowPage(entry.Page);
+        _pages[entry.Page].Reveal(entry.Target ?? entry.Text);
+    }
+
+    private void DrawResult(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0) return;
+        var g = e.Graphics;
+        bool selected = (e.State & DrawItemState.Selected) != 0;
+        using (var bg = new SolidBrush(selected ? Theme.CardHover : Theme.Card)) g.FillRectangle(bg, e.Bounds);
+        var pad = LogicalToDeviceUnits(10);
+        if (_results.Items[e.Index] is SettingsSearch.Entry entry)
+        {
+            var top = new Rectangle(e.Bounds.Left + pad, e.Bounds.Top + LogicalToDeviceUnits(4), e.Bounds.Width - 2 * pad, e.Bounds.Height / 2);
+            TextRenderer.DrawText(g, entry.Text, Theme.Body, top, Theme.Text, TextFormatFlags.Left | TextFormatFlags.Bottom | TextFormatFlags.EndEllipsis);
+            var bottom = new Rectangle(top.Left, top.Bottom, top.Width, e.Bounds.Height / 2 - LogicalToDeviceUnits(4));
+            TextRenderer.DrawText(g, PageTitle(entry.Page), Theme.Small, bottom, Theme.Muted, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.EndEllipsis);
+        }
+        else
+            TextRenderer.DrawText(g, _results.Items[e.Index].ToString(), Theme.Small, Rectangle.Inflate(e.Bounds, -pad, 0), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        if (selected)
+        {
+            using var accent = new SolidBrush(Theme.AccentText);
+            g.FillRectangle(accent, e.Bounds.Left, e.Bounds.Top + LogicalToDeviceUnits(10), LogicalToDeviceUnits(3), e.Bounds.Height - LogicalToDeviceUnits(20));
+        }
+    }
+
+    // ── Navigation ──
+
+    private void SetHover(int index)
+    {
+        if (index == _hoverIndex) return;
+        _hoverIndex = index;
+        _nav.Invalidate();
+    }
+
     private void DrawNavItem(object? sender, DrawItemEventArgs e)
     {
         if (e.Index < 0) return;
-        bool selected = (e.State & DrawItemState.Selected) != 0;
         var g = e.Graphics;
-        using (var bg = new SolidBrush(selected ? Theme.NavSelected : Theme.Nav)) g.FillRectangle(bg, e.Bounds);
+        using (var bg = new SolidBrush(Theme.Nav)) g.FillRectangle(bg, e.Bounds);
+        string key = Order[e.Index];
+        var item = e.Bounds;
+        if (key == "options")
+        {
+            int sep = LogicalToDeviceUnits(NavSeparator);
+            using var line = new Pen(Theme.Divider);
+            int y = item.Top + sep / 2;
+            g.DrawLine(line, item.Left + LogicalToDeviceUnits(8), y, item.Right - LogicalToDeviceUnits(8), y);
+            item = new Rectangle(item.Left, item.Top + sep, item.Width, item.Height - sep);
+        }
+        bool selected = (e.State & DrawItemState.Selected) != 0;
+        var pill = Rectangle.Inflate(item, -LogicalToDeviceUnits(2), -LogicalToDeviceUnits(2));
+        if (selected || e.Index == _hoverIndex)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using var path = Theme.Round(pill, LogicalToDeviceUnits(Theme.ControlRadius));
+            using var bg = new SolidBrush(selected ? Theme.NavSelected : Theme.NavHover);
+            g.FillPath(bg, path);
+        }
         if (selected)
         {
-            int bar = LogicalToDeviceUnits(3), inset = LogicalToDeviceUnits(10);
+            int bar = LogicalToDeviceUnits(3), h = LogicalToDeviceUnits(16);
+            using var path = Theme.Round(new Rectangle(pill.Left, pill.Top + (pill.Height - h) / 2, bar, h), bar / 2f);
             using var accent = new SolidBrush(Theme.AccentText);
-            g.FillRectangle(accent, e.Bounds.Left + LogicalToDeviceUnits(4), e.Bounds.Top + inset, bar, e.Bounds.Height - 2 * inset);
+            g.FillPath(accent, path);
         }
-        string key = Order[e.Index];
-        int iconX = e.Bounds.Left + LogicalToDeviceUnits(16);
-        var iconRect = new Rectangle(iconX, e.Bounds.Top, LogicalToDeviceUnits(24), e.Bounds.Height);
-        TextRenderer.DrawText(g, Glyphs[key], IconFont, iconRect, Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
-        var textRect = new Rectangle(iconRect.Right + LogicalToDeviceUnits(12), e.Bounds.Top, e.Bounds.Width - iconRect.Right - LogicalToDeviceUnits(16), e.Bounds.Height);
+        g.SmoothingMode = SmoothingMode.None;
+        var iconRect = new Rectangle(item.Left + LogicalToDeviceUnits(14), item.Top, LogicalToDeviceUnits(20), item.Height);
+        TextRenderer.DrawText(g, Glyphs[key], Theme.Icons, iconRect, Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+        var textRect = new Rectangle(iconRect.Right + LogicalToDeviceUnits(14), item.Top, item.Right - iconRect.Right - LogicalToDeviceUnits(18), item.Height);
         TextRenderer.DrawText(g, PageTitle(key), selected ? Theme.Bold : Theme.Body, textRect, Theme.Text,
             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
-        if ((e.State & DrawItemState.Focus) != 0 && _nav.Focused) ControlPaint.DrawFocusRectangle(g, e.Bounds);
+        if ((e.State & DrawItemState.Focus) != 0 && _nav.Focused && (e.State & DrawItemState.NoFocusRect) == 0)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using var path = Theme.Round(pill, LogicalToDeviceUnits(Theme.ControlRadius));
+            using var pen = new Pen(Theme.Text, LogicalToDeviceUnits(2));
+            g.DrawPath(pen, path);
+        }
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);
-        _nav.ItemHeight = LogicalToDeviceUnits(40);
-        _nav.Width = LogicalToDeviceUnits(230);
-    }
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        _nav.ItemHeight = LogicalToDeviceUnits(40);
+        _left.Width = LogicalToDeviceUnits(NavWidth);
+        // hauteurs variables : mesurées à l'ajout, on réinsère donc les éléments
+        int sel = _nav.SelectedIndex;
+        _nav.BeginUpdate();
+        _nav.Items.Clear();
+        foreach (var key in Order) _nav.Items.Add(PageTitle(key));
+        _nav.SelectedIndex = sel;
+        _nav.EndUpdate();
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        // Ctrl+1..6 : page directe ; Ctrl+Tab / Ctrl+Maj+Tab : page suivante / précédente.
+        // Ctrl+1..6 : page directe ; Ctrl+Tab / Ctrl+Maj+Tab : page suivante / précédente ; Ctrl+F : recherche.
         if ((keyData & Keys.Control) != 0 && (keyData & Keys.Alt) == 0)
         {
             var key = keyData & Keys.KeyCode;
             if (key is >= Keys.D1 and <= Keys.D6) { _nav.SelectedIndex = key - Keys.D1; return true; }
+            if (key == Keys.F) { _search.Box.Focus(); _search.Box.SelectAll(); return true; }
             if (key == Keys.Tab)
             {
                 int d = (keyData & Keys.Shift) != 0 ? -1 : 1;

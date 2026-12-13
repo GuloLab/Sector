@@ -17,7 +17,8 @@ depuis la fenêtre SplitScreen ou depuis le menu de l'icône.
 Tout se règle à la souris, sans éditer `config.json`. Ouverture : **double-clic sur l'icône**, menu de l'icône →
 **Ouvrir SplitScreen**, `SplitScreen.exe --ui`, ou simplement **relancer `SplitScreen.exe`** quand il tourne déjà.
 Fermer la fenêtre ne quitte pas SplitScreen (seul *Quitter* l'arrête) ; taille, position et page sont mémorisées.
-Le thème suit le mode clair/sombre de Windows. `Ctrl+1` à `Ctrl+6` (ou `Ctrl+Tab`) changent de page.
+Le thème suit le mode clair/sombre et la couleur d'accentuation de Windows. `Ctrl+1` à `Ctrl+6` (ou `Ctrl+Tab`)
+changent de page ; `Ctrl+F` cherche un réglage (« marge », « démarrer »…) et y conduit directement.
 
 | Page | Contenu |
 |---|---|

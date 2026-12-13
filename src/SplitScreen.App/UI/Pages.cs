@@ -20,7 +20,7 @@ internal abstract class Page : UserControl
         BackColor = Theme.Content;
         ForeColor = Theme.Text;
         Font = Theme.Body;
-        Padding = new Padding(24, 16, 24, 12);
+        Padding = new Padding(32, 4, 32, 20);
         SuspendLayout(); // reprise dans Mount : une seule mise en page pour toute la construction
     }
 
@@ -58,6 +58,22 @@ internal abstract class Page : UserControl
 
     protected abstract void OnReload();
 
+    /// <summary>
+    /// Résultat de recherche : fait défiler jusqu'au premier contrôle dont le texte contient <paramref name="text"/>
+    /// et donne le focus au premier contrôle utilisable à partir de lui. Faux si rien ne correspond.
+    /// </summary>
+    public bool Reveal(string text)
+    {
+        var want = SettingsSearch.Fold(text);
+        var hit = Descendants(this).Skip(1).FirstOrDefault(c => c.Visible &&
+            (SettingsSearch.Fold(c.Text).Contains(want) || SettingsSearch.Fold(c.AccessibleName).Contains(want)));
+        if (hit is null) return false;
+        ScrollControlIntoView(hit);
+        if (hit.CanSelect) hit.Select();
+        else SelectNextControl(hit, true, true, true, false);
+        return true;
+    }
+
     protected MonitorState? MonitorByNumber(int n) => Ctx.Engine.MonitorStates.FirstOrDefault(m => m.Info.Number == n);
 
     // ── Fabrique de contrôles ──
@@ -85,42 +101,92 @@ internal abstract class Page : UserControl
         return c;
     }
 
-    protected static Label Heading(string text) =>
-        new() { Text = text, Font = Theme.Title, AutoSize = true, Margin = new Padding(0, 0, 0, 10), AccessibleRole = AccessibleRole.StaticText };
-
-    protected static Label Section(string text) =>
-        new() { Text = text, Font = Theme.Section, AutoSize = true, Margin = new Padding(0, 16, 0, 6) };
-
-    protected static Label Hint(string text) =>
-        new() { Text = text, ForeColor = Theme.Muted, AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
-
-    protected static Label Message() => new() { AutoSize = true, Margin = new Padding(0, 6, 0, 0), Text = "" };
-
-    protected static void ShowMessage(Label l, string text, bool error)
+    /// <summary>Remplace les colonnes d'un tableau.</summary>
+    protected static void Columns(TableLayoutPanel t, params ColumnStyle[] styles)
     {
-        l.Text = text;
-        l.ForeColor = error ? Theme.Danger : Theme.Ok;
-        l.AccessibleName = text;
-        l.AccessibilityNotifyClientsPublic();
+        t.ColumnStyles.Clear();
+        t.ColumnCount = styles.Length;
+        foreach (var s in styles) t.ColumnStyles.Add(s);
     }
 
-    protected static Button Btn(string text, Action click, string? accessible = null)
+    protected static Label Heading(string text) =>
+        new() { Text = text, Font = Theme.Title, AutoSize = true, Margin = new Padding(0, 12, 0, 16), AccessibleRole = AccessibleRole.StaticText };
+
+    /// <summary>En-tête de page : titre à gauche, actions à droite.</summary>
+    protected static TableLayoutPanel Header(string title, params Control[] actions)
     {
-        var b = new Button { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 0, 8, 6), Padding = new Padding(8, 2, 8, 2) };
+        var t = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty };
+        Columns(t, [new ColumnStyle(SizeType.Percent, 100), .. actions.Select(_ => new ColumnStyle(SizeType.AutoSize))]);
+        t.Controls.Add(Heading(title), 0, 0);
+        for (int i = 0; i < actions.Length; i++)
+        {
+            actions[i].Anchor = AnchorStyles.Right;
+            actions[i].Margin = new Padding(8, 0, 0, 4);
+            t.Controls.Add(actions[i], i + 1, 0);
+        }
+        return t;
+    }
+
+    /// <summary>Carte : titre et aide facultatifs ; <paramref name="fill"/> : elle prend la hauteur restante.</summary>
+    protected static CardPanel Card(string? title = null, string? hint = null, bool fill = false)
+    {
+        var c = new CardPanel { AutoSize = !fill, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        if (title is not null) Add(c, CardTitle(title));
+        if (hint is not null) Add(c, Hint(hint));
+        return c;
+    }
+
+    protected static Label CardTitle(string text) =>
+        new() { Text = text, Font = Theme.Section, AutoSize = true, Margin = new Padding(0, 0, 0, 4), AccessibleRole = AccessibleRole.StaticText };
+
+    /// <summary>Titre de carte avec une action à droite (lien ou bouton).</summary>
+    protected static TableLayoutPanel TitleRow(Label title, Control action)
+    {
+        var t = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty };
+        Columns(t, new ColumnStyle(SizeType.Percent, 100), new ColumnStyle(SizeType.AutoSize));
+        title.Anchor = AnchorStyles.Left;
+        action.Anchor = AnchorStyles.Right;
+        t.Controls.Add(title, 0, 0);
+        t.Controls.Add(action, 1, 0);
+        return t;
+    }
+
+    protected static Label Hint(string text) =>
+        new() { Text = text, ForeColor = Theme.Muted, AutoSize = true, Margin = new Padding(0, 0, 0, 10) };
+
+    protected static InfoBar Message() => new();
+
+    protected static void ShowMessage(InfoBar l, string text, bool error) =>
+        l.Show(text, error ? InfoBar.Kind.Error : InfoBar.Kind.Success);
+
+    protected static FluentButton Btn(string text, Action click, string? accessible = null, bool primary = false, bool danger = false, string? glyph = null)
+    {
+        var b = new FluentButton { Text = text, Primary = primary, Danger = danger, Glyph = glyph };
         b.Click += (_, _) => click();
         if (accessible is not null) b.AccessibleName = accessible;
         return b;
     }
 
+    protected static LinkLabel Link(string text, Action click)
+    {
+        var l = new LinkLabel
+        {
+            Text = text, AutoSize = true, LinkColor = Theme.AccentText, ActiveLinkColor = Theme.AccentText, VisitedLinkColor = Theme.AccentText,
+            LinkBehavior = LinkBehavior.HoverUnderline, Margin = new Padding(8, 0, 0, 4),
+        };
+        l.LinkClicked += (_, _) => click();
+        return l;
+    }
+
     protected static FlowLayoutPanel Row(params Control[] controls)
     {
-        var f = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = new Padding(0, 4, 0, 4) };
+        var f = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = new Padding(0, 6, 0, 0) };
         f.Controls.AddRange(controls);
         return f;
     }
 
     protected static Label Inline(string text) =>
-        new() { Text = text, AutoSize = true, Margin = new Padding(0, 6, 6, 0) };
+        new() { Text = text, AutoSize = true, Margin = new Padding(0, 7, 8, 0) };
 
     protected ListView List(params (string Title, int Width)[] columns)
     {
@@ -128,6 +194,7 @@ internal abstract class Page : UserControl
         {
             View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, GridLines = false,
             HeaderStyle = ColumnHeaderStyle.Nonclickable, Margin = new Padding(0, 4, 0, 4), MinimumSize = new Size(0, 120),
+            BorderStyle = BorderStyle.None, BackColor = Theme.Card, ForeColor = Theme.Text,
         };
         foreach (var (title, width) in columns) lv.Columns.Add(title, LogicalToDeviceUnits(width));
         // la dernière colonne occupe la largeur restante (pas de colonne vide à droite)
@@ -150,64 +217,149 @@ internal static class AccessibilityExtensions
     }
 }
 
+/// <summary>Glyphes Segoe Fluent Icons / MDL2 utilisés dans les pages.</summary>
+internal static class Glyphs
+{
+    public const string Add = "", Edit = "", Copy = "", Rename = "", Delete = "",
+        Pause = "", Play = "", View = "", Save = "", Restore = "", Refresh = "";
+}
+
 // ───────────────────────────── Accueil ─────────────────────────────
 
 internal sealed class HomePage : Page
 {
-    private readonly Label _status;
-    private readonly Button _pause;
+    private readonly StatusBadge _badge;
+    private readonly Label _status, _statusHint, _zonesCount, _rulesCount, _spacesCount;
+    private readonly FluentButton _pause;
     private readonly FlowLayoutPanel _cards;
-    private readonly TableLayoutPanel _keys;
-    private readonly Label _drag;
-    private readonly Dictionary<string, (MonitorMap Map, Label Title, Label Layout, Button Toggle, Button Show)> _cardParts = new();
+    private readonly TableLayoutPanel _keys, _spaces, _pair;
+    private readonly CardPanel _keysCard, _spacesCard;
+    private readonly Dictionary<string, (MonitorMap Map, Label Title, Label Layout, FluentButton Toggle, FluentButton Show)> _cardParts = new();
+    private string? _spacesSignature; // null ≠ "" (liste vide) : le premier Reload construit toujours la carte
+    private bool _stacked;
 
     public HomePage(SplitScreenContext ctx) : base(ctx)
     {
         AutoScroll = true;
         var root = Root(fill: false);
-        Add(root, Heading("Accueil"));
-        _status = new Label { AutoSize = true, Font = Theme.Section, Margin = new Padding(0, 6, 16, 0) };
-        _pause = Btn("Mettre en pause", () => Cmd.SetPaused(!Ctx.Engine.Paused));
-        Add(root, Row(_status, _pause, Btn("Afficher les zones", Cmd.ShowAllZones)));
-        Add(root, Section("Écrans"));
-        _cards = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = Padding.Empty };
-        Add(root, _cards);
-        Add(root, Section("Raccourcis essentiels"));
-        _keys = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 0, 0, 4) };
-        _keys.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _keys.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        Add(root, _keys);
-        _drag = Hint("");
-        Add(root, _drag);
-        var all = new LinkLabel { Text = "Tous les raccourcis…", AutoSize = true, LinkColor = Theme.AccentText, ActiveLinkColor = Theme.AccentText, Margin = new Padding(0, 4, 0, 0) };
-        all.LinkClicked += (_, _) => GoTo("hotkeys");
-        Add(root, all);
+        _pause = Btn("Mettre en pause", () => Cmd.SetPaused(!Ctx.Engine.Paused), glyph: Glyphs.Pause);
+        Add(root, Header("Accueil", _pause, Btn("Afficher les zones", Cmd.ShowAllZones, primary: true, glyph: Glyphs.View)));
+
+        // État
+        var state = Card();
+        Columns(state, new ColumnStyle(SizeType.AutoSize), new ColumnStyle(SizeType.Percent, 100), new ColumnStyle(SizeType.AutoSize));
+        _badge = new StatusBadge { Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 16, 0) };
+        // libellés directement dans la colonne extensible : ils passent à la ligne au lieu d'être coupés
+        _status = new Label { AutoSize = true, Font = Theme.Section, Margin = Padding.Empty, Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom };
+        _statusHint = new Label { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 2, 0, 0), Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top };
+        var counters = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(16, 0, 0, 0) };
+        counters.Controls.AddRange([Counter("zones", out _zonesCount), Counter("règles", out _rulesCount), Counter("espaces", out _spacesCount)]);
+        state.RowCount = 2;
+        state.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        state.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        state.Controls.Add(_badge, 0, 0);
+        state.SetRowSpan(_badge, 2);
+        state.Controls.Add(_status, 1, 0);
+        state.Controls.Add(_statusHint, 1, 1);
+        state.Controls.Add(counters, 2, 0);
+        state.SetRowSpan(counters, 2);
+        Add(root, state);
+
+        // Écrans
+        var screens = Card();
+        Add(screens, TitleRow(CardTitle("Écrans"), Link("Modifier les dispositions ›", () => GoTo("screens"))));
+        // Hauteur calculée à la largeur réelle : en taille automatique, le panneau garde la hauteur d'une
+        // première mise en page étroite (tuiles empilées) et laisse un grand vide sous les écrans.
+        _cards = new FlowLayoutPanel { AutoSize = false, WrapContents = true, Margin = new Padding(0, 8, 0, 0) };
+        _cards.Resize += (_, _) => FitCards();
+        Add(screens, _cards);
+        Add(root, screens);
+
+        // Raccourcis essentiels + espaces de travail, côte à côte (empilés si la fenêtre est étroite)
+        _keysCard = Card();
+        Add(_keysCard, TitleRow(CardTitle("Raccourcis essentiels"), Link("Tous ›", () => GoTo("hotkeys"))));
+        _keys = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 4, 0, 4) };
+        Columns(_keys, new ColumnStyle(SizeType.Percent, 100), new ColumnStyle(SizeType.AutoSize));
+        Add(_keysCard, _keys);
+        Add(_keysCard, Hint($"Mod = {DefaultHotkeys.Mod.Replace("+", " + ")}"));
+
+        _spacesCard = Card();
+        Add(_spacesCard, TitleRow(CardTitle("Espaces de travail"), Link("Gérer ›", () => GoTo("workspaces"))));
+        _spaces = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 4, 0, 4) };
+        Columns(_spaces, new ColumnStyle(SizeType.Percent, 100), new ColumnStyle(SizeType.AutoSize));
+        Add(_spacesCard, _spaces);
+        var save = Add(_spacesCard, Btn("Enregistrer l'espace actuel…", SaveSpace, glyph: Glyphs.Save));
+        save.Dock = DockStyle.None;
+        save.Anchor = AnchorStyles.Left;
+
+        _pair = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty };
+        Columns(_pair, new ColumnStyle(SizeType.Percent, 50), new ColumnStyle(SizeType.Percent, 50));
+        _keysCard.Dock = _spacesCard.Dock = DockStyle.Fill;
+        _keysCard.Margin = new Padding(0, 0, 6, 12);
+        _spacesCard.Margin = new Padding(6, 0, 0, 12);
+        _pair.Controls.Add(_keysCard, 0, 0);
+        _pair.Controls.Add(_spacesCard, 1, 0);
+        Add(root, _pair);
         Mount(root);
     }
 
     public override string Key => "home";
     public override string Title => "Accueil";
-    public override string Glyph => "";
+    public override string Glyph => "\uE80F";
+
+    private static FlowLayoutPanel Counter(string caption, out Label value)
+    {
+        var f = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(20, 0, 0, 0) };
+        value = new Label { AutoSize = true, Font = Theme.Title, Margin = Padding.Empty };
+        f.Controls.Add(value);
+        f.Controls.Add(new Label { Text = caption, AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = Padding.Empty });
+        return f;
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (_pair is null) return;
+        bool stack = ClientSize.Width < LogicalToDeviceUnits(820);
+        if (stack == _stacked) return;
+        _stacked = stack;
+        _pair.SuspendLayout();
+        Columns(_pair, stack ? [new ColumnStyle(SizeType.Percent, 100)] : [new ColumnStyle(SizeType.Percent, 50), new ColumnStyle(SizeType.Percent, 50)]);
+        _pair.SetCellPosition(_spacesCard, stack ? new TableLayoutPanelCellPosition(0, 1) : new TableLayoutPanelCellPosition(1, 0));
+        _keysCard.Margin = stack ? new Padding(0, 0, 0, 12) : new Padding(0, 0, 6, 12);
+        _spacesCard.Margin = stack ? new Padding(0, 0, 0, 12) : new Padding(6, 0, 0, 12);
+        _pair.ResumeLayout(true);
+    }
 
     protected override void OnReload()
     {
-        bool paused = Ctx.Engine.Paused;
-        _status.Text = paused ? "⏸  SplitScreen est en pause" : "●  SplitScreen est actif";
-        _status.ForeColor = paused ? Theme.Muted : Theme.Ok;
+        var engine = Ctx.Engine;
+        bool paused = engine.Paused;
+        var mons = engine.MonitorStates.OrderBy(m => m.Info.Number).ToList();
+        int active = mons.Count(m => !m.Layout.IsFull && !engine.IsSuspended(m));
+        _badge.Active = !paused;
+        _status.Text = paused ? "SplitScreen est en pause"
+            : active == 0 ? "Aucun écran n'a de zones actives"
+            : $"Les zones sont actives sur {active} écran{(active > 1 ? "s" : "")}";
+        _statusHint.Text = paused ? "Les fenêtres ne sont plus placées dans les zones. Reprenez pour les y replacer."
+            : $"Glissez une fenêtre en maintenant {Ctx.Config.DragModifier} pour la déposer dans une zone ({Ctx.Config.DragModifier}+Ctrl : sur plusieurs zones).";
         _pause.Text = paused ? "Reprendre" : "Mettre en pause";
+        _pause.Glyph = paused ? Glyphs.Play : Glyphs.Pause;
+        _zonesCount.Text = mons.Where(m => !m.Layout.IsFull && !engine.IsSuspended(m)).Sum(m => m.Zones.Count).ToString();
+        _rulesCount.Text = Ctx.Config.Rules.Count.ToString();
+        _spacesCount.Text = Ctx.Config.Snapshots.Count.ToString();
 
-        var mons = Ctx.Engine.MonitorStates.OrderBy(m => m.Info.Number).ToList();
         if (!mons.Select(m => m.Id).ToHashSet().SetEquals(_cardParts.Keys)) BuildCards(mons);
         foreach (var m in mons)
         {
             var p = _cardParts[m.Id];
-            bool suspended = Ctx.Engine.IsSuspended(m);
-            p.Map.SetData([m], Ctx.Engine.IsSuspended);
+            bool suspended = engine.IsSuspended(m);
+            p.Map.SetData([m], engine.IsSuspended);
             p.Title.Text = m.Label;
-            p.Layout.Text = m.Layout.Name + (suspended ? " — zones suspendues (écran entier)" : "");
-            p.Toggle.Text = suspended ? "Rétablir les zones" : "Suspendre les zones";
+            p.Layout.Text = m.Layout.Name + (suspended ? " — zones suspendues" : "");
+            p.Toggle.Text = suspended ? "Rétablir" : "Suspendre";
             p.Toggle.Enabled = !m.Layout.IsFull;
-            p.Toggle.AccessibleName = $"{p.Toggle.Text} sur l'écran {m.Info.Number}";
+            p.Toggle.AccessibleName = $"{(suspended ? "Rétablir" : "Suspendre")} les zones de l'écran {m.Info.Number}";
             p.Show.AccessibleName = $"Montrer les zones de l'écran {m.Info.Number}";
         }
 
@@ -216,13 +368,59 @@ internal sealed class HomePage : Page
         _keys.RowCount = 0;
         foreach (var a in HotkeyLabels.Essentials)
         {
-            var k = Cmd.KeyText(a);
-            _keys.Controls.Add(new Label { Text = k.Length > 0 ? k : "(désactivé)", Font = Theme.Bold, AutoSize = true, Margin = new Padding(0, 2, 18, 2) });
-            _keys.Controls.Add(new Label { Text = HotkeyLabels.For(a), AutoSize = true, Margin = new Padding(0, 2, 0, 2) });
+            var label = new Label { Text = HotkeyLabels.For(a), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 6) };
+            var caps = new KeyCapsView { Anchor = AnchorStyles.Right };
+            caps.SetCombo(Cmd.KeyText(a));
+            caps.AccessibleName = $"{label.Text} : {caps.AccessibleName}";
+            _keys.Controls.Add(label);
+            _keys.Controls.Add(caps);
         }
         _keys.ResumeLayout();
-        _drag.Text = $"Glisser une fenêtre en maintenant {Ctx.Config.DragModifier} : la déposer dans une zone ({Ctx.Config.DragModifier}+Ctrl : sur plusieurs zones). " +
-                     "Agrandir ou F11 : la fenêtre remplit seulement sa zone.";
+
+        var snaps = Ctx.Config.Snapshots;
+        string sig = string.Join("|", snaps.Select(s => $"{s.Name}:{s.Entries.Count}:{s.Hotkey}"));
+        if (sig != _spacesSignature)
+        {
+            _spacesSignature = sig;
+            _spaces.SuspendLayout();
+            foreach (Control c in _spaces.Controls) c.Dispose();
+            _spaces.Controls.Clear();
+            _spaces.RowCount = 0;
+            if (snaps.Count == 0)
+            {
+                var empty = Hint("Aucun espace : un espace mémorise la place de chaque fenêtre ouverte.");
+                _spaces.Controls.Add(empty);
+                _spaces.SetColumnSpan(empty, 2);
+            }
+            foreach (var s in snaps.Take(4))
+            {
+                var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 12, 4) };
+                t.Controls.Add(new Label { Text = s.Name, AutoSize = true, Margin = Padding.Empty });
+                string detail = $"{s.Entries.Count} fenêtre{(s.Entries.Count > 1 ? "s" : "")}" + (string.IsNullOrEmpty(s.Hotkey) ? "" : " · " + string.Join(" + ", HotkeyLabels.KeyCaps(s.Hotkey)));
+                t.Controls.Add(new Label { Text = detail, AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = Padding.Empty });
+                var snap = s;
+                var restore = Btn("Restaurer", () => Cmd.RestoreSnapshot(snap), accessible: $"Restaurer l'espace {s.Name}");
+                restore.Anchor = AnchorStyles.Right;
+                restore.Margin = new Padding(0, 4, 0, 4);
+                _spaces.Controls.Add(t);
+                _spaces.Controls.Add(restore);
+            }
+            _spaces.ResumeLayout();
+        }
+    }
+
+    private void SaveSpace()
+    {
+        var name = TextPrompt.Ask(FindForm(), "Enregistrer l'espace de travail", "Nom de l'espace (ex. « Dev ») :", $"Espace {Ctx.Config.Snapshots.Count + 1}");
+        if (name is null) return;
+        if (SnapshotOps.NameTaken(Ctx.Config, name) && !Confirm(FindForm()!, $"L'espace « {name} » existe déjà. Le remplacer ?")) return;
+        Cmd.SaveSnapshot(name, null);
+    }
+
+    private void FitCards()
+    {
+        int h = _cards.GetPreferredSize(new Size(Math.Max(1, _cards.Width), 0)).Height;
+        if (_cards.Height != h) _cards.Height = h;
     }
 
     private void BuildCards(List<MonitorState> mons)
@@ -234,24 +432,21 @@ internal sealed class HomePage : Page
         foreach (var m in mons)
         {
             var id = m.Id;
-            var card = new TableLayoutPanel
-            {
-                ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Theme.Card,
-                Padding = new Padding(10), Margin = new Padding(0, 0, 12, 12),
-            };
-            var title = new Label { AutoSize = true, Font = Theme.Bold, Margin = new Padding(0, 0, 0, 2) };
-            var layout = new Label { AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 0, 0, 6), MaximumSize = new Size(300, 0) };
-            var map = new MonitorMap { Selectable = false, ShowCaptions = false, TabStop = false, Size = new Size(300, 130), BackColor = Theme.Card, Margin = new Padding(0, 0, 0, 6) };
-            var toggle = Btn("Suspendre les zones", () => { if (Cmd.Monitor(id) is { } ms) Cmd.ToggleZones(ms); });
+            var tile = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 0, 24, 4) };
+            var map = new MonitorMap { Selectable = false, ShowCaptions = false, TabStop = false, Size = new Size(220, 110), BackColor = Theme.Card, Margin = new Padding(0, 0, 0, 6) };
+            var title = new Label { AutoSize = true, Font = Theme.Bold, Margin = Padding.Empty, MaximumSize = new Size(220, 0) };
+            var layout = new Label { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 0, 0, 4), MaximumSize = new Size(220, 0) };
+            var toggle = Btn("Suspendre", () => { if (Cmd.Monitor(id) is { } ms) Cmd.ToggleZones(ms); });
             var show = Btn("Montrer", () => { if (Cmd.Monitor(id) is { } ms) Cmd.FlashMonitor(ms); });
-            card.Controls.Add(title);
-            card.Controls.Add(layout);
-            card.Controls.Add(map);
-            card.Controls.Add(Row(toggle, show));
-            _cards.Controls.Add(card);
+            tile.Controls.Add(map);
+            tile.Controls.Add(title);
+            tile.Controls.Add(layout);
+            tile.Controls.Add(Row(toggle, show));
+            _cards.Controls.Add(tile);
             _cardParts[id] = (map, title, layout, toggle, show);
         }
         _cards.ResumeLayout();
+        FitCards();
     }
 }
 
@@ -260,12 +455,12 @@ internal sealed class HomePage : Page
 internal sealed class ScreensPage : Page
 {
     private readonly MonitorMap _map;
-    private readonly Label _galleryTitle;
+    private readonly Label _monitorInfo, _galleryTitle;
     private readonly FlowLayoutPanel _gallery;
     private readonly NumericUpDown _gap;
     private readonly ComboBox _default;
-    private readonly Button _rename, _delete;
-    private readonly Label _msg;
+    private readonly FluentButton _rename, _delete;
+    private readonly InfoBar _msg;
     private readonly FormsTimer _gapDebounce = new() { Interval = 250 };
     private readonly ContextMenuStrip _thumbMenu = new();
     private string _layoutSignature = "";
@@ -275,23 +470,31 @@ internal sealed class ScreensPage : Page
         AutoScroll = true;
         var root = Root(fill: false);
         Add(root, Heading("Écrans et dispositions"));
-        Add(root, Hint("Choisissez un écran sur la carte (clic ou flèches), puis cliquez sur une disposition pour l'appliquer."));
-        _map = new MonitorMap { Height = 190, BackColor = Theme.Content, Margin = new Padding(0, 0, 0, 8) };
+
+        var step1 = Card("1. Choisissez un écran", "Cliquez sur un écran de la carte, ou utilisez les flèches.");
+        _map = new MonitorMap { Height = 190, BackColor = Theme.Card, Margin = new Padding(0, 0, 0, 4) };
         _map.SelectionChanged += _ => Reload();
-        Add(root, _map);
-        _galleryTitle = Add(root, Section(""));
+        Add(step1, _map);
+        _monitorInfo = Add(step1, new Label { AutoSize = true, Font = Theme.Bold, Margin = new Padding(0, 4, 0, 0) });
+        Add(root, step1);
+
+        var step2 = Card();
+        _galleryTitle = CardTitle("");
+        var add = Btn("Nouvelle disposition…", () => { if (_map.Selected is { } ms) Cmd.EditLayout(ms, LayoutDefinition.FullId); }, primary: true, glyph: Glyphs.Add);
+        Add(step2, TitleRow(_galleryTitle, add));
+        Add(step2, Hint("Un clic applique la disposition tout de suite. Clic droit : plus d'actions. ★ = disposition des nouveaux écrans."));
         _gallery = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = Padding.Empty };
-        Add(root, _gallery);
-        _rename = Btn("Renommer…", RenameCurrent);
-        _delete = Btn("Supprimer…", DeleteCurrent);
-        Add(root, Row(
-            Btn("Nouvelle disposition…", () => { if (_map.Selected is { } ms) Cmd.EditLayout(ms, LayoutDefinition.FullId); }),
-            Btn("Modifier la disposition actuelle…", () => { if (_map.Selected is { } ms) Cmd.EditLayout(ms, ms.Layout.Id); }),
-            Btn("Dupliquer", DuplicateCurrent), _rename, _delete));
+        Add(step2, _gallery);
+        _rename = Btn("Renommer…", RenameCurrent, glyph: Glyphs.Rename);
+        _delete = Btn("Supprimer…", DeleteCurrent, danger: true, glyph: Glyphs.Delete);
+        Add(step2, Row(
+            Btn("Modifier la disposition actuelle…", () => { if (_map.Selected is { } ms) Cmd.EditLayout(ms, ms.Layout.Id); }, glyph: Glyphs.Edit),
+            Btn("Dupliquer", DuplicateCurrent, glyph: Glyphs.Copy), _rename, _delete));
+        Add(root, step2);
         _msg = Add(root, Message());
 
-        Add(root, Section("Réglages"));
-        _gap = new NumericUpDown { Minimum = 0, Maximum = 100, Width = 70, AccessibleName = "Marge entre zones, en pixels", Margin = new Padding(0, 2, 6, 0) };
+        var settings = Card("Réglages");
+        _gap = new NumericUpDown { Minimum = 0, Maximum = 100, Width = 80, AccessibleName = "Marge entre zones, en pixels" };
         _gap.ValueChanged += (_, _) =>
         {
             if (Loading) return;
@@ -300,10 +503,11 @@ internal sealed class ScreensPage : Page
             _gapDebounce.Start();
         };
         _gapDebounce.Tick += (_, _) => { _gapDebounce.Stop(); Cmd.SetGap((int)_gap.Value); };
-        Add(root, Row(Inline("Marge entre zones :"), _gap, Inline("px (à 100 % d'échelle)")));
+        Add(settings, new SettingRow("Marge entre zones", "En pixels à 100 % d'échelle ; l'aperçu des vignettes suit aussitôt.", _gap, divider: false));
         _default = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260, AccessibleName = "Disposition des nouveaux écrans" };
         _default.SelectedIndexChanged += (_, _) => { if (!Loading && _default.SelectedItem is LayoutChoice c) Cmd.SetDefaultLayout(c.Layout.Id); };
-        Add(root, Row(Inline("Disposition des écrans jamais vus :"), _default));
+        Add(settings, new SettingRow("Disposition des écrans jamais vus", "Appliquée la première fois qu'un écran est branché.", _default));
+        Add(root, settings);
         Mount(root);
 
         _thumbMenu.Opening += (_, e) => e.Cancel = _thumbMenu.SourceControl is not LayoutThumb;
@@ -313,11 +517,12 @@ internal sealed class ScreensPage : Page
         _thumbMenu.Items.Add("Renommer…", null, (_, _) => { if (MenuLayout() is { } l) Rename(l); });
         _thumbMenu.Items.Add("Définir pour les nouveaux écrans", null, (_, _) => { if (MenuLayout() is { } l) Cmd.SetDefaultLayout(l.Id); });
         _thumbMenu.Items.Add("Supprimer…", null, (_, _) => { if (MenuLayout() is { } l) Delete(l); });
+        FluentMenu.Apply(_thumbMenu);
     }
 
     public override string Key => "screens";
     public override string Title => "Écrans et dispositions";
-    public override string Glyph => "";
+    public override string Glyph => "\uE7F4";
 
     private sealed record LayoutChoice(LayoutDefinition Layout)
     {
@@ -331,7 +536,8 @@ internal sealed class ScreensPage : Page
         var engine = Ctx.Engine;
         _map.SetData(engine.MonitorStates, engine.IsSuspended);
         var ms = _map.Selected;
-        _galleryTitle.Text = ms is null ? "Dispositions" : $"Disposition de l'écran {ms.Info.Number}{(engine.IsSuspended(ms) ? " (zones suspendues)" : "")}";
+        _monitorInfo.Text = ms is null ? "" : $"Écran choisi : {ms.Label}{(engine.IsSuspended(ms) ? " · zones suspendues" : "")}";
+        _galleryTitle.Text = ms is null ? "2. Choisissez une disposition" : $"2. Choisissez la disposition de l'écran {ms.Info.Number}";
         if (!_gap.Focused) _gap.Value = Math.Clamp(Ctx.Config.Gap, 0, 100);
 
         var all = Ctx.Config.AllLayouts();
@@ -366,7 +572,7 @@ internal sealed class ScreensPage : Page
     {
         var ms = _map.Selected;
         var wa = ms?.Info.WorkArea ?? new RectI(0, 0, 1920, 1040);
-        int thumbW = LogicalToDeviceUnits(138);
+        int thumbW = LogicalToDeviceUnits(140);
         double scale = thumbW / (double)Math.Max(1, wa.Width);
         int gapPx = ms is null ? (int)_gap.Value : ZoneCalculator.ScaleGap((int)_gap.Value, ms.Info.Dpi);
         int thumbGap = _gap.Value == 0 ? 0 : Math.Max(1, (int)Math.Round(gapPx * scale * 3)); // exagéré ×3 pour rester visible
@@ -419,11 +625,11 @@ internal sealed class ScreensPage : Page
 
 internal sealed class OptionsPage : Page
 {
-    private readonly CheckBox _fs, _resnap, _autostart;
+    private readonly ToggleSwitch _fs, _resnap, _autostart;
     private readonly List<(MaximizeMode Mode, RadioButton Radio)> _modes = new();
     private readonly ListBox _hidden;
     private readonly Label _adminState;
-    private readonly Button _admin;
+    private readonly FluentButton _admin, _showAgain;
     private readonly TextBox _help;
 
     public OptionsPage(SplitScreenContext ctx) : base(ctx)
@@ -431,59 +637,72 @@ internal sealed class OptionsPage : Page
         AutoScroll = true;
         var root = Root(fill: false);
         Add(root, Heading("Options"));
-        Add(root, Section("Comportement"));
-        Add(root, Inline("Bouton Agrandir des fenêtres :"));
-        var modes = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(12, 0, 0, 4), AccessibleName = "Bouton Agrandir" };
+
+        var max = Card("Bouton Agrandir des fenêtres", "Ce que fait le bouton ajouté à côté de Réduire, Agrandir et Fermer.");
+        var modes = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 0, 0, 8), AccessibleName = "Bouton Agrandir" };
         foreach (var (mode, text) in AppCommands.MaximizeModes)
         {
-            var r = new RadioButton { Text = text, AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
+            var r = new RadioButton { Text = text, AutoSize = true, Margin = new Padding(0, 3, 0, 3) };
             r.CheckedChanged += (_, _) => { if (!Loading && r.Checked) Cmd.SetMaximizeMode(mode); };
             modes.Controls.Add(r);
             _modes.Add((mode, r));
         }
-        Add(root, modes);
-        Add(root, Hint("Clic droit sur le bouton « Agrandir dans la zone » pour le masquer dans une application. Applications sans ce bouton :"));
-        _hidden = new ListBox { Height = 70, IntegralHeight = false, AccessibleName = "Applications sans bouton Agrandir dans la zone", Margin = new Padding(0, 0, 0, 4) };
-        Add(root, _hidden);
-        Add(root, Row(Btn("Réafficher le bouton pour cette application", () => { if (_hidden.SelectedItem is string p) Cmd.ShowCaptionButtonFor(p); })));
-        _fs = Check("Plein écran (F11, vidéo) limité à la zone", v => Cmd.SetFullscreenInZone(v));
-        _resnap = Check("Replacer les fenêtres dans leurs zones après un changement d'écrans", v => Cmd.SetResnapOnDisplayChange(v));
-        Add(root, _fs);
-        Add(root, _resnap);
+        Add(max, modes);
+        Add(max, Hint("Clic droit sur le bouton « Agrandir dans la zone » pour le masquer dans une application. Applications sans ce bouton :"));
+        _hidden = new ListBox { Height = 76, IntegralHeight = false, AccessibleName = "Applications sans bouton Agrandir dans la zone", Margin = new Padding(0, 0, 0, 4), BorderStyle = BorderStyle.FixedSingle };
+        _hidden.SelectedIndexChanged += (_, _) => _showAgain!.Enabled = _hidden.SelectedItem is string;
+        Add(max, _hidden);
+        _showAgain = Btn("Réafficher le bouton pour cette application", () => { if (_hidden.SelectedItem is string p) Cmd.ShowCaptionButtonFor(p); }, glyph: Glyphs.View);
+        Add(max, Row(_showAgain));
+        Add(root, max);
 
-        Add(root, Section("Démarrage"));
-        _autostart = Check("Démarrer SplitScreen avec Windows", v => Cmd.SetAutoStart(v));
-        Add(root, _autostart);
-        _adminState = new Label { AutoSize = true, Margin = new Padding(0, 8, 0, 4) };
-        Add(root, _adminState);
+        var behavior = Card("Comportement");
+        _fs = Check(v => Cmd.SetFullscreenInZone(v), "Plein écran (F11, vidéo) limité à la zone");
+        _resnap = Check(v => Cmd.SetResnapOnDisplayChange(v), "Replacer les fenêtres dans leurs zones après un changement d'écrans");
+        Add(behavior, new SettingRow("Plein écran (F11, vidéo) limité à la zone", "Une vidéo ou une page en plein écran reste dans sa zone.", _fs, divider: false));
+        Add(behavior, new SettingRow("Replacer les fenêtres après un changement d'écrans", "Branchement, débranchement ou changement de résolution.", _resnap));
+        Add(root, behavior);
+
+        var start = Card("Démarrage");
+        _autostart = Check(v => Cmd.SetAutoStart(v), "Démarrer SplitScreen avec Windows");
+        Add(start, new SettingRow("Démarrer SplitScreen avec Windows", null, _autostart, divider: false));
+        _adminState = new Label { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 2, 16, 0), MaximumSize = new Size(520, 0) };
         _admin = Btn("", () => Cmd.ToggleElevatedTask(FindForm()));
-        Add(root, Row(_admin));
+        var adminRow = new SettingRow("Fenêtres lancées en administrateur", null, _admin);
+        ((TableLayoutPanel)adminRow.Label.Parent!).Controls.Add(_adminState);
+        Add(start, adminRow);
+        Add(root, start);
 
-        Add(root, Section("Configuration"));
-        Add(root, Hint(ctx.ConfigPath));
-        Add(root, Row(Btn("Ouvrir config.json", Cmd.OpenConfigFile), Btn("Recharger la configuration", Cmd.ReloadConfig), Btn("Ouvrir les journaux", Cmd.OpenLogs)));
+        var config = Card("Configuration");
+        var path = Hint(ctx.ConfigPath);
+        path.Font = Theme.Small;
+        Add(config, path);
+        Add(config, Row(Btn("Ouvrir config.json", Cmd.OpenConfigFile), Btn("Recharger la configuration", Cmd.ReloadConfig, glyph: Glyphs.Refresh), Btn("Ouvrir les journaux", Cmd.OpenLogs)));
+        Add(root, config);
 
-        Add(root, Section("Aide — raccourcis"));
+        var help = Card("Aide — raccourcis");
         _help = new TextBox
         {
-            Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Theme.Content, ForeColor = Theme.Text,
-            WordWrap = true, Height = 230, TabStop = true, AccessibleName = "Aide des raccourcis",
+            Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Theme.Card, ForeColor = Theme.Text,
+            WordWrap = true, Height = 230, TabStop = true, AccessibleName = "Aide des raccourcis", ScrollBars = ScrollBars.Vertical,
         };
-        Add(root, _help);
+        Add(help, _help);
+        Add(root, help);
 
-        Add(root, Section("À propos"));
-        Add(root, new Label { Text = $"SplitScreen {Application.ProductVersion.Split('+')[0]} — gestionnaire d'écrans virtuels", AutoSize = true });
-        Add(root, Row(Btn("Quitter SplitScreen", () => { if (Confirm(FindForm()!, "Quitter SplitScreen ? Les fenêtres agrandies retrouveront tout l'écran.")) Cmd.Exit(); })));
+        var about = Card("À propos");
+        Add(about, new Label { Text = $"SplitScreen {Application.ProductVersion.Split('+')[0]} — gestionnaire d'écrans virtuels pour Windows 11", AutoSize = true, Margin = new Padding(0, 0, 0, 4) });
+        Add(about, Row(Btn("Quitter SplitScreen", () => { if (Confirm(FindForm()!, "Quitter SplitScreen ? Les fenêtres agrandies retrouveront tout l'écran.")) Cmd.Exit(); }, danger: true)));
+        Add(root, about);
         Mount(root);
     }
 
     public override string Key => "options";
     public override string Title => "Options";
-    public override string Glyph => "";
+    public override string Glyph => "\uE713";
 
-    private CheckBox Check(string text, Action<bool> changed)
+    private ToggleSwitch Check(Action<bool> changed, string accessible)
     {
-        var c = new CheckBox { Text = text, AutoSize = true, Margin = new Padding(0, 3, 0, 3) };
+        var c = new ToggleSwitch { AccessibleName = accessible };
         c.CheckedChanged += (_, _) => { if (!Loading) changed(c.Checked); };
         return c;
     }
@@ -494,13 +713,14 @@ internal sealed class OptionsPage : Page
         foreach (var (mode, radio) in _modes) radio.Checked = cfg.MaximizeMode == mode;
         _hidden.Items.Clear();
         foreach (var p in cfg.CaptionButtonHiddenFor) _hidden.Items.Add(p);
+        _showAgain.Enabled = _hidden.SelectedItem is string;
         _fs.Checked = cfg.FullscreenInZone;
         _resnap.Checked = cfg.ResnapOnDisplayChange;
         _autostart.Checked = Cmd.AutoStartEnabled;
         _adminState.Text = Cmd.IsElevated
-            ? "SplitScreen est lancé en administrateur : il gère aussi les fenêtres administrateur."
-            : "Les fenêtres lancées en administrateur ne peuvent être gérées que si SplitScreen l'est aussi.";
-        _admin.Text = Cmd.IsElevated ? "Supprimer le démarrage en administrateur…" : "Démarrer en administrateur à chaque session…";
+            ? "SplitScreen est lancé en administrateur : il gère aussi ces fenêtres."
+            : "Elles ne peuvent être gérées que si SplitScreen est lui aussi lancé en administrateur.";
+        _admin.Text = Cmd.IsElevated ? "Supprimer le démarrage en administrateur…" : "Démarrer en administrateur…";
         _help.Text = Cmd.HelpText().Replace("\t", "  —  ").Replace("\n", Environment.NewLine);
     }
 }

@@ -49,7 +49,13 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.SetColorMode(SystemColorMode.System);
+        // SPLITSCREEN_THEME=light|dark : force un thème (captures de test sans toucher au réglage de Windows).
+        Application.SetColorMode(Environment.GetEnvironmentVariable("SPLITSCREEN_THEME")?.ToLowerInvariant() switch
+        {
+            "light" => SystemColorMode.Classic,
+            "dark" => SystemColorMode.Dark,
+            _ => SystemColorMode.System,
+        });
         Application.ThreadException += (_, e) => Log.Error("Exception non gérée (UI)", e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Exception non gérée", e.ExceptionObject as Exception);
 

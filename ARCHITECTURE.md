@@ -57,8 +57,13 @@ ZoneEngine.StateChanged ──► TrayController (icône pause) + MainForm ─(m
   les raccourcis de SplitScreen sont désenregistrés pendant la capture puis réenregistrés.
 - **Logique pure dans Core** (`UiLogic.cs`) : libellés, capture, conflits, validation des règles, opérations sur
   les dispositions et espaces, mise à l'échelle des aperçus, état de la fenêtre.
-- **Thème** : `Application.SetColorMode(System)` ; le dessin personnalisé (cartes d'écrans, vignettes) prend ses
-  couleurs dans `Theme` selon `Application.IsDarkModeEnabled`.
+- **Thème** (`UI/Widgets.cs`) : `Application.SetColorMode(System)` (`SPLITSCREEN_THEME=light|dark` l'impose pour
+  les tests). `Theme` est le système de design : jetons de couleur clair/sombre, accent Windows (`AccentPalette`,
+  repli bleu si contraste < 4,5:1), polices Segoe UI Variable / Segoe Fluent Icons, rayons. Contrôles dessinés
+  (`FluentButton`, `ToggleSwitch`, `CardPanel`, `SettingRow`, `FieldFrame`, `InfoBar`…) dérivés de `Control`, car
+  les boutons natifs ignorent le dessin en mode sombre ; menus via `FluentMenu` (`UI/TrayController.cs`).
+- **Recherche** : `SettingsSearch` (Core) classe les entrées sans tenir compte de la casse ni des accents ;
+  `Page.Reveal` fait défiler jusqu'au réglage et lui donne le focus.
 
 ## Bouton de légende (« Agrandir dans la zone », 1.2)
 

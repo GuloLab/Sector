@@ -28,6 +28,86 @@ public static class HotkeyLabels
     /// <summary>Les quatre raccourcis essentiels rappelés sur la page d'accueil.</summary>
     public static IReadOnlyList<HotkeyAction> Essentials { get; } =
         [HotkeyAction.ShowZones, HotkeyAction.ZoomWindow, HotkeyAction.ToggleZones, HotkeyAction.NextLayout];
+
+    /// <summary>Groupes de la page Raccourcis, dans l'ordre d'affichage.</summary>
+    public static IReadOnlyList<string> Groups { get; } = ["Fenêtre active", "Déplacer la fenêtre", "Zones et dispositions"];
+
+    public static string GroupOf(HotkeyAction a) => a switch
+    {
+        HotkeyAction.ZoomWindow or HotkeyAction.MaximizeInZone or HotkeyAction.CycleStack => Groups[0],
+        HotkeyAction.ToggleZones or HotkeyAction.ShowZones or HotkeyAction.NextLayout or HotkeyAction.PreviousLayout => Groups[2],
+        _ => Groups[1],
+    };
+
+    /// <summary>
+    /// Touches à dessiner pour une combinaison : « Ctrl+Alt+Win+Left » → [Mod, ←]. Vide = aucune touche.
+    /// Le préfixe commun <see cref="DefaultHotkeys.Mod"/> est abrégé en « Mod ».
+    /// </summary>
+    public static IReadOnlyList<string> KeyCaps(string? combo)
+    {
+        if (string.IsNullOrWhiteSpace(combo)) return [];
+        var parts = combo.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        var result = new List<string>();
+        if (parts.Count > 3 && string.Join("+", parts.Take(3)).Equals(DefaultHotkeys.Mod, StringComparison.OrdinalIgnoreCase))
+        {
+            result.Add("Mod");
+            parts.RemoveRange(0, 3);
+        }
+        result.AddRange(parts.Select(p => p switch
+        {
+            "Left" => "←", "Right" => "→", "Up" => "↑", "Down" => "↓", "Enter" => "Entrée", "Space" => "Espace",
+            "PageDown" => "Pg↓", "PageUp" => "Pg↑", "Shift" => "Maj", "Escape" => "Échap", "Delete" => "Suppr", _ => p,
+        }));
+        return result;
+    }
+}
+
+/// <summary>Recherche d'un réglage dans la navigation : insensible à la casse et aux accents.</summary>
+public static class SettingsSearch
+{
+    /// <summary>Réglage cherchable : texte affiché, page, et texte du contrôle à atteindre (par défaut le même).</summary>
+    public sealed record Entry(string Text, string Page, string? Target = null);
+
+    /// <summary>Entrées classées : début du texte, puis début d'un mot, puis contenu ailleurs. Vide si la requête l'est.</summary>
+    public static IReadOnlyList<Entry> Find(string? query, IEnumerable<Entry> entries)
+    {
+        var q = Fold(query);
+        if (q.Length == 0) return [];
+        return entries
+            .Select(e => (e, f: Fold(e.Text)))
+            .Select(x => (x.e, rank: x.f.StartsWith(q) ? 0 : x.f.Contains(" " + q) || x.f.Contains("'" + q) ? 1 : x.f.Contains(q) ? 2 : 3))
+            .Where(x => x.rank < 3)
+            .OrderBy(x => x.rank).ThenBy(x => x.e.Text.Length)
+            .Select(x => x.e).ToList();
+    }
+
+    public static string Fold(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return "";
+        var d = s.Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        var sb = new System.Text.StringBuilder(d.Length);
+        foreach (var c in d)
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark) sb.Append(c);
+        return sb.ToString().Replace('’', '\'');
+    }
+}
+
+/// <summary>Contraste WCAG entre deux couleurs (1 à 21).</summary>
+public static class ColorContrast
+{
+    public static double Ratio(int r1, int g1, int b1, int r2, int g2, int b2)
+    {
+        double l1 = Luminance(r1, g1, b1), l2 = Luminance(r2, g2, b2);
+        return (Math.Max(l1, l2) + 0.05) / (Math.Min(l1, l2) + 0.05);
+    }
+
+    private static double Luminance(int r, int g, int b) => 0.2126 * Lin(r) + 0.7152 * Lin(g) + 0.0722 * Lin(b);
+
+    private static double Lin(int c)
+    {
+        double s = c / 255.0;
+        return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+    }
 }
 
 public enum CaptureState { Empty, Partial, Complete, Invalid }

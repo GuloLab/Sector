@@ -1,5 +1,26 @@
 # Journal des modifications
 
+## 1.3.0 — 2026-12-13
+
+### Refonte de l'interface (Fluent / Windows 11)
+- Système de design centralisé dans `Theme` : couleurs claires/sombres, accent de Windows (repli bleu si le
+  contraste est < 4,5:1), Segoe UI Variable, icônes Segoe Fluent Icons, coins arrondis ; barre de titre de la
+  couleur de la fenêtre.
+- Navigation façon NavigationView (pastille et barre d'accent, icônes, Options séparée) avec une recherche de
+  réglages (`Ctrl+F`, insensible aux accents) qui ouvre la page et donne le focus au réglage.
+- Toutes les pages en cartes. Accueil : état et compteurs, écrans avec Suspendre/Montrer, raccourcis essentiels en
+  touches, espaces de travail. Écrans : parcours « 1. écran → 2. disposition », réglages en lignes. Raccourcis :
+  groupes (Fenêtre active / Déplacer / Zones), filtre, combinaisons « Mod + M ». Règles et Espaces réorganisés.
+  Options : interrupteurs Activé/Désactivé.
+- Nouveaux contrôles dessinés et accessibles au clavier (Entrée/Espace, anneau de focus, noms UI Automation) :
+  boutons principal/secondaire/danger, interrupteurs, champs encadrés, barres de message (succès/erreur/conflit).
+- Listes : en-têtes de groupe dessinés (les groupes natifs restaient bleu foncé illisible en mode sombre).
+- Menu de l'icône réordonné (état, pause, écrans, zones, espaces, règles, bouton Agrandir, Options, Ouvrir,
+  Quitter) et dessiné en Fluent ; zone cible du glisser à la couleur d'accent avec « Relâcher pour placer ici ».
+
+### Tests
+- `DesignLogicTests` (Core) : touches abrégées, groupes de raccourcis, recherche de réglages, contraste WCAG.
+
 ## 1.2.0 — 2026-12-13
 
 ### Bouton « Agrandir dans la zone »

@@ -102,9 +102,11 @@ internal sealed class ZoneOverlayForm : OverlayWindow
         g.Clear(Key);
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         using var fill = new SolidBrush(Color.FromArgb(28, 30, 38));
-        using var hi = new SolidBrush(Color.FromArgb(0, 103, 192));
+        // Zone visée : remplie de l'accent (lisible sous le blanc) avec un libellé d'action explicite.
+        var accent = Theme.Contrast(Theme.Accent, Color.White) >= 3 ? Theme.Accent : Color.FromArgb(0, 95, 184);
+        using var hi = new SolidBrush(accent);
         using var border = new Pen(Color.FromArgb(150, 160, 180), 2);
-        using var hiBorder = new Pen(Color.FromArgb(120, 190, 255), 3);
+        using var hiBorder = new Pen(Color.White, 3);
         using var text = new SolidBrush(Color.White);
         for (int i = 0; i < _zones.Count; i++)
         {
@@ -116,7 +118,15 @@ internal sealed class ZoneOverlayForm : OverlayWindow
             using var f = PixelFont(Math.Min(r.Width, r.Height) / 4f, FontStyle.Bold);
             var label = (i + 1).ToString();
             var size = g.MeasureString(label, f);
-            g.DrawString(label, f, text, r.Left + (r.Width - size.Width) / 2, r.Top + (r.Height - size.Height) / 2);
+            float y = r.Top + (r.Height - size.Height) / 2;
+            g.DrawString(label, f, text, r.Left + (r.Width - size.Width) / 2, y);
+            if (on && _highlight[0] == i)
+            {
+                using var small = PixelFont(Math.Clamp(Math.Min(r.Width, r.Height) / 18f, 12, 22), FontStyle.Regular);
+                const string drop = "Relâcher pour placer ici";
+                var ds = g.MeasureString(drop, small);
+                if (ds.Width < r.Width - 8) g.DrawString(drop, small, text, r.Left + (r.Width - ds.Width) / 2, y + size.Height);
+            }
         }
         if (!string.IsNullOrEmpty(_caption))
         {

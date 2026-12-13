@@ -31,8 +31,8 @@ internal sealed class CaptionButtonOverlay : Form
 
     // Glyphes des boutons de légende de Windows 11 (police d'icônes système ; Windows 10 : Segoe MDL2 Assets).
     private static readonly FontFamily IconFamily =
-        FontFamily.Families.FirstOrDefault(f => f.Name == "Segoe Fluent Icons")
-        ?? FontFamily.Families.FirstOrDefault(f => f.Name == "Segoe MDL2 Assets") ?? FontFamily.GenericSansSerif;
+        Theme.HasFont("Segoe Fluent Icons") ? new FontFamily("Segoe Fluent Icons")
+        : Theme.HasFont("Segoe MDL2 Assets") ? new FontFamily("Segoe MDL2 Assets") : FontFamily.GenericSansSerif;
     private const string ChromeMaximize = "\uE922", ChromeRestore = "\uE923";
     private bool _hover, _pressed;
 

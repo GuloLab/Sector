@@ -46,11 +46,17 @@ internal sealed class TrayController : IDisposable
     private void Build()
     {
         _menu.Items.Clear();
-        var open = new ToolStripMenuItem("Ouvrir SplitScreen") { Font = new Font(_menu.Font, FontStyle.Bold) };
-        open.Click += (_, _) => Cmd.OpenMainWindow();
-        _menu.Items.Add(open);
-        _menu.Items.Add(new ToolStripSeparator());
         Engine.RefreshMonitors();
+        bool paused = Engine.Paused;
+        int active = Engine.MonitorStates.Count(m => !m.Layout.IsFull && !Engine.IsSuspended(m));
+        _menu.Items.Add(new ToolStripLabel(paused ? "SplitScreen · en pause" : $"SplitScreen · zones actives sur {active} écran{(active > 1 ? "s" : "")}")
+        {
+            Font = Theme.Bold, ForeColor = Theme.Text, Padding = new Padding(4, 6, 4, 6), Margin = new Padding(0, 0, 0, 2),
+        });
+        var pause = new ToolStripMenuItem(paused ? "Reprendre" : "Mettre en pause");
+        pause.Click += (_, _) => Cmd.SetPaused(!Engine.Paused);
+        _menu.Items.Add(pause);
+        _menu.Items.Add(new ToolStripSeparator());
 
         foreach (var ms in Engine.MonitorStates)
         {
@@ -82,6 +88,7 @@ internal sealed class TrayController : IDisposable
         showAll.Click += (_, _) => Cmd.ShowAllZones();
         _menu.Items.Add(showAll);
         _menu.Items.Add(BuildSnapshots());
+        _menu.Items.Add(BuildRules());
         _menu.Items.Add(new ToolStripSeparator());
 
         var maxInZone = new ToolStripMenuItem("Bouton Agrandir");
@@ -100,29 +107,28 @@ internal sealed class TrayController : IDisposable
             item.Click += (_, _) => Cmd.SetGap(g);
             gap.DropDownItems.Add(item);
         }
-        _menu.Items.AddRange([maxInZone, fsInZone, gap, BuildRules()]);
-        _menu.Items.Add(new ToolStripSeparator());
-
         var autostart = new ToolStripMenuItem("Démarrer avec Windows") { Checked = Cmd.AutoStartEnabled };
         autostart.Click += (_, _) => Cmd.SetAutoStart(!autostart.Checked);
         var elevated = new ToolStripMenuItem(Cmd.IsElevated
             ? "Lancé en administrateur ✓ (gère aussi les fenêtres admin)"
             : "Démarrer en administrateur (gérer les fenêtres admin)…");
         elevated.Click += (_, _) => Cmd.ToggleElevatedTask(null);
-        _menu.Items.AddRange([autostart, elevated]);
-
         var cfg = new ToolStripMenuItem("Configuration");
         cfg.DropDownItems.Add("Ouvrir config.json", null, (_, _) => Cmd.OpenConfigFile());
         cfg.DropDownItems.Add("Recharger la configuration", null, (_, _) => Cmd.ReloadConfig());
         cfg.DropDownItems.Add("Ouvrir les journaux", null, (_, _) => Cmd.OpenLogs());
-        _menu.Items.Add(cfg);
-        _menu.Items.Add("Aide — raccourcis", null, (_, _) =>
-            MessageBox.Show(Cmd.HelpText(), "SplitScreen — raccourcis", MessageBoxButtons.OK, MessageBoxIcon.Information));
+        var help = new ToolStripMenuItem("Aide — raccourcis");
+        help.Click += (_, _) => MessageBox.Show(Cmd.HelpText(), "SplitScreen — raccourcis", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        var options = new ToolStripMenuItem("Options");
+        options.DropDownItems.AddRange([fsInZone, gap, new ToolStripSeparator(), autostart, elevated, new ToolStripSeparator(), cfg, help]);
+        _menu.Items.AddRange([maxInZone, options]);
+        _menu.Items.Add(new ToolStripSeparator());
 
-        var pause = new ToolStripMenuItem("Pause") { Checked = Engine.Paused };
-        pause.Click += (_, _) => Cmd.SetPaused(!Engine.Paused);
-        _menu.Items.Add(pause);
+        var open = new ToolStripMenuItem("Ouvrir SplitScreen") { Font = Theme.Bold };
+        open.Click += (_, _) => Cmd.OpenMainWindow();
+        _menu.Items.Add(open);
         _menu.Items.Add("Quitter", null, (_, _) => Cmd.Exit());
+        FluentMenu.Apply(_menu);
     }
 
     private ToolStripMenuItem BuildSnapshots()
@@ -216,6 +222,94 @@ internal sealed class TrayController : IDisposable
         _menu.Dispose();
         _active.Dispose();
         _paused.Dispose();
+    }
+}
+
+/// <summary>Menus au rendu Fluent (clair ou sombre selon Windows) : survol arrondi, coche d'accent, séparateurs fins.</summary>
+internal static class FluentMenu
+{
+    private static readonly FluentMenuRenderer Renderer = new();
+
+    /// <summary>Applique le rendu au menu et à tous ses sous-menus.</summary>
+    public static void Apply(ToolStripDropDown menu)
+    {
+        menu.Renderer = Renderer;
+        menu.Font = Theme.Body;
+        menu.ForeColor = Theme.Text;
+        menu.Padding = new Padding(4, 4, 4, 4);
+        foreach (var item in menu.Items.OfType<ToolStripMenuItem>())
+        {
+            item.Padding = new Padding(4, 5, 4, 5);
+            if (item.HasDropDownItems) Apply(item.DropDown);
+        }
+    }
+
+    internal static Color Back => Theme.Dark ? Color.FromArgb(44, 44, 44) : Color.FromArgb(249, 249, 249);
+
+    private sealed class FluentMenuRenderer() : ToolStripProfessionalRenderer(new Palette())
+    {
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            using var b = new SolidBrush(Back);
+            e.Graphics.FillRectangle(b, e.AffectedBounds);
+        }
+
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            using var p = new Pen(Theme.Border);
+            e.Graphics.DrawRectangle(p, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
+        }
+
+        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (!e.Item.Selected || !e.Item.Enabled) return;
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var r = new RectangleF(4, 1, e.Item.Width - 8, e.Item.Height - 2);
+            using var path = Theme.Round(r, e.ToolStrip?.LogicalToDeviceUnits(Theme.ControlRadius) ?? 4);
+            using var b = new SolidBrush(Theme.Dark ? Color.FromArgb(58, 58, 58) : Color.FromArgb(234, 234, 234));
+            g.FillPath(b, path);
+        }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = e.Item.Enabled ? Theme.Text : Theme.Disabled;
+            base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+        {
+            e.ArrowColor = Theme.Text;
+            base.OnRenderArrow(e);
+        }
+
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+        {
+            TextRenderer.DrawText(e.Graphics, "", Theme.SmallIcons, e.ImageRectangle, Theme.AccentText,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            using var p = new Pen(Theme.Divider);
+            int y = e.Item.Height / 2;
+            e.Graphics.DrawLine(p, 8, y, e.Item.Width - 8, y);
+        }
+    }
+
+    private sealed class Palette : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground => Back;
+        public override Color ImageMarginGradientBegin => Back;
+        public override Color ImageMarginGradientMiddle => Back;
+        public override Color ImageMarginGradientEnd => Back;
+        public override Color MenuBorder => Theme.Border;
+        public override Color MenuItemBorder => Color.Transparent;
+        public override Color MenuItemSelected => Back;
+        public override Color SeparatorDark => Theme.Divider;
+        public override Color SeparatorLight => Back;
     }
 }
 
