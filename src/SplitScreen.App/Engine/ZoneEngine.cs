@@ -1,4 +1,4 @@
-using SplitScreen.App.Native;
+﻿using SplitScreen.App.Native;
 using SplitScreen.App.UI;
 using SplitScreen.Core;
 using FormsTimer = System.Windows.Forms.Timer;
@@ -22,6 +22,9 @@ internal sealed class ZoneEngine : IDisposable
     private readonly OverlayManager _overlay;
     private readonly Osd _osd;
     private readonly StackBadges _badges;
+    private readonly CaptionButtonOverlay _caption = new();
+    /// <summary>Fenêtre imposée au bouton de légende par un test silencieux (0 = fenêtre au premier plan).</summary>
+    private nint _captionTestTarget;
     private readonly List<nint> _hooks = new();
     private readonly Win32.WinEventProc _proc; // conservé : le délégué ne doit pas être collecté
     private readonly FormsTimer _dragTimer = new() { Interval = 30 };
@@ -58,7 +61,11 @@ internal sealed class ZoneEngine : IDisposable
     /// </summary>
     public event Action? StateChanged;
 
-    public void RaiseStateChanged() => StateChanged?.Invoke();
+    public void RaiseStateChanged()
+    {
+        RefreshCaption();
+        StateChanged?.Invoke();
+    }
 
     /// <summary>Le mode échange (Mod+S) commence ou finit : activer/désactiver les flèches seules.</summary>
     public event Action<bool>? SwapModeChanged;
@@ -69,6 +76,8 @@ internal sealed class ZoneEngine : IDisposable
         _overlay = new OverlayManager();
         _osd = new Osd();
         _badges = new StackBadges(this);
+        _caption.Clicked += h => Safe(() => ToggleZoneMaximize(h));
+        _caption.HideRequested += p => Safe(() => HideCaptionButtonFor(p));
         _proc = OnWinEvent;
         _dragTimer.Tick += (_, _) => Safe(UpdateDrag);
         _displayDebounce.Tick += (_, _) => { _displayDebounce.Stop(); Safe(OnDisplayChangedNow); };
@@ -110,6 +119,7 @@ internal sealed class ZoneEngine : IDisposable
         _overlay.Dispose();
         _osd.Dispose();
         _badges.Dispose();
+        _caption.Dispose();
     }
 
     // ───────────────────────────── Moniteurs ─────────────────────────────
@@ -205,36 +215,47 @@ internal sealed class ZoneEngine : IDisposable
             {
                 if (_store.TryGet(hwnd) is not null) { _store.Remove(hwnd); _badges.Invalidate(); }
                 if (hwnd == _dragHwnd) EndDrag(commit: false);
+                if (hwnd == _caption.Target || hwnd == _captionTestTarget) { if (hwnd == _captionTestTarget) _captionTestTarget = 0; RefreshCaption(); }
                 return;
             }
             if (Paused || !WindowOps.IsTopLevel(hwnd)) return;
-            switch (ev)
+            try { Dispatch(ev, hwnd); }
+            finally
             {
-                case Win32.EVENT_SYSTEM_FOREGROUND:
-                    if (Track(hwnd) is not null) { _store.MarkActivated(hwnd); _badges.Invalidate(); }
-                    break;
-                case Win32.EVENT_OBJECT_SHOW:
-                    OnShown(hwnd);
-                    break;
-                case Win32.EVENT_SYSTEM_MOVESIZESTART:
-                    BeginDrag(hwnd);
-                    break;
-                case Win32.EVENT_SYSTEM_MOVESIZEEND:
-                    if (hwnd == _dragHwnd) EndDrag(commit: true);
-                    break;
-                case Win32.EVENT_SYSTEM_MINIMIZEEND:
-                    Evaluate(hwnd);
-                    break;
-                case Win32.EVENT_OBJECT_LOCATIONCHANGE:
-                    if (hwnd == _dragHwnd) UpdateDrag();
-                    else Evaluate(hwnd);
-                    break;
+                // Le bouton de légende suit la fenêtre active (activation, déplacement, glisser, agrandissement).
+                if (ev == Win32.EVENT_SYSTEM_FOREGROUND || hwnd == _caption.Target || hwnd == CaptionCandidate()) RefreshCaption();
             }
         }
         catch (Exception ex)
         {
             // Une fenêtre peut disparaître pendant le traitement : ne jamais planter.
             Log.Error($"Événement 0x{ev:X} sur 0x{hwnd:X}", ex);
+        }
+    }
+
+    private void Dispatch(uint ev, nint hwnd)
+    {
+        switch (ev)
+        {
+            case Win32.EVENT_SYSTEM_FOREGROUND:
+                if (Track(hwnd) is not null) { _store.MarkActivated(hwnd); _badges.Invalidate(); }
+                break;
+            case Win32.EVENT_OBJECT_SHOW:
+                OnShown(hwnd);
+                break;
+            case Win32.EVENT_SYSTEM_MOVESIZESTART:
+                BeginDrag(hwnd);
+                break;
+            case Win32.EVENT_SYSTEM_MOVESIZEEND:
+                if (hwnd == _dragHwnd) EndDrag(commit: true);
+                break;
+            case Win32.EVENT_SYSTEM_MINIMIZEEND:
+                Evaluate(hwnd);
+                break;
+            case Win32.EVENT_OBJECT_LOCATIONCHANGE:
+                if (hwnd == _dragHwnd) UpdateDrag();
+                else Evaluate(hwnd);
+                break;
         }
     }
 
@@ -286,9 +307,10 @@ internal sealed class ZoneEngine : IDisposable
                 rec.MaxInsetDpi = ms.Info.Dpi;
             }
             if (rec.Zoom is not null) return;
-            if (!Config.MaximizeInZone || !HasZones(ms))
+            if (Config.MaximizeMode != MaximizeMode.Native || !HasZones(ms))
             {
-                // Zones retirées ou suspendues : une fenêtre que nous avions placée redevient agrandie sur tout l'écran.
+                // Agrandir = écran entier (modes « Button » et « Off »), ou zones retirées ou suspendues :
+                // une fenêtre que nous avions agrandie dans sa zone redevient agrandie sur tout l'écran.
                 if (rec.Assignment is not null && !PlacementMath.LooksNativelyMaximized(rect, ms.Info.WorkArea) && !_store.IsSuspended(ms.Id))
                 {
                     rec.Assignment = null;
@@ -369,13 +391,137 @@ internal sealed class ZoneEngine : IDisposable
 
     private void PseudoMaximize(nint hwnd, WindowRecord rec, RectI zone)
     {
-        if (!rec.PseudoMaximized)
+        bool was = rec.PseudoMaximized;
+        if (!was)
         {
             rec.PseudoRestoreRect = rec.LastNormalRect; // rectangle flottant d'avant l'agrandissement
             rec.PseudoMaximized = true;
         }
-        if (WindowOps.PlaceVisible(hwnd, zone) == WindowOps.MoveResult.AccessDenied) ReportDenied(hwnd, rec);
+        if (WindowOps.PlaceVisible(hwnd, zone) == WindowOps.MoveResult.AccessDenied)
+        {
+            // Fenêtre administrateur : rien n'a bougé, ne pas la croire agrandie dans sa zone.
+            if (!was) { rec.PseudoMaximized = false; rec.PseudoRestoreRect = null; }
+            ReportDenied(hwnd, rec);
+        }
         _badges.Invalidate();
+    }
+
+    // ───────────────────────────── Agrandir dans la zone (bouton, Mod+M) ─────────────────────────────
+
+    /// <summary>
+    /// Bouton de légende ou Mod+M : une fenêtre agrandie dans sa zone reprend sa taille libre ; toute autre
+    /// (flottante ou agrandie sur l'écran entier) est agrandie dans sa zone.
+    /// </summary>
+    public void ToggleZoneMaximize(nint hwnd)
+    {
+        if (Paused || Win32.IsIconic(hwnd) || Track(hwnd) is not { } rec || MonitorOf(hwnd) is not { } ms) return;
+        var (zoneMax, nativeFull) = MaximizeState(hwnd, rec);
+        if (CaptionButtonLogic.OnClick(zoneMax, nativeFull) == CaptionAction.RestoreFloating)
+            RestoreFloating(hwnd, rec);
+        else if (!HasZones(ms)) _osd.Show(ms, "Aucune zone sur cet écran");
+        else ZoneMaximize(hwnd, rec, ms, ResolveAssignment(hwnd, rec, ms));
+        _badges.Invalidate();
+        RefreshCaption();
+    }
+
+    /// <summary>
+    /// Agrandit dans la zone par pseudo-agrandissement (état normal à la taille de la zone) : le bouton
+    /// Agrandir de Windows reste « Agrandir » et donne toujours l'écran entier.
+    /// </summary>
+    private void ZoneMaximize(nint hwnd, WindowRecord rec, MonitorState ms, ZoneAssignment asg)
+    {
+        if (!rec.PseudoMaximized)
+        {
+            // Taille libre à rendre ensuite : rectangle normal de Windows si la fenêtre est agrandie.
+            var normal = Win32.IsZoomed(hwnd) ? WindowOps.NormalRect(hwnd, Primary?.Info) : Win32.WindowRect(hwnd);
+            if (normal is { } n && !n.IsEmpty) rec.LastNormalRect = n;
+        }
+        rec.Assignment = asg;
+        rec.Zoom = null;
+        rec.AcceptedRect = rec.AcceptedTarget = null;
+        PseudoMaximize(hwnd, rec, ZoneUnion(ms, asg));
+    }
+
+    /// <summary>
+    /// Agrandie dans sa zone (pseudo-agrandie, ou vraiment agrandie sur sa zone en mode Native) ;
+    /// agrandie sur l'écran entier.
+    /// </summary>
+    private (bool ZoneMax, bool NativeFull) MaximizeState(nint hwnd, WindowRecord rec)
+    {
+        bool zoomed = Win32.IsZoomed(hwnd);
+        bool realZoneMax = zoomed && rec.Assignment is { } a && Find(a.MonitorId) is { } am && HasZones(am)
+            && Win32.VisibleRect(hwnd) is { } v && v.NearlyEquals(ZoneUnion(am, a), 2);
+        return (rec.PseudoMaximized || realZoneMax, zoomed && !realZoneMax);
+    }
+
+    private void RestoreFloating(nint hwnd, WindowRecord rec)
+    {
+        rec.Assignment = null;
+        if (Win32.IsZoomed(hwnd)) { Win32.ShowWindow(hwnd, Win32.SW_RESTORE); return; } // agrandie sur sa zone (mode Native)
+        rec.PseudoMaximized = false;
+        var back = rec.PseudoRestoreRect;
+        rec.PseudoRestoreRect = null;
+        // Taille libre inconnue (fenêtre ouverte déjà agrandie) : 70 % de la taille actuelle, centrée.
+        if ((back is not { } k || k.IsEmpty) && Win32.WindowRect(hwnd) is { } cur)
+            back = RectI.FromXYWH(cur.Left + cur.Width * 15 / 100, cur.Top + cur.Height * 15 / 100, cur.Width * 70 / 100, cur.Height * 70 / 100);
+        if (back is not { } b || b.IsEmpty) return;
+        if (WindowOps.SetRect(hwnd, b) == WindowOps.MoveResult.AccessDenied) { ReportDenied(hwnd, rec); return; }
+        rec.LastNormalRect = b;
+    }
+
+    private void HideCaptionButtonFor(string process)
+    {
+        if (!Config.CaptionButtonHiddenFor.Contains(process, StringComparer.OrdinalIgnoreCase)) Config.CaptionButtonHiddenFor.Add(process);
+        Log.Info($"Bouton « Agrandir dans la zone » masqué pour {process}.");
+        ConfigChanged?.Invoke();
+        RaiseStateChanged();
+    }
+
+    /// <summary>Test silencieux : impose la fenêtre qui reçoit le bouton (0 = fenêtre au premier plan).</summary>
+    public void SetCaptionTestTarget(nint hwnd)
+    {
+        _captionTestTarget = hwnd != 0 && Win32.IsWindow(hwnd) ? hwnd : 0;
+        Log.Info($"Bouton de légende : cible de test {(hwnd == 0 ? "retirée" : WindowOps.Describe(hwnd))}.");
+        RefreshCaption();
+    }
+
+    private nint CaptionCandidate() => _captionTestTarget != 0 ? _captionTestTarget : Win32.GetForegroundWindow();
+
+    /// <summary>Affiche, déplace ou cache le bouton de légende selon la fenêtre active.</summary>
+    private void RefreshCaption()
+    {
+        try
+        {
+            var h = CaptionCandidate();
+            if (Config.MaximizeMode != MaximizeMode.Button || Paused || h == 0 || h == _dragHwnd || h == _caption.Handle || !Win32.IsWindow(h)) { _caption.Hide(); return; }
+            var rec = Track(h, out var facts);
+            var ms = rec is null ? null : MonitorOf(h);
+            if (rec is null || ms is null || Win32.VisibleRect(h) is not { } vis || Win32.WindowRect(h) is not { } wr) { _caption.Hide(); return; }
+            bool zoomed = Win32.IsZoomed(h);
+            var f = new CaptionFacts(
+                Manageable: true,
+                HasMaximizeBox: (facts.Style & WindowStyles.WS_MAXIMIZEBOX) != 0,
+                Minimized: Win32.IsIconic(h),
+                HotkeyZoomed: rec.Zoom is not null,
+                Fullscreen: rec.InFullscreen || WindowFilter.IsBorderlessFullscreen(wr, ms.Info.Bounds, facts.Style, zoomed),
+                HasZones: HasZones(ms),
+                Paused: Paused,
+                Dragging: _dragHwnd == h,
+                HiddenForProcess: Config.CaptionButtonHiddenFor.Contains(facts.ProcessName, StringComparer.OrdinalIgnoreCase),
+                VisibleWidth: vis.Width,
+                Dpi: ms.Info.Dpi);
+            if (!CaptionButtonLogic.ShouldShow(Config.MaximizeMode, f)) { _caption.Hide(); return; }
+            var style = CaptionButtonLogic.StyleOf(facts.ClassName, facts.ProcessName);
+            var dwm = style == CaptionStyle.Standard ? Win32.CaptionButtonBounds(h) : null;
+            var rect = CaptionButtonLogic.Place(vis, dwm, style, ms.Info.Dpi);
+            var (zoneMax, nativeFull) = MaximizeState(h, rec);
+            _caption.ShowFor(h, facts.ProcessName, rect, CaptionButtonLogic.OnClick(zoneMax, nativeFull));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Bouton de légende", ex);
+            _caption.Hide();
+        }
     }
 
     /// <summary>
@@ -482,7 +628,12 @@ internal sealed class ZoneEngine : IDisposable
         rec.Zoom = null;
         bool isMax = Win32.IsZoomed(hwnd);
         bool wantMax = maximize ?? isMax;
-        if (wantMax)
+        if (wantMax && Config.MaximizeMode == MaximizeMode.Button && HasZones(ms))
+        {
+            // « Agrandie » = agrandie dans la zone, par le même chemin que le bouton de légende.
+            ZoneMaximize(hwnd, rec, ms, asg);
+        }
+        else if (wantMax)
         {
             if (isMax && MonitorOf(hwnd) == ms)
             {
@@ -616,7 +767,13 @@ internal sealed class ZoneEngine : IDisposable
         bool snap = commit && _dragIsMove == true && _dragSel.Count > 0 && _dragMon is not null && Win32.IsKeyDown(DragVk);
         _overlay.Hide();
         if (hwnd == 0 || !commit || _store.TryGet(hwnd) is not { } rec) return;
-        if (snap) Snap(hwnd, rec, _dragMon!, _dragSel, maximize: false);
+        if (snap)
+        {
+            // Déposée dans une zone : fenêtre normale à la taille de la zone, plus « agrandie dans la zone ».
+            rec.PseudoMaximized = false;
+            rec.PseudoRestoreRect = null;
+            Snap(hwnd, rec, _dragMon!, _dragSel, maximize: false);
+        }
         else if (_dragIsMove is not null)
         {
             // Déplacée ou redimensionnée librement : la fenêtre devient flottante.
@@ -655,6 +812,7 @@ internal sealed class ZoneEngine : IDisposable
                 case HotkeyAction.PreviousLayout: CycleLayout(-1); break;
                 case HotkeyAction.CycleStack: CycleStack(); break;
                 case HotkeyAction.ShowZones: ShowZones(); break;
+                case HotkeyAction.MaximizeInZone: if (Foreground() is var (fh, _, _)) ToggleZoneMaximize(fh); break;
             }
         });
     }
@@ -939,8 +1097,10 @@ internal sealed class ZoneEngine : IDisposable
             var rec = _store.Get(h);
             var ms = MonitorOf(h);
             if (ms is null) continue;
-            bool max = Win32.IsZoomed(h);
-            var zones = rec.Assignment is { } a && a.MonitorId == ms.Id && HasZones(ms) && IsValid(a, ms) ? a.Zones.ToList() : new List<int>();
+            bool max = Win32.IsZoomed(h) || rec.PseudoMaximized;
+            // Agrandie sur l'écran entier (modes Button et Off) : mémorisée sans zone.
+            bool full = Win32.IsZoomed(h) && !rec.PseudoMaximized && Config.MaximizeMode != MaximizeMode.Native;
+            var zones = !full && rec.Assignment is { } a && a.MonitorId == ms.Id && HasZones(ms) && IsValid(a, ms) ? a.Zones.ToList() : new List<int>();
             snap.Entries.Add(new SnapshotEntry
             {
                 Process = f.ProcessName, ClassName = f.ClassName, Title = f.Title, MonitorId = ms.Id,
@@ -965,6 +1125,18 @@ internal sealed class ZoneEngine : IDisposable
             if (Win32.IsIconic(w.Handle)) Win32.ShowWindow(w.Handle, Win32.SW_SHOWNOACTIVATE);
             if (e.Zones.Count > 0 && HasZones(ms) && e.Zones.All(z => z >= 0 && z < ms.Zones.Count))
                 Snap(w.Handle, rec, ms, e.Zones, maximize: e.Maximized);
+            else if (e.Maximized && Config.MaximizeMode != MaximizeMode.Native)
+            {
+                // Agrandie sans zone : écran entier sur son écran.
+                rec.Assignment = null;
+                rec.PseudoMaximized = false;
+                rec.PseudoRestoreRect = null;
+                if (!Win32.IsZoomed(w.Handle) || MonitorOf(w.Handle) != ms)
+                {
+                    WindowOps.PlaceVisible(w.Handle, ms.Info.WorkArea);
+                    Win32.ShowWindow(w.Handle, Win32.SW_MAXIMIZE);
+                }
+            }
             else if (e.Maximized)
                 Snap(w.Handle, rec, ms, [Math.Max(0, ZoneNavigator.MajorityZone(EffectiveZones(ms), Win32.VisibleRect(w.Handle) ?? ms.Info.WorkArea))], maximize: true);
             else if (e.Rect is { } r)

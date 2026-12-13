@@ -13,3 +13,10 @@
 - **Pas d'accélérateur `[ushort]`** en PS 5.1 : écrire `[UInt16]` / `[UInt16[]]`.
 - **Alias prioritaires sur les fonctions** : une fonction `R` est masquée par l'alias `R` (`Invoke-History`).
   Nommer les fonctions en `Verbe-Nom` (ex. `New-Rect`).
+
+## Tests sur le bureau réel
+
+- **`PrintWindow` ne rend pas Mica** : la barre de titre de Notepad/Explorateur sort d'une autre couleur que
+  l'écran. Pour vérifier une couleur ou un fond, capturer une petite zone de l'écran (fenêtre au premier plan).
+- **Edge avec un profil neuf** ouvre une boîte d'accueil modale : la fenêtre est `WS_DISABLED`, donc ignorée par
+  SplitScreen. Lancer Edge en `--inprivate` dans les tests.

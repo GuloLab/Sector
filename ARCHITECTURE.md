@@ -60,6 +60,34 @@ ZoneEngine.StateChanged ──► TrayController (icône pause) + MainForm ─(m
 - **Thème** : `Application.SetColorMode(System)` ; le dessin personnalisé (cartes d'écrans, vignettes) prend ses
   couleurs dans `Theme` selon `Application.IsDarkModeEnabled`.
 
+## Bouton de légende (« Agrandir dans la zone », 1.2)
+
+```
+WinEvent (FOREGROUND, LOCATIONCHANGE de la cible, MOVESIZE*, DESTROY) ─┐
+StateChanged (pause, disposition, configuration) ──────────────────────┼─► ZoneEngine.RefreshCaption
+                                                                       │     CaptionButtonLogic.ShouldShow / Place (Core)
+                                                                       ▼
+                                          CaptionButtonOverlay (UI/CaptionButton.cs) ─clic─► ToggleZoneMaximize
+```
+
+- **Détection de la position** (mesurée sur les fenêtres ouvertes avant implémentation) :
+  `DWMWA_CAPTION_BUTTON_BOUNDS` est exact pour les fenêtres classiques (Explorateur, Notepad, Terminal, Calculatrice) ;
+  bord droit de ces boutons − 140 px à 96 ppp (47 + 46 + 47). Chromium/Electron dessinent leurs boutons : DWM y
+  renvoie une largeur nulle ou un rectangle faux ; bord droit visible − 137 px (45 + 46 + 46, mesuré par UI
+  Automation sur Brave et Antigravity). `WM_GETTITLEBARINFOEX` n'apporte rien de plus (et passe par un
+  `SendMessage` vers l'application) ; UI Automation, exact pour Chromium, est écarté de l'application : il
+  active l'arbre d'accessibilité de Chromium (coût CPU/mémoire dans le navigateur). Il sert de référence dans
+  `app-test.ps1`.
+- **États** : agrandie dans la zone = `PseudoMaximized` (fenêtre normale à la taille de la zone,
+  `PseudoRestoreRect` = taille libre). Agrandir natif depuis cet état : écran entier, l'état est conservé, et
+  Restaurer rend le rectangle normal… qui est la zone. Glisser ou redimensionner y met fin (`EndDrag`).
+- **Superposition** : `WS_EX_NOACTIVATE` + `MA_NOACTIVATE` (la cible reste active), `HWND_TOPMOST` tant que la cible
+  est au premier plan, cachée sinon. Couleur de fond prélevée à l'écran juste à gauche du bouton (`GetPixel`),
+  reprélevée 3 fois en 1,2 s après apparition ou déplacement (fondu d'ouverture, teinte inactive, Mica).
+- **Tests silencieux** : le message enregistré `SplitScreen.CaptionTarget` (wParam = fenêtre, 0 = premier plan)
+  impose la cible du bouton sans voler le focus (accepté seulement si SplitScreen est lancé avec `--verbose`, comme
+  par `app-test.ps1`) ; le bouton porte le titre `SplitScreen.CaptionButton`.
+
 ## Modèle de données
 
 - `LayoutDefinition` : liste de zones en coordonnées normalisées (0..1) de la zone de travail ; calcul
@@ -86,6 +114,7 @@ ZoneEngine.StateChanged ──► TrayController (icône pause) + MainForm ─(m
 | Marges invisibles variables (Chrome/Edge, UWP) | mesure par fenêtre, repli sur `DWMWA_EXTENDED_FRAME_BOUNDS` |
 | Chromium refuse le redimensionnement agrandi ou en plein écran | pseudo-agrandissement ; plein écran replacé avec `SWP_NOSENDCHANGING` |
 | DPI différent entre écrans | double `SetWindowPos` (déplacer puis dimensionner) |
+| Bouton de légende qui recouvre une icône (barres de titre personnalisées : Discord, Steam, VS Code) | masquage par application (clic droit), position mesurée et testée à ±2 px |
 | Fenêtres élevées (UIPI) | échec `SetWindowPos` détecté → notification unique + démarrage élevé optionnel |
 | F2 (cœur) non prouvé | `scripts/smoke-test.ps1` (fenêtre de test : F2/F3/F4, glisser) et `scripts/app-test.ps1` (Explorateur, Calculatrice UWP, Notepad, Terminal) |
 | Raccourci accepté par `RegisterHotKey` mais intercepté par le shell (`Ctrl+Alt+Win+Tab`) | liste de combinaisons réservées dans Core, vérifiée au démarrage |

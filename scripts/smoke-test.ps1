@@ -95,7 +95,7 @@ $Exe = (Resolve-Path $Exe).Path
 $work = Join-Path ([IO.Path]::GetTempPath()) ("splitscreen-smoke-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
 $cfg = Join-Path $work 'config.json'
-'{ "version": 1, "gap": 0, "defaultLayoutId": "grid2x2" }' | Set-Content -Encoding UTF8 $cfg
+'{ "version": 2, "gap": 0, "defaultLayoutId": "grid2x2", "maximizeMode": "Native" }' | Set-Content -Encoding UTF8 $cfg
 
 $app = Start-Process $Exe -ArgumentList @('--config', "`"$cfg`"", '--log-dir', "`"$work`"", '--verbose') -PassThru
 Start-Sleep -Milliseconds 1500

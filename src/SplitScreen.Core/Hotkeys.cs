@@ -20,6 +20,7 @@ public enum HotkeyAction
     NextLayout, PreviousLayout,
     CycleStack,
     ShowZones,
+    MaximizeInZone,
 }
 
 /// <summary>Combinaison de touches : modificateurs + code de touche virtuelle Windows.</summary>
@@ -137,6 +138,7 @@ public static class DefaultHotkeys
             [HotkeyAction.PreviousLayout] = $"{Mod}+PageUp",
             [HotkeyAction.CycleStack] = $"{Mod}+N",
             [HotkeyAction.ShowZones] = $"{Mod}+Space",
+            [HotkeyAction.MaximizeInZone] = $"{Mod}+M",
         };
         for (int i = 1; i <= 9; i++)
             d[HotkeyAction.SendToZone1 + (i - 1)] = $"{Mod}+{i}";

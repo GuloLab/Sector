@@ -21,6 +21,7 @@ public static class HotkeyLabels
         HotkeyAction.PreviousLayout => "Disposition précédente",
         HotkeyAction.CycleStack => "Fenêtre suivante de la zone",
         HotkeyAction.ShowZones => "Afficher les zones et leurs numéros",
+        HotkeyAction.MaximizeInZone => "Fenêtre active : agrandir dans sa zone ↔ taille libre",
         _ => a.ToString(),
     };
 

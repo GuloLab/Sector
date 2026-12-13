@@ -26,7 +26,7 @@ Le thème suit le mode clair/sombre de Windows. `Ctrl+1` à `Ctrl+6` (ou `Ctrl+T
 | **Raccourcis** | Tableau action → combinaison → état ; capture (cliquer dans le champ puis appuyer sur la combinaison), refus des conflits (Windows, autre action, autre application) ; désactiver, réinitialiser ; touche du glisser |
 | **Règles par application** | Liste ; ajout depuis une fenêtre ouverte ou à la main ; écran, zones, agrandie ou « ne jamais gérer » ; test des fenêtres correspondantes ; applications ignorées |
 | **Espaces de travail** | Enregistrer, restaurer (double-clic), remplacer, renommer, raccourci (capture), supprimer ; détail des fenêtres mémorisées |
-| **Options** | Agrandir / plein écran dans la zone, replacer après changement d'écrans, démarrage avec Windows et en administrateur, `config.json`, journaux, aide, version |
+| **Options** | Effet du bouton Agrandir (bouton « Agrandir dans la zone », agrandir dans la zone, écran entier), applications sans ce bouton, plein écran dans la zone, replacer après changement d'écrans, démarrage avec Windows et en administrateur, `config.json`, journaux, aide, version |
 
 Chaque changement s'applique et s'enregistre aussitôt ; les suppressions demandent confirmation. Un changement fait
 au clavier ou depuis le menu de l'icône apparaît dans la fenêtre ouverte (en moins de 300 ms).
@@ -43,19 +43,32 @@ au clavier ou depuis le menu de l'icône apparaît dans la fenêtre ouverte (en 
 | `Mod+1` … `Mod+9` | Envoyer la fenêtre active dans la zone n° |
 | `Mod+S` puis une flèche | Échanger la fenêtre active avec celle de la zone voisine |
 | `Mod+PgSuiv` / `Mod+PgPréc` | Disposition suivante / précédente sur l'écran actif |
+| `Mod+M` | **Agrandir dans la zone** la fenêtre active ↔ lui rendre sa taille libre (comme le bouton de légende) |
 | `Mod+N` | Fenêtre suivante de la même zone (pile) |
 | `Mod+Espace` | Afficher les zones et leurs numéros (aussi : clic sur l'icône ; double-clic = fenêtre SplitScreen) |
 
 **Souris** : glisser une fenêtre en maintenant `Maj` affiche les zones ; la relâcher la dépose dans la zone
 survolée. Ajouter `Ctrl` pendant le glisser étire la fenêtre sur toutes les zones entre la première et celle survolée.
 
-**Agrandir dans la zone** : bouton Agrandir, double-clic sur la barre de titre, `Win+↑` ou plein écran F11 :
-la fenêtre ne remplit que sa zone. « Restaurer » lui rend sa taille flottante d'avant.
+**Bouton « Agrandir dans la zone »** (par défaut) : SplitScreen ajoute un bouton à gauche des boutons
+Réduire / Agrandir / Fermer de la fenêtre active. Un clic l'agrandit **dans sa zone** ; un second clic lui rend sa
+taille libre. Le bouton **Agrandir** de Windows (ainsi que le double-clic sur la barre de titre et `Win+↑`) agrandit
+alors sur l'**écran entier**, comme sans SplitScreen ; « Restaurer » ramène une fenêtre agrandie depuis sa zone
+dans cette zone. Glisser la fenêtre par sa barre de titre ou la redimensionner par un bord lui rend sa taille libre.
+Clic droit sur le bouton : ne plus l'afficher pour cette application (liste dans *Options*).
 
-Les navigateurs Chromium (Brave, Chrome, Edge) et les applications Electron refusent d'être redimensionnés
-une fois agrandis : SplitScreen les **pseudo-agrandit** (fenêtre normale exactement à la taille de la zone).
-Cliquer de nouveau sur Agrandir les laisse dans leur zone ; les glisser par la barre de titre leur rend leur taille
-flottante (comme une fenêtre agrandie qu'on détache). Leur **plein écran** (F11, vidéo) reste lui aussi dans la zone.
+Le bouton n'apparaît que sur la fenêtre active, gérée par SplitScreen, sur un écran découpé, si elle a un bouton
+Agrandir et assez de largeur ; il se cache pendant un déplacement, en plein écran et pendant un zoom (`Mod+Entrée`).
+Sa couleur est prise sur la barre de titre de la fenêtre.
+
+Autres réglages (*Options* → *Bouton Agrandir des fenêtres*) : **Agrandir = dans la zone** (comportement des
+versions 1.0 et 1.1 : bouton Agrandir, double-clic, `Win+↑` ne remplissent que la zone, sans bouton ajouté) ou
+**Agrandir = écran entier** sans bouton. Le **plein écran** F11 reste dans la zone dans tous les cas (réglage à part).
+
+Une fenêtre « agrandie dans la zone » par le bouton est une fenêtre normale exactement à la taille de la zone
+(*pseudo-agrandissement*) : le bouton Agrandir de Windows reste disponible pour l'écran entier. Les navigateurs
+Chromium (Brave, Chrome, Edge) et les applications Electron, qui refusent d'être redimensionnés une fois agrandis,
+sont traités ainsi dans tous les modes. Leur **plein écran** (F11, vidéo) reste lui aussi dans la zone.
 
 ## Menu de l'icône
 
@@ -64,7 +77,8 @@ flottante (comme une fenêtre agrandie qu'on détache). Leur **plein écran** (F
 - **Espaces de travail** : enregistrer la position de toutes les fenêtres sous un nom (avec raccourci facultatif,
   ex. `Mod+F1`) et la restaurer d'un coup.
 - **Règles par application** : « toujours ouvrir l'application active dans sa zone actuelle » ou « ne jamais la gérer ».
-- Agrandir dans la zone / Plein écran dans la zone (activables séparément), marge entre zones.
+- Bouton Agrandir (bouton « Agrandir dans la zone », agrandir dans la zone, écran entier), plein écran dans la zone,
+  marge entre zones.
 - Démarrer avec Windows, démarrer en administrateur, configuration, journaux, pause, aide.
 
 ## Éditeur de disposition
@@ -87,7 +101,9 @@ dans `ui-state.json`, à côté.
 |---|---|
 | `gap` | Marge entre zones en pixels à 100 % (mise à l'échelle par écran) |
 | `defaultLayoutId` | Disposition d'un écran jamais vu (`full`, `cols2`, `cols3`, `grid2x2`, `rows2`, `main-stack`, `center`, `grid3x2`) |
-| `maximizeInZone`, `fullscreenInZone` | Activer agrandir / plein écran dans la zone |
+| `maximizeMode` | Effet du bouton Agrandir : `Button` (écran entier + bouton « Agrandir dans la zone »), `Native` (dans la zone), `Off` (écran entier) |
+| `captionButtonHiddenFor` | Exécutables sans bouton « Agrandir dans la zone », ex. `["Discord.exe"]` |
+| `fullscreenInZone` | Plein écran sans bordure (F11, vidéo) limité à la zone |
 | `resnapOnDisplayChange` | Replacer les fenêtres dans leurs zones après branchement/débranchement d'un écran |
 | `dragModifier` | Touche du glisser (`Shift`, `Ctrl` ou `Alt`) |
 | `hotkeys` | Action → combinaison (`"Ctrl+Alt+Win+Enter"`) ; chaîne vide = désactivé |
@@ -115,6 +131,11 @@ y compris dans l'instance déjà lancée), `--editor` (ouvre l'éditeur, idem), 
   normalement (cadre propre à l'application).
 - La capture de raccourci ne reçoit pas les combinaisons que Windows intercepte (`Ctrl+Win+←`, `Win+L`…) : elles
   ne peuvent de toute façon pas servir de raccourci.
+- **Bouton « Agrandir dans la zone »** : sa position est calculée (boutons de Windows 11 : 140 px à 96 ppp ;
+  Chromium/Electron : 137 px). Les applications qui dessinent leurs propres boutons ou des icônes collées à
+  gauche de Réduire (Discord, Steam, Antigravity/VS Code) peuvent voir une icône recouverte : clic droit sur le
+  bouton → *Ne plus afficher ce bouton pour cette application*. Une fenêtre agrandie dans sa zone garde ses coins
+  arrondis et ses bords (fenêtre normale à la taille de la zone).
 - La première ouverture de la fenêtre coûte environ 10 Mo de mémoire, conservés après fermeture (code chargé) ;
   rien de plus tant qu'elle n'a jamais été ouverte.
 
@@ -127,9 +148,11 @@ src/SplitScreen.App      Win32, moteur, superpositions, icône, éditeur, fenêt
 tests/SplitScreen.Core.Tests
 scripts/build.ps1        tests + publication autonome (-Smoke : + test de fumée)
 scripts/smoke-test.ps1   test sur le bureau réel : F2/F3/F4, glisser, CPU/mémoire
-scripts/app-test.ps1     agrandir-dans-la-zone sur Explorateur, Calculatrice, Notepad, Terminal,
-                         Brave/Chrome/Edge (profil temporaire, la session de l'utilisateur n'est pas touchée)
+scripts/app-test.ps1     agrandir-dans-la-zone (modes Native et Button : bouton aligné, clic, Agrandir,
+                         Restaurer) sur Explorateur, Calculatrice, Notepad, Terminal, Brave/Chrome/Edge
+                         (profil temporaire) — silencieux : aucune frappe ni souris simulées
 ```
 
-Voir [ARCHITECTURE.md](ARCHITECTURE.md). Les scripts de test manipulent une fenêtre de test et simulent
-clavier/souris pendant ~25 s : ne pas utiliser le PC pendant leur exécution.
+Voir [ARCHITECTURE.md](ARCHITECTURE.md). `smoke-test.ps1` simule clavier et souris pendant ~25 s : ne pas
+utiliser le PC pendant son exécution. `app-test.ps1` n'envoie que des messages aux fenêtres de test (le PC reste
+utilisable ; les applications lancées peuvent prendre le premier plan à leur ouverture).

@@ -88,6 +88,7 @@ internal static class Win32
     public const uint MONITORINFOF_PRIMARY = 1;
     public const uint EDD_GET_DEVICE_INTERFACE_NAME = 1;
 
+    public const int DWMWA_CAPTION_BUTTON_BOUNDS = 5;
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
     public const int DWMWA_CLOAKED = 14;
 
@@ -156,6 +157,9 @@ internal static class Win32
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(nint hwnd, int attr, out RECT value, int size);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(nint hwnd, int attr, out int value, int size);
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
+    [DllImport("user32.dll")] public static extern nint GetDC(nint hwnd);
+    [DllImport("user32.dll")] public static extern int ReleaseDC(nint hwnd, nint hdc);
+    [DllImport("gdi32.dll")] public static extern uint GetPixel(nint hdc, int x, int y);
     [DllImport("kernel32.dll", SetLastError = true)] public static extern nint OpenProcess(uint access, bool inherit, uint pid);
     [DllImport("kernel32.dll")] public static extern bool CloseHandle(nint h);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool QueryFullProcessImageName(nint hProcess, int flags, StringBuilder sb, ref int size);
@@ -167,6 +171,26 @@ internal static class Win32
     /// <summary>Partie visible d'une fenêtre (sans les bordures invisibles de Windows 10/11).</summary>
     public static RectI? VisibleRect(nint hwnd) =>
         DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) == 0 ? r.ToRectI() : WindowRect(hwnd);
+
+    /// <summary>Boutons de légende selon DWM, en coordonnées écran (null si DWM ne les connaît pas).</summary>
+    public static RectI? CaptionButtonBounds(nint hwnd)
+    {
+        if (DwmGetWindowAttribute(hwnd, DWMWA_CAPTION_BUTTON_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) != 0 || WindowRect(hwnd) is not { } w) return null;
+        var rel = r.ToRectI();
+        return rel.IsEmpty ? null : rel.Offset(w.Left, w.Top);
+    }
+
+    /// <summary>Couleur d'un pixel de l'écran (coordonnées physiques).</summary>
+    public static System.Drawing.Color ScreenPixel(int x, int y)
+    {
+        nint dc = GetDC(0);
+        try
+        {
+            uint c = GetPixel(dc, x, y);
+            return c == 0xFFFFFFFF ? System.Drawing.Color.Empty : System.Drawing.Color.FromArgb((int)(c & 0xFF), (int)((c >> 8) & 0xFF), (int)((c >> 16) & 0xFF));
+        }
+        finally { ReleaseDC(0, dc); }
+    }
 
     public static bool IsCloaked(nint hwnd) =>
         DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int v, sizeof(int)) == 0 && v != 0;

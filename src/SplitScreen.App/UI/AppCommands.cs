@@ -35,7 +35,28 @@ internal sealed class AppCommands
 
     public void SetPaused(bool paused) => Engine.Paused = paused;
 
-    public void SetMaximizeInZone(bool on) { Config.MaximizeInZone = on; Commit(); }
+    public void SetMaximizeMode(MaximizeMode mode)
+    {
+        if (Config.MaximizeMode == mode) return;
+        Config.MaximizeMode = mode;
+        _ctx.SaveConfig();
+        Engine.ApplyConfigChange(); // les fenêtres agrandies suivent le nouveau mode ; signale le changement
+    }
+
+    /// <summary>Le bouton « Agrandir dans la zone » réapparaît pour cet exécutable.</summary>
+    public void ShowCaptionButtonFor(string process)
+    {
+        Config.CaptionButtonHiddenFor.RemoveAll(p => p.Equals(process, StringComparison.OrdinalIgnoreCase));
+        Commit();
+    }
+
+    /// <summary>Libellés des modes, pour la page Options et le menu de l'icône.</summary>
+    public static IReadOnlyList<(MaximizeMode Mode, string Text)> MaximizeModes { get; } =
+    [
+        (MaximizeMode.Button, "Agrandir = écran entier ; bouton « Agrandir dans la zone » ajouté à côté"),
+        (MaximizeMode.Native, "Agrandir = dans la zone (sans bouton supplémentaire)"),
+        (MaximizeMode.Off, "Agrandir = écran entier (sans bouton supplémentaire)"),
+    ];
     public void SetFullscreenInZone(bool on) { Config.FullscreenInZone = on; Commit(); }
     public void SetResnapOnDisplayChange(bool on) { Config.ResnapOnDisplayChange = on; Commit(); }
 
@@ -322,9 +343,16 @@ internal sealed class AppCommands
             $"{K(HotkeyAction.SwapStart)} puis flèche\téchanger avec la zone voisine\n" +
             $"{K(HotkeyAction.NextLayout)} / PageUp\tdisposition suivante / précédente\n" +
             $"{K(HotkeyAction.CycleStack)}\tfenêtre suivante de la zone\n" +
-            $"{K(HotkeyAction.ShowZones)}\tafficher les zones et leurs numéros\n\n" +
+            $"{K(HotkeyAction.ShowZones)}\tafficher les zones et leurs numéros\n" +
+            $"{K(HotkeyAction.MaximizeInZone)}\tfenêtre active : agrandir dans sa zone ↔ taille libre\n\n" +
             $"Glisser une fenêtre en maintenant {Config.DragModifier} : déposer dans une zone\n" +
             $"{Config.DragModifier}+Ctrl pendant le glisser : étendre sur plusieurs zones\n" +
-            "Agrandir (bouton, double-clic, Win+↑) ou F11 : la fenêtre remplit seulement sa zone.";
+            (Config.MaximizeMode switch
+            {
+                MaximizeMode.Button => "Bouton à gauche de Réduire : agrandir dans la zone ; Agrandir (bouton, double-clic, Win+↑) : écran entier.\n",
+                MaximizeMode.Native => "Agrandir (bouton, double-clic, Win+↑) : la fenêtre remplit seulement sa zone.\n",
+                _ => "",
+            }) +
+            (Config.FullscreenInZone ? "F11 (plein écran) : la fenêtre remplit seulement sa zone." : "");
     }
 }

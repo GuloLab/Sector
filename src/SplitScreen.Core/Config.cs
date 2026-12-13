@@ -4,9 +4,20 @@ using System.Text.Json.Serialization;
 
 namespace SplitScreen.Core;
 
+/// <summary>Effet du bouton Agrandir de Windows (et du double-clic sur la barre de titre, de Win+↑).</summary>
+public enum MaximizeMode
+{
+    /// <summary>Agrandir = écran entier ; un bouton ajouté à gauche des boutons de la fenêtre agrandit dans la zone.</summary>
+    Button,
+    /// <summary>Agrandir = dans la zone, sans bouton (comportement 1.1).</summary>
+    Native,
+    /// <summary>Agrandir = écran entier, sans bouton.</summary>
+    Off,
+}
+
 public sealed class AppConfig
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -16,8 +27,15 @@ public sealed class AppConfig
     /// <summary>Disposition appliquée à un moniteur jamais vu.</summary>
     public string DefaultLayoutId { get; set; } = "grid2x2";
 
-    /// <summary>Agrandir une fenêtre la limite à sa zone.</summary>
-    public bool MaximizeInZone { get; set; } = true;
+    /// <summary>Effet du bouton Agrandir ; « Button » ajoute le bouton « Agrandir dans la zone ».</summary>
+    public MaximizeMode MaximizeMode { get; set; } = MaximizeMode.Button;
+
+    /// <summary>Ancienne clé (v1), lue seulement pour la migration vers <see cref="MaximizeMode"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? MaximizeInZone { get; set; }
+
+    /// <summary>Exécutables dont la barre de titre ne reçoit pas le bouton « Agrandir dans la zone ».</summary>
+    public List<string> CaptionButtonHiddenFor { get; set; } = new();
 
     /// <summary>Le plein écran sans bordure (F11, vidéo) est limité à la zone.</summary>
     public bool FullscreenInZone { get; set; } = true;
@@ -146,10 +164,18 @@ public static class ConfigStore
             cfg.Version = AppConfig.CurrentVersion;
             return true;
         }
-        if (fromVersion < 1)
+        if (fromVersion < 2)
         {
-            // v0 (pré-version sans champ « version ») : les champs absents ont pris leurs valeurs par défaut.
-            cfg.Version = 1;
+            // v0 (sans champ « version ») : les champs absents ont pris leurs valeurs par défaut.
+            // v1 → v2 : « maximizeInZone: false » devient « Off » ; sinon le nouveau mode « Button ».
+            cfg.MaximizeMode = cfg.MaximizeInZone == false ? MaximizeMode.Off : MaximizeMode.Button;
+            cfg.MaximizeInZone = null;
+            // Mod+M (nouveau) ne doit pas voler un raccourci déjà donné à une action ou à un espace de travail.
+            if (cfg.Hotkeys?.GetValueOrDefault(HotkeyAction.MaximizeInZone) is { } mz && Hotkey.Parse(mz) is { } mzk
+                && (cfg.Hotkeys.Any(kv => kv.Key != HotkeyAction.MaximizeInZone && Hotkey.Parse(kv.Value) == mzk)
+                    || (cfg.Snapshots ?? new()).Any(snap => Hotkey.Parse(snap.Hotkey) == mzk)))
+                cfg.Hotkeys[HotkeyAction.MaximizeInZone] = "";
+            cfg.Version = 2;
             return true;
         }
         return false;
@@ -159,8 +185,13 @@ public static class ConfigStore
     {
         cfg.Gap = Math.Clamp(cfg.Gap, 0, 100);
         cfg.Hotkeys ??= new();
+        // Action ajoutée par une nouvelle version : son raccourci par défaut seulement s'il est libre
+        // (pas déjà pris par une autre action ni par un espace de travail).
+        var used = cfg.Hotkeys.Values.Concat((cfg.Snapshots ?? new()).Select(s => s.Hotkey))
+            .Select(Hotkey.Parse).OfType<Hotkey>().ToHashSet();
         foreach (var (action, def) in DefaultHotkeys.Create())
-            if (!cfg.Hotkeys.ContainsKey(action)) cfg.Hotkeys[action] = def;
+            if (!cfg.Hotkeys.ContainsKey(action))
+                cfg.Hotkeys[action] = Hotkey.Parse(def) is { } hk && used.Add(hk) ? def : "";
         foreach (var (action, text) in cfg.Hotkeys.ToList())
             if (!string.IsNullOrEmpty(text) && Hotkey.Parse(text) is null)
             {
@@ -170,6 +201,8 @@ public static class ConfigStore
         cfg.MonitorSets ??= new();
         cfg.CustomLayouts ??= new();
         cfg.IgnoredProcesses ??= new();
+        cfg.CaptionButtonHiddenFor ??= new();
+        cfg.MaximizeInZone = null;
         cfg.Rules ??= new();
         cfg.Snapshots ??= new();
         cfg.DragModifier = string.IsNullOrWhiteSpace(cfg.DragModifier) ? "Shift" : cfg.DragModifier;

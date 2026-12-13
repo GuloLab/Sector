@@ -97,6 +97,7 @@ internal sealed class SplitScreenContext : ApplicationContext
         _messages.ExitRequested += Exit;
         _messages.EditorRequested += OpenEditor;
         _messages.OpenRequested += () => OpenMainWindow(null);
+        if (Log.Verbose) _messages.CaptionTargetRequested += _engine.SetCaptionTestTarget; // tests silencieux (--verbose) uniquement
         if (loaded.Migrated) SaveConfig();
 
         _commands = new AppCommands(this);

@@ -14,11 +14,14 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
     public event Action? ExitRequested;
     public event Action? EditorRequested;
     public event Action? OpenRequested;
+    /// <summary>Test silencieux : fenêtre imposée au bouton de légende (wParam = handle, 0 = premier plan).</summary>
+    public event Action<nint>? CaptionTargetRequested;
 
     private const string Caption = "SplitScreen.MessageWindow";
     private static readonly int ExitMessage = Win32.RegisterWindowMessage("SplitScreen.Exit");
     private static readonly int EditorMessage = Win32.RegisterWindowMessage("SplitScreen.Editor");
     private static readonly int OpenMessage = Win32.RegisterWindowMessage("SplitScreen.Open");
+    private static readonly int CaptionTargetMessage = Win32.RegisterWindowMessage("SplitScreen.CaptionTarget");
 
     /// <summary>Demande à l'instance en cours de se fermer proprement (--exit).</summary>
     public static bool PostExit() => Post(ExitMessage);
@@ -53,6 +56,7 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
         if (m.Msg == ExitMessage && ExitMessage != 0) { ExitRequested?.Invoke(); return; }
         if (m.Msg == EditorMessage && EditorMessage != 0) { EditorRequested?.Invoke(); return; }
         if (m.Msg == OpenMessage && OpenMessage != 0) { OpenRequested?.Invoke(); return; }
+        if (m.Msg == CaptionTargetMessage && CaptionTargetMessage != 0) { CaptionTargetRequested?.Invoke(m.WParam); return; }
         switch (m.Msg)
         {
             case Win32.WM_HOTKEY:

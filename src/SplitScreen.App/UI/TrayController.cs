@@ -84,8 +84,13 @@ internal sealed class TrayController : IDisposable
         _menu.Items.Add(BuildSnapshots());
         _menu.Items.Add(new ToolStripSeparator());
 
-        var maxInZone = new ToolStripMenuItem("Agrandir dans la zone") { Checked = Config.MaximizeInZone };
-        maxInZone.Click += (_, _) => Cmd.SetMaximizeInZone(!Config.MaximizeInZone);
+        var maxInZone = new ToolStripMenuItem("Bouton Agrandir");
+        foreach (var (mode, text) in AppCommands.MaximizeModes)
+        {
+            var item = new ToolStripMenuItem(text) { Checked = Config.MaximizeMode == mode };
+            item.Click += (_, _) => Cmd.SetMaximizeMode(mode);
+            maxInZone.DropDownItems.Add(item);
+        }
         var fsInZone = new ToolStripMenuItem("Plein écran (F11, vidéo) dans la zone") { Checked = Config.FullscreenInZone };
         fsInZone.Click += (_, _) => Cmd.SetFullscreenInZone(!Config.FullscreenInZone);
         var gap = new ToolStripMenuItem("Marge entre zones");

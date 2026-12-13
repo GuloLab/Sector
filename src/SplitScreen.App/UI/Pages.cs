@@ -419,7 +419,9 @@ internal sealed class ScreensPage : Page
 
 internal sealed class OptionsPage : Page
 {
-    private readonly CheckBox _max, _fs, _resnap, _autostart;
+    private readonly CheckBox _fs, _resnap, _autostart;
+    private readonly List<(MaximizeMode Mode, RadioButton Radio)> _modes = new();
+    private readonly ListBox _hidden;
     private readonly Label _adminState;
     private readonly Button _admin;
     private readonly TextBox _help;
@@ -430,10 +432,22 @@ internal sealed class OptionsPage : Page
         var root = Root(fill: false);
         Add(root, Heading("Options"));
         Add(root, Section("Comportement"));
-        _max = Check("Agrandir une fenêtre la limite à sa zone", v => Cmd.SetMaximizeInZone(v));
+        Add(root, Inline("Bouton Agrandir des fenêtres :"));
+        var modes = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(12, 0, 0, 4), AccessibleName = "Bouton Agrandir" };
+        foreach (var (mode, text) in AppCommands.MaximizeModes)
+        {
+            var r = new RadioButton { Text = text, AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
+            r.CheckedChanged += (_, _) => { if (!Loading && r.Checked) Cmd.SetMaximizeMode(mode); };
+            modes.Controls.Add(r);
+            _modes.Add((mode, r));
+        }
+        Add(root, modes);
+        Add(root, Hint("Clic droit sur le bouton « Agrandir dans la zone » pour le masquer dans une application. Applications sans ce bouton :"));
+        _hidden = new ListBox { Height = 70, IntegralHeight = false, AccessibleName = "Applications sans bouton Agrandir dans la zone", Margin = new Padding(0, 0, 0, 4) };
+        Add(root, _hidden);
+        Add(root, Row(Btn("Réafficher le bouton pour cette application", () => { if (_hidden.SelectedItem is string p) Cmd.ShowCaptionButtonFor(p); })));
         _fs = Check("Plein écran (F11, vidéo) limité à la zone", v => Cmd.SetFullscreenInZone(v));
         _resnap = Check("Replacer les fenêtres dans leurs zones après un changement d'écrans", v => Cmd.SetResnapOnDisplayChange(v));
-        Add(root, _max);
         Add(root, _fs);
         Add(root, _resnap);
 
@@ -477,7 +491,9 @@ internal sealed class OptionsPage : Page
     protected override void OnReload()
     {
         var cfg = Ctx.Config;
-        _max.Checked = cfg.MaximizeInZone;
+        foreach (var (mode, radio) in _modes) radio.Checked = cfg.MaximizeMode == mode;
+        _hidden.Items.Clear();
+        foreach (var p in cfg.CaptionButtonHiddenFor) _hidden.Items.Add(p);
         _fs.Checked = cfg.FullscreenInZone;
         _resnap.Checked = cfg.ResnapOnDisplayChange;
         _autostart.Checked = Cmd.AutoStartEnabled;

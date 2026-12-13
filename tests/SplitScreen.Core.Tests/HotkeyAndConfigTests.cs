@@ -136,7 +136,7 @@ public class ConfigTests
     {
         var r = ConfigStore.Parse("""{ "gap": 4, "hotkeys": { "ZoomWindow": "Ctrl+Alt+Win+F1" }, }""");
         Assert.True(r.Migrated);
-        Assert.Equal(1, r.Config.Version);
+        Assert.Equal(2, r.Config.Version);
         Assert.Equal(4, r.Config.Gap);
         Assert.Equal("Ctrl+Alt+Win+F1", r.Config.Hotkeys[HotkeyAction.ZoomWindow]);
         Assert.Equal("Ctrl+Alt+Win+Z", r.Config.Hotkeys[HotkeyAction.ToggleZones]);

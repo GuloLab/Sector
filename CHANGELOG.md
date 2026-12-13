@@ -1,5 +1,36 @@
 # Journal des modifications
 
+## 1.2.0 — 2026-12-13
+
+### Bouton « Agrandir dans la zone »
+- Nouveau bouton à gauche de Réduire / Agrandir / Fermer sur la fenêtre active : agrandir dans la zone ↔ taille
+  libre. Le bouton Agrandir de Windows, le double-clic sur la barre de titre et `Win+↑` agrandissent désormais sur
+  l'écran entier ; Restaurer ramène dans la zone une fenêtre agrandie depuis sa zone.
+- Agrandir dans la zone = pseudo-agrandissement (fenêtre normale à la taille de la zone) pour toutes les
+  applications, afin que le bouton Agrandir natif reste « Agrandir ».
+- Apparence des boutons de Windows 11 : glyphe de la police système (Segoe Fluent Icons) — carré d'Agrandir
+  partagé en quatre zones, Restaurer quand la fenêtre est agrandie dans sa zone —, 10 px à 96 ppp, couleurs de
+  survol et d'appui de Windows, même hauteur que les boutons natifs (navigateurs Chromium 40 px, applications
+  Electron 34 px, fenêtres classiques selon DWM).
+- Fenêtre superposée de SplitScreen (aucune injection) : jamais activée, couleur prise sur la barre de titre
+  (reprélevée après les animations d'ouverture), cachée pendant un glisser, un plein écran ou un zoom.
+  Position mesurée : boutons DWM des fenêtres classiques ; Chromium/Electron 45 + 46 + 46 px à 96 ppp.
+- Clic droit sur le bouton : le masquer pour une application (`captionButtonHiddenFor`, réaffichage dans *Options*).
+- Nouveau raccourci `Mod+M` (même effet que le bouton).
+- Réglage `maximizeMode` (`Button` par défaut, `Native` = comportement 1.1, `Off` = écran entier sans bouton), dans
+  *Options* et le menu de l'icône. Migration de la configuration v1 → v2 : `maximizeInZone: false` devient `Off`,
+  sinon `Button`.
+- Règles « agrandie » et espaces de travail : en mode `Button`, « agrandie » = agrandie dans la zone ; une fenêtre
+  pseudo-agrandie est mémorisée comme agrandie.
+
+### Tests
+- `scripts/app-test.ps1` silencieux : Agrandir/Restaurer par `WM_SYSCOMMAND`, F11 et clic sur le bouton par messages
+  postés, bouton imposé à la fenêtre de test (message `SplitScreen.CaptionTarget`) ; modes Native et Button ;
+  alignement vérifié à ±2 px contre `WM_GETTITLEBARINFOEX` / UI Automation ; Edge lancé en InPrivate (sa boîte
+  d'accueil modale désactive la fenêtre). 12/12 (Explorateur, Calculatrice, Notepad, Terminal, Brave, Edge × 2 modes).
+- `scripts/smoke-test.ps1` teste le mode `Native`.
+- 118 tests unitaires (logique du bouton, migration).
+
 ## 1.1.0 — 2026-12-09
 
 ### Fenêtre principale (« Centre de contrôle »)
