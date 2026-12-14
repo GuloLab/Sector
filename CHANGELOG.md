@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Non publié
+
+### Changements
+- Licence : GNU GPL v3 au lieu de MIT. Les versions jusqu'à 1.4.0 restent disponibles sous MIT.
+
 ## 1.4.0 — 2026-12-14
 
 ### Ajouts
