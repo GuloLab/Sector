@@ -1,0 +1,141 @@
+# SplitScreen : guide détaillé et configuration
+
+Cette page complète le [README](../README.md). Vous n'en avez pas besoin pour utiliser SplitScreen au quotidien :
+tout se règle depuis la fenêtre SplitScreen. Elle sert à comprendre un comportement précis ou à modifier la
+configuration à la main.
+
+## La fenêtre SplitScreen
+
+Pour l'ouvrir : double-cliquez sur l'icône de SplitScreen dans la zone de notification, choisissez *Ouvrir
+SplitScreen* dans son menu, ou relancez simplement `SplitScreen.exe` s'il tourne déjà. La fermer ne quitte pas
+SplitScreen : seul *Quitter* l'arrête. Sa taille, sa position et la dernière page ouverte sont mémorisées.
+
+- `Ctrl+1` à `Ctrl+6` (ou `Ctrl+Tab`) changent de page.
+- `Ctrl+F` cherche un réglage (« marge », « démarrer »…) et vous y conduit.
+- Le thème suit le mode clair ou sombre et la couleur d'accentuation de Windows.
+- Chaque changement s'applique et s'enregistre aussitôt. Les suppressions demandent confirmation.
+- Un changement fait au clavier ou depuis le menu de l'icône apparaît dans la fenêtre ouverte en moins de 300 ms.
+
+| Page | Ce qu'on y fait |
+|---|---|
+| *Accueil* | Voir si les zones sont actives, l'aperçu de chaque écran, suspendre ou rétablir les zones d'un écran, afficher les zones, les raccourcis essentiels et les espaces de travail. |
+| *Écrans et dispositions* | Choisir un écran, puis sa disposition (un clic l'applique). Créer, modifier, dupliquer, renommer ou supprimer une disposition (clic droit sur une vignette). Régler la marge entre les zones et la disposition des nouveaux écrans. |
+| *Raccourcis* | Voir et changer chaque raccourci : cliquez dans le champ, puis appuyez sur la combinaison. Les conflits (avec Windows, une autre action ou une autre application) sont refusés. Choisir la touche du glisser. |
+| *Règles par application* | Toujours ouvrir une application dans une zone donnée (écran, zones, agrandie ou non), ou ne jamais la gérer. Ajout depuis une fenêtre ouverte ou à la main, test des fenêtres concernées. |
+| *Espaces de travail* | Enregistrer la place de toutes les fenêtres ouvertes, la restaurer (double-clic), la remplacer, la renommer, lui donner un raccourci. |
+| *Options* | Effet du bouton Agrandir, applications sans le bouton « Agrandir dans la zone », plein écran dans la zone, replacement après un changement d'écrans, démarrage avec Windows et en administrateur, configuration, journaux, aide, version. |
+
+## Le menu de l'icône
+
+Clic droit sur l'icône de SplitScreen :
+
+- *Mettre en pause* / *Reprendre*.
+- Un sous-menu par écran : choisir la disposition, suspendre les zones, ouvrir l'éditeur, montrer les zones.
+- *Afficher les zones*, *Espaces de travail*, *Règles par application*.
+- *Bouton Agrandir* et *Options* (plein écran dans la zone, marge, démarrage avec Windows ou en administrateur,
+  configuration, aide).
+- *Ouvrir SplitScreen*, *Quitter*.
+
+Un clic simple sur l'icône affiche les zones ; un double-clic ouvre la fenêtre SplitScreen.
+
+## Le bouton « Agrandir dans la zone » en détail
+
+C'est le comportement par défaut (*Options* → *Bouton Agrandir des fenêtres*) :
+
+- SplitScreen ajoute un bouton à gauche de *Réduire* sur la fenêtre active. Un clic agrandit la fenêtre dans sa
+  zone ; un second clic lui rend sa taille libre. Raccourci équivalent : `Ctrl+Alt+Win+M`.
+- Le bouton *Agrandir* de Windows, le double-clic sur la barre de titre et `Win+↑` agrandissent alors sur l'écran
+  entier, comme sans SplitScreen. *Restaurer* ramène dans sa zone une fenêtre qui y était agrandie.
+- Déplacer la fenêtre par sa barre de titre ou la redimensionner par un bord lui rend sa taille libre.
+- Clic droit sur le bouton : ne plus l'afficher pour cette application (la liste se gère dans *Options*).
+- Le bouton n'apparaît que sur la fenêtre active, gérée par SplitScreen, sur un écran découpé, si elle a un bouton
+  Agrandir et assez de largeur. Il se cache pendant un déplacement, en plein écran et pendant un zoom. Sa couleur est
+  prise sur la barre de titre de la fenêtre.
+
+Deux autres réglages existent :
+
+- **Agrandir = dans la zone** : le bouton Agrandir, le double-clic et `Win+↑` ne remplissent que la zone, sans
+  bouton ajouté (comportement des versions 1.0 et 1.1).
+- **Agrandir = écran entier** : comportement normal de Windows, sans bouton ajouté.
+
+Le plein écran (`F11`, vidéo) reste dans la zone dans tous les cas ; c'est un réglage à part (*plein écran dans la
+zone*).
+
+Une fenêtre agrandie dans sa zone par le bouton est en réalité une fenêtre normale exactement à la taille de la
+zone : le bouton Agrandir de Windows reste ainsi disponible pour l'écran entier. Les navigateurs basés sur Chromium
+(Brave, Chrome, Edge) et les applications Electron, qui refusent d'être redimensionnés une fois agrandis, sont
+traités de cette façon dans tous les modes.
+
+## L'éditeur de disposition
+
+Pour l'ouvrir : *Écrans et dispositions* → *Nouvelle disposition…* ou *Modifier la disposition actuelle…*, menu de
+l'icône → *Écran N* → *Créer / modifier une disposition…*, ou `SplitScreen.exe --editor`.
+
+- Clic : couper la zone verticalement. `Maj`+clic : horizontalement.
+- Glisser un trait : redimensionner (pas de 1 %, zone minimale de 5 %).
+- Clic droit : fusionner avec une zone voisine, ou tout réinitialiser. `Ctrl+Z` : annuler.
+- *Enregistrer et appliquer* : la disposition rejoint la liste et s'applique à l'écran.
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `%APPDATA%\SplitScreen\config.json` | Configuration (copie de secours : `config.json.bak`). Relue par *Configuration → Recharger*. |
+| `%APPDATA%\SplitScreen\ui-state.json` | Taille, position et page de la fenêtre SplitScreen. |
+| `%LOCALAPPDATA%\SplitScreen\logs\splitscreen.log` | Journal (3 fichiers de 1 Mo au plus). `--verbose` ajoute le détail. |
+
+Le démarrage avec Windows utilise la clé `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Le démarrage en
+administrateur crée la tâche planifiée « SplitScreen (administrateur) ».
+
+## Clés de `config.json`
+
+Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possible.
+
+| Clé | Rôle | Défaut |
+|---|---|---|
+| `gap` | Marge entre zones, en pixels à 100 % (mise à l'échelle par écran). À `0`, les fenêtres d'une zone ont des coins droits et pas de bordure, pour se toucher sans trait. | `8` |
+| `defaultLayoutId` | Disposition d'un écran jamais vu : `full`, `cols2`, `cols3`, `grid2x2`, `rows2`, `main-stack`, `center`, `grid3x2` | `grid2x2` |
+| `maximizeMode` | Effet du bouton Agrandir : `Button` (écran entier + bouton « Agrandir dans la zone »), `Native` (dans la zone), `Off` (écran entier) | `Button` |
+| `captionButtonHiddenFor` | Exécutables sans bouton « Agrandir dans la zone », ex. `["Discord.exe"]` | vide |
+| `fullscreenInZone` | Plein écran sans bordure (`F11`, vidéo) limité à la zone | `true` |
+| `resnapOnDisplayChange` | Replacer les fenêtres dans leurs zones après le branchement ou le débranchement d'un écran | `true` |
+| `dragModifier` | Touche du glisser : `Shift`, `Ctrl` ou `Alt` | `Shift` |
+| `hotkeys` | Action → combinaison (`"Ctrl+Alt+Win+Enter"`) ; chaîne vide = désactivé | voir le README |
+| `monitorSets` | Disposition de chaque écran, mémorisée par configuration d'écrans (avec ou sans station d'accueil) | |
+| `customLayouts` | Dispositions créées dans l'éditeur (zones en coordonnées de 0 à 1) | |
+| `ignoredProcesses` | Exécutables jamais gérés, ex. `["obs64.exe"]` | vide |
+| `rules` | Règles par application : `{ "process": "outlook.exe", "monitor": 2, "zones": [1], "maximize": true }` ou `"action": "Ignore"` | vide |
+| `snapshots` | Espaces de travail enregistrés | vide |
+
+## Ligne de commande
+
+| Option | Effet |
+|---|---|
+| `--ui` | Ouvre la fenêtre SplitScreen, y compris dans l'instance déjà lancée. |
+| `--editor` | Ouvre l'éditeur de disposition, y compris dans l'instance déjà lancée. |
+| `--exit` | Ferme proprement l'instance lancée. |
+| `--config <fichier>` | Utilise un autre fichier de configuration. |
+| `--log-dir <dossier>` | Écrit les journaux ailleurs. |
+| `--verbose` | Journal détaillé. |
+
+## Limites et détails
+
+- **Jeux en plein écran exclusif** (DirectX, Vulkan) : impossibles à contraindre ; SplitScreen les ignore.
+- **Fenêtres lancées en administrateur** : Windows interdit à une application normale de les déplacer. SplitScreen
+  le signale une fois ; *Démarrer en administrateur* règle le problème (confirmation UAC). Lancé ainsi, SplitScreen
+  ouvre `config.json` dans le Bloc-notes et les journaux dans l'Explorateur.
+- **Taille minimale** : une fenêtre plus grande que sa zone est centrée dans la zone, avec un message.
+- **Applications qui imposent leur taille** : après 6 corrections en 2 secondes, SplitScreen les laisse
+  tranquilles 5 secondes.
+- Les fenêtres déjà agrandies au lancement de SplitScreen ne sont replacées qu'à leur prochain agrandissement.
+- `Ctrl+Alt+Win+Tab` est intercepté par Windows : il est refusé comme raccourci. De même, la capture ne reçoit pas
+  les combinaisons réservées par Windows (`Ctrl+Win+←`, `Win+L`…).
+- Le Bloc-notes de Windows 11 agrandi dans une zone dépasse de 2 px à droite et en bas, comme lorsqu'il est agrandi
+  normalement (cadre propre à l'application).
+- **Position du bouton « Agrandir dans la zone »** : elle est calculée (boutons de Windows 11 : 140 px à 100 % ;
+  Chromium et Electron : 137 px). Les applications qui dessinent leurs propres boutons ou des icônes collées à
+  gauche de *Réduire* (Discord, Steam, VS Code…) peuvent voir une icône recouverte : clic droit sur le bouton →
+  *Ne plus afficher ce bouton pour cette application*.
+- Une fenêtre agrandie dans sa zone par le bouton garde ses coins arrondis et sa bordure, sauf avec une marge de 0.
+- La première ouverture de la fenêtre SplitScreen coûte environ 10 Mo de mémoire, conservés après sa fermeture ;
+  rien de plus tant qu'elle n'a jamais été ouverte.
