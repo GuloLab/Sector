@@ -93,6 +93,7 @@ Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possib
 
 | Clé | Rôle | Défaut |
 |---|---|---|
+| `language` | Langue de l'interface : `auto` (langue de Windows, sinon anglais) ou `fr`, `en`, `de`, `es`, `pt`, `it`, `ru`, `ar`, `hi`, `zh`. Lue au démarrage. | `auto` |
 | `gap` | Marge entre zones, en pixels à 100 % (mise à l'échelle par écran). À `0`, les fenêtres d'une zone ont des coins droits et pas de bordure, pour se toucher sans trait. | `8` |
 | `defaultLayoutId` | Disposition d'un écran jamais vu : `full`, `cols2`, `cols3`, `grid2x2`, `rows2`, `main-stack`, `center`, `grid3x2` | `grid2x2` |
 | `maximizeMode` | Effet du bouton Agrandir : `Button` (écran entier + bouton « Agrandir dans la zone »), `Native` (dans la zone), `Off` (écran entier) | `Button` |

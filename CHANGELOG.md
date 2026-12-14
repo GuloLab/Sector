@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 1.4.0 — 2026-12-14
+
+### Ajouts
+- Interface en 10 langues : français, anglais, allemand, espagnol, portugais, italien, russe, arabe, hindi et
+  chinois. SplitScreen suit la langue d'affichage de Windows (anglais si elle n'est pas proposée) ; *Options →
+  Langue* permet d'en imposer une, appliquée au redémarrage (bouton « Redémarrer SplitScreen »). En arabe, les
+  textes et les pages se lisent de droite à gauche.
+- README en anglais ; la version française devient `README.fr.md`.
+
 ## 1.3.5 — 2026-12-14
 
 ### Ajouts

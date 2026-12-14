@@ -9,4 +9,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="SplitScreen.Core.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Traductions de l'interface : texte français → traduction (voir Localization.cs) -->
+    <EmbeddedResource Include="i18n\*.json" LogicalName="SplitScreen.Core.i18n.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

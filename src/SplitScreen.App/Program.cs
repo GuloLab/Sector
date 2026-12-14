@@ -7,6 +7,22 @@ namespace SplitScreen.App;
 
 internal static class Program
 {
+    /// <summary>Relancer SplitScreen après l'arrêt (changement de langue).</summary>
+    internal static bool RestartRequested;
+
+    /// <summary>Clé « language » de config.json, lue sans charger la configuration (null si absente ou illisible).</summary>
+    private static string? PeekLanguage(string configPath)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(configPath));
+            foreach (var p in doc.RootElement.EnumerateObject())
+                if (p.NameEquals("language") && p.Value.ValueKind == System.Text.Json.JsonValueKind.String) return p.Value.GetString();
+        }
+        catch (Exception) { }
+        return null;
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -30,6 +46,8 @@ internal static class Program
         bool customConfig = configPath is not null;
         configPath ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SplitScreen", "config.json");
         logDir ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SplitScreen", "logs");
+        // Langue fixée avant tout texte affiché (y compris les noms des dispositions, lus au chargement de la config).
+        L.Init(PeekLanguage(configPath));
 
         using var mutex = new Mutex(true, @"Local\SplitScreen.Instance", out bool first);
         if (!first && editor) return MessageWindow.PostEditor() ? 0 : 1;
@@ -40,9 +58,8 @@ internal static class Program
             var open = MessageWindow.PostOpen();
             if (open == MessageWindow.OpenResult.Opened) return 0;
             MessageBox.Show(open == MessageWindow.OpenResult.Blocked
-                    ? "SplitScreen est déjà lancé en administrateur : Windows l'empêche de répondre à ce lancement.\n" +
-                      "Double-cliquez sur son icône dans la zone de notification pour ouvrir sa fenêtre."
-                    : "SplitScreen est déjà lancé (icône dans la zone de notification).",
+                    ? L.T("SplitScreen est déjà lancé en administrateur : Windows l'empêche de répondre à ce lancement.\nDouble-cliquez sur son icône dans la zone de notification pour ouvrir sa fenêtre.")
+                    : L.T("SplitScreen est déjà lancé (icône dans la zone de notification)."),
                 "SplitScreen", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 2;
         }
@@ -68,6 +85,15 @@ internal static class Program
         if (ui) context.OpenMainWindow(null);
         Application.Run(context);
         Log.Info("Arrêt.");
+        if (RestartRequested && Environment.ProcessPath is { } exe)
+        {
+            // Libérer l'instance unique avant de relancer, sinon la nouvelle instance se contenterait d'ouvrir celle-ci.
+            mutex.ReleaseMutex();
+            var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
+            if (customConfig) { psi.ArgumentList.Add("--config"); psi.ArgumentList.Add(configPath); }
+            psi.ArgumentList.Add("--ui");
+            System.Diagnostics.Process.Start(psi);
+        }
         return 0;
     }
 }
@@ -116,12 +142,12 @@ internal sealed class SplitScreenContext : ApplicationContext
         _engine.Start();
 
         var problems = _hotkeys.RegisterAll(Config);
-        if (problems.Count > 0) _tray.Balloon("Raccourcis", string.Join("\n", problems.Take(4)), ToolTipIcon.Warning);
+        if (problems.Count > 0) _tray.Balloon(L.T("Raccourcis"), string.Join("\n", problems.Take(4)), ToolTipIcon.Warning);
         else if (firstRun)
-            _tray.Balloon("SplitScreen est actif",
-                $"{DefaultHotkeys.Mod}+Espace : voir les zones · +PgSuiv : changer de disposition · clic droit sur l'icône : menu.",
+            _tray.Balloon(L.T("SplitScreen est actif"),
+                L.F("{0}+Espace : voir les zones · +PgSuiv : changer de disposition · clic droit sur l'icône : menu.", DefaultHotkeys.Mod),
                 ToolTipIcon.Info);
-        if (loaded.Warnings.Count > 0) _tray.Balloon("Configuration", string.Join("\n", loaded.Warnings.Take(3)), ToolTipIcon.Warning);
+        if (loaded.Warnings.Count > 0) _tray.Balloon(L.T("Configuration"), string.Join("\n", loaded.Warnings.Take(3)), ToolTipIcon.Warning);
     }
 
     private void OnHotkey(int id)
@@ -138,7 +164,7 @@ internal sealed class SplitScreenContext : ApplicationContext
         catch (Exception ex)
         {
             Log.Error("Enregistrement de la configuration", ex);
-            _tray?.Balloon("SplitScreen", $"Impossible d'enregistrer la configuration : {ex.Message}", ToolTipIcon.Error);
+            _tray?.Balloon("SplitScreen", L.F("Impossible d'enregistrer la configuration : {0}", ex.Message), ToolTipIcon.Error);
         }
     }
 
@@ -172,7 +198,7 @@ internal sealed class SplitScreenContext : ApplicationContext
         _engine.ApplyConfigChange();
         var problems = _hotkeys.RegisterAll(Config);
         var all = loaded.Warnings.Concat(problems).ToList();
-        _tray.Balloon("Configuration rechargée", all.Count == 0 ? "Aucun problème." : string.Join("\n", all.Take(4)),
+        _tray.Balloon(L.T("Configuration rechargée"), all.Count == 0 ? L.T("Aucun problème.") : string.Join("\n", all.Take(4)),
             all.Count == 0 ? ToolTipIcon.Info : ToolTipIcon.Warning);
     }
 
@@ -180,7 +206,7 @@ internal sealed class SplitScreenContext : ApplicationContext
     public void ReregisterHotkeys()
     {
         var problems = _hotkeys.RegisterAll(Config);
-        if (problems.Count > 0) _tray.Balloon("Raccourcis", string.Join("\n", problems.Take(4)), ToolTipIcon.Warning);
+        if (problems.Count > 0) _tray.Balloon(L.T("Raccourcis"), string.Join("\n", problems.Take(4)), ToolTipIcon.Warning);
     }
 
     /// <summary>Ouvre l'éditeur pour l'écran sous le curseur.</summary>
@@ -221,7 +247,7 @@ internal static class TestWindow
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         using var f = new Form { Text = title, StartPosition = FormStartPosition.Manual, Location = new Point(200, 200), Size = new Size(640, 420) };
-        f.Controls.Add(new Label { Text = "Fenêtre de test SplitScreen", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter });
+        f.Controls.Add(new Label { Text = L.T("Fenêtre de test SplitScreen"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter });
         Application.Run(f);
         return 0;
     }

@@ -250,11 +250,11 @@ internal sealed class ToggleSwitch : Control
         }
     }
 
-    private string StateText => _checked ? "Activé" : "Désactivé";
+    private string StateText => _checked ? L.T("Activé") : L.T("Désactivé");
 
     public override Size GetPreferredSize(Size proposedSize)
     {
-        int text = Math.Max(TextRenderer.MeasureText("Désactivé", Font).Width, TextRenderer.MeasureText("Activé", Font).Width);
+        int text = Math.Max(TextRenderer.MeasureText(L.T("Désactivé"), Font).Width, TextRenderer.MeasureText(L.T("Activé"), Font).Width);
         return new Size(text + LogicalToDeviceUnits(16 + 40 + 4), LogicalToDeviceUnits(32));
     }
 
@@ -278,7 +278,7 @@ internal sealed class ToggleSwitch : Control
     {
         public override AccessibleStates State => base.State | (owner._checked ? AccessibleStates.Checked : AccessibleStates.None);
         public override string? Value => owner.StateText;
-        public override string DefaultAction => owner._checked ? "Désactiver" : "Activer";
+        public override string DefaultAction => owner._checked ? L.T("Désactiver") : L.T("Activer");
         public override void DoDefaultAction() { if (owner.Enabled) owner.Checked = !owner.Checked; }
     }
 
@@ -451,7 +451,7 @@ internal sealed class KeyCapsView : Control
     public void SetCombo(string? combo)
     {
         _caps = HotkeyLabels.KeyCaps(combo);
-        AccessibleName = string.IsNullOrEmpty(combo) ? "désactivé" : combo;
+        AccessibleName = string.IsNullOrEmpty(combo) ? L.T("désactivé") : combo;
         Invalidate();
         Parent?.PerformLayout(this, "Caps");
     }
@@ -460,7 +460,7 @@ internal sealed class KeyCapsView : Control
 
     public override Size GetPreferredSize(Size proposedSize)
     {
-        if (_caps.Count == 0) return new Size(TextRenderer.MeasureText("désactivé", Font).Width, CapHeight);
+        if (_caps.Count == 0) return new Size(TextRenderer.MeasureText(L.T("désactivé"), Font).Width, CapHeight);
         int w = _caps.Sum(c => CapWidth(c)) + (_caps.Count - 1) * LogicalToDeviceUnits(4);
         return new Size(w + 1, CapHeight + LogicalToDeviceUnits(2));
     }
@@ -473,7 +473,7 @@ internal sealed class KeyCapsView : Control
         g.Clear(Parent?.BackColor ?? Theme.Card);
         if (_caps.Count == 0)
         {
-            TextRenderer.DrawText(g, "désactivé", Font, ClientRectangle, Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+            TextRenderer.DrawText(g, L.T("désactivé"), Font, ClientRectangle, Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
             return;
         }
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -507,7 +507,7 @@ internal sealed class StatusBadge : Control
     }
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public bool Active { get => _active; set { _active = value; AccessibleName = value ? "Actif" : "En pause"; Invalidate(); } }
+    public bool Active { get => _active; set { _active = value; AccessibleName = value ? L.T("Actif") : L.T("En pause"); Invalidate(); } }
     private bool _active = true;
 
     protected override void OnPaint(PaintEventArgs e)
@@ -644,7 +644,7 @@ internal sealed class MonitorMap : Control
                  ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         TabStop = true;
         AccessibleRole = AccessibleRole.List;
-        AccessibleName = "Carte des écrans";
+        AccessibleName = L.T("Carte des écrans");
     }
 
     /// <summary>Légende « Écran n · disposition » sous chaque écran.</summary>
@@ -678,7 +678,7 @@ internal sealed class MonitorMap : Control
     }
 
     private string Describe(MonitorState m) =>
-        $"Écran {m.Info.Number}{(m.Info.IsPrimary ? " (principal)" : "")} : {m.Layout.Name}{(_suspended(m) ? ", zones suspendues" : "")}";
+        (m.Info.IsPrimary ? L.F("Écran {0} (principal) : {1}", m.Info.Number, m.Layout.Name) : L.F("Écran {0} : {1}", m.Info.Number, m.Layout.Name)) is var desc && _suspended(m) ? L.F("{0}, zones suspendues", desc) : desc;
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -714,15 +714,15 @@ internal sealed class MonitorMap : Control
             }
             else
             {
-                string txt = _suspended(m) ? "Zones suspendues" : "Écran entier";
+                string txt = _suspended(m) ? L.T("Zones suspendues") : L.T("Écran entier");
                 TextRenderer.DrawText(g, txt, Theme.Small, r, Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
             }
             using (var border = new Pen(sel ? Theme.AccentText : Theme.Border, LogicalToDeviceUnits(sel ? 3 : 1)))
                 g.DrawRectangle(border, r);
             if (!ShowCaptions) continue;
             var font = sel ? Theme.Bold : Theme.Small;
-            string caption = $"Écran {m.Info.Number} · {m.Layout.Name}";
-            if (TextRenderer.MeasureText(caption, font).Width > r.Width) caption = $"Écran {m.Info.Number}";
+            string caption = L.F("Écran {0} · {1}", m.Info.Number, m.Layout.Name);
+            if (TextRenderer.MeasureText(caption, font).Width > r.Width) caption = L.F("Écran {0}", m.Info.Number);
             var cap = new Rectangle(r.Left - LogicalToDeviceUnits(20), r.Bottom + LogicalToDeviceUnits(4), r.Width + LogicalToDeviceUnits(40), font.Height + 2);
             TextRenderer.DrawText(g, caption, font, cap, sel ? Theme.AccentText : Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
         }
@@ -862,8 +862,8 @@ internal sealed class HotkeyBox : TextBox
     public HotkeyBox()
     {
         ShortcutsEnabled = false;
-        PlaceholderText = "Cliquez puis appuyez sur la combinaison";
-        AccessibleDescription = "Champ de capture : appuyez sur la combinaison de touches à utiliser. Échap annule, Retour arrière efface.";
+        PlaceholderText = L.T("Cliquez puis appuyez sur la combinaison");
+        AccessibleDescription = L.T("Champ de capture : appuyez sur la combinaison de touches à utiliser. Échap annule, Retour arrière efface.");
     }
 
     /// <summary>Combinaison complète saisie (null = effacée).</summary>
@@ -951,7 +951,7 @@ internal sealed class HotkeyBox : TextBox
         {
             case CaptureState.Partial: Text = r.Display; break;
             case CaptureState.Complete: Text = r.Display; Captured?.Invoke(r.Hotkey); break;
-            case CaptureState.Invalid: Text = r.Display; Rejected?.Invoke(r.Error ?? "Combinaison invalide."); break;
+            case CaptureState.Invalid: Text = r.Display; Rejected?.Invoke(r.Error ?? L.T("Combinaison invalide.")); break;
         }
         SelectionStart = Text.Length;
     }
@@ -966,7 +966,7 @@ internal static class TextPrompt
         {
             Text = title, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = owner is null ? FormStartPosition.CenterScreen : FormStartPosition.CenterParent,
             MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(12), AutoScaleMode = AutoScaleMode.Dpi, AutoScaleDimensions = new SizeF(96, 96),
+            Padding = new Padding(12), AutoScaleMode = AutoScaleMode.Dpi, AutoScaleDimensions = new SizeF(96, 96), RightToLeft = L.RightToLeft ? RightToLeft.Yes : RightToLeft.No,
         };
         var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
         layout.Controls.Add(new Label { Text = label, AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 6) });

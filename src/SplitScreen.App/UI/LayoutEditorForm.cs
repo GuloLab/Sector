@@ -46,27 +46,28 @@ internal sealed class LayoutEditorForm : Form
     {
         _ctx = ctx;
         _monitor = ms;
-        Text = $"SplitScreen — disposition de l'{ms.Label.ToLowerInvariant()}";
+        Text = L.F("SplitScreen — disposition de l'{0}", L.Language == "fr" ? ms.Label.ToLowerInvariant() : ms.Label);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
+        RightToLeft = L.RightToLeft ? RightToLeft.Yes : RightToLeft.No;
         AutoScaleDimensions = new SizeF(96, 96);
         ClientSize = new Size(900, 640);
         MinimumSize = new Size(640, 480);
         KeyPreview = true;
 
         var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8), WrapContents = true };
-        top.Controls.Add(new Label { Text = "Partir de :", AutoSize = true, Margin = new Padding(0, 7, 4, 0) });
+        top.Controls.Add(new Label { Text = L.T("Partir de :"), AutoSize = true, Margin = new Padding(0, 7, 4, 0) });
         _from = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
         foreach (var l in ctx.Config.AllLayouts()) _from.Items.Add(new LayoutItem(l));
         top.Controls.Add(_from);
-        top.Controls.Add(new Label { Text = "Nom :", AutoSize = true, Margin = new Padding(16, 7, 4, 0) });
+        top.Controls.Add(new Label { Text = L.T("Nom :"), AutoSize = true, Margin = new Padding(16, 7, 4, 0) });
         _name = new TextBox { Width = 220 };
         top.Controls.Add(_name);
 
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
-        var save = new Button { Text = "Enregistrer et appliquer", AutoSize = true };
-        var cancel = new Button { Text = "Fermer", AutoSize = true };
-        _delete = new Button { Text = "Supprimer cette disposition", AutoSize = true, Visible = false };
+        var save = new Button { Text = L.T("Enregistrer et appliquer"), AutoSize = true };
+        var cancel = new Button { Text = L.T("Fermer"), AutoSize = true };
+        _delete = new Button { Text = L.T("Supprimer cette disposition"), AutoSize = true, Visible = false };
         save.Click += (_, _) => SaveAndApply();
         cancel.Click += (_, _) => Close();
         _delete.Click += (_, _) => DeleteCustom();
@@ -75,8 +76,7 @@ internal sealed class LayoutEditorForm : Form
         _status = new Label
         {
             Dock = DockStyle.Bottom, AutoSize = false, Height = 44, Padding = new Padding(10, 4, 10, 4),
-            Text = "Clic : couper verticalement · Maj+clic : couper horizontalement · glisser un trait : redimensionner · " +
-                   "clic droit : fusionner · Ctrl+Z : annuler",
+            Text = L.T("Clic : couper verticalement · Maj+clic : couper horizontalement · glisser un trait : redimensionner · clic droit : fusionner · Ctrl+Z : annuler"),
         };
 
         _canvas = new Canvas { Dock = DockStyle.Fill, BackColor = Color.FromArgb(40, 42, 50) };
@@ -126,7 +126,7 @@ internal sealed class LayoutEditorForm : Form
         _zones.AddRange(l.Zones);
         bool custom = _ctx.Config.CustomLayouts.Any(c => c.Id == l.Id);
         _editingCustomId = custom ? l.Id : null;
-        _name.Text = custom ? l.Name : $"{l.Name} (perso)";
+        _name.Text = custom ? l.Name : L.F("{0} (perso)", l.Name);
         _delete.Visible = custom;
         _canvas.Invalidate();
     }
@@ -225,14 +225,14 @@ internal sealed class LayoutEditorForm : Form
         var z = _zones[i];
         if (horizontal)
         {
-            if (at - z.Y < MinSize - Eps || z.Bottom - at < MinSize - Eps) { Hint("Zone trop petite pour être coupée ici."); return; }
+            if (at - z.Y < MinSize - Eps || z.Bottom - at < MinSize - Eps) { Hint(L.T("Zone trop petite pour être coupée ici.")); return; }
             Push();
             _zones[i] = z with { H = at - z.Y };
             _zones.Insert(i + 1, new NormRect(z.X, at, z.W, z.Bottom - at));
         }
         else
         {
-            if (at - z.X < MinSize - Eps || z.Right - at < MinSize - Eps) { Hint("Zone trop petite pour être coupée ici."); return; }
+            if (at - z.X < MinSize - Eps || z.Right - at < MinSize - Eps) { Hint(L.T("Zone trop petite pour être coupée ici.")); return; }
             Push();
             _zones[i] = z with { W = at - z.X };
             _zones.Insert(i + 1, new NormRect(at, z.Y, z.Right - at, z.H));
@@ -286,12 +286,12 @@ internal sealed class LayoutEditorForm : Form
             item.Click += (_, _) => Merge(i, j);
             menu.Items.Add(item);
         }
-        Add("Fusionner avec la zone de gauche", Direction.Left);
-        Add("Fusionner avec la zone de droite", Direction.Right);
-        Add("Fusionner avec la zone du dessus", Direction.Up);
-        Add("Fusionner avec la zone du dessous", Direction.Down);
+        Add(L.T("Fusionner avec la zone de gauche"), Direction.Left);
+        Add(L.T("Fusionner avec la zone de droite"), Direction.Right);
+        Add(L.T("Fusionner avec la zone du dessus"), Direction.Up);
+        Add(L.T("Fusionner avec la zone du dessous"), Direction.Down);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Tout réinitialiser (une seule zone)", null, (_, _) => { Push(); _zones.Clear(); _zones.Add(new NormRect(0, 0, 1, 1)); _canvas.Invalidate(); });
+        menu.Items.Add(L.T("Tout réinitialiser (une seule zone)"), null, (_, _) => { Push(); _zones.Clear(); _zones.Add(new NormRect(0, 0, 1, 1)); _canvas.Invalidate(); });
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
         menu.Show(_canvas, at);
     }
@@ -365,11 +365,11 @@ internal sealed class LayoutEditorForm : Form
 
     private void SaveAndApply()
     {
-        var name = string.IsNullOrWhiteSpace(_name.Text) ? "Ma disposition" : _name.Text.Trim();
+        var name = string.IsNullOrWhiteSpace(_name.Text) ? L.T("Ma disposition") : _name.Text.Trim();
         string id = _editingCustomId ?? "custom-" + Guid.NewGuid().ToString("N")[..8];
         var layout = new LayoutDefinition(id, name, _zones.ToList());
         var errors = layout.Validate();
-        if (errors.Count > 0) { MessageBox.Show(string.Join("\n", errors), "Disposition invalide"); return; }
+        if (errors.Count > 0) { MessageBox.Show(string.Join("\n", errors), L.T("Disposition invalide")); return; }
         var cfg = _ctx.Config;
         int existing = cfg.CustomLayouts.FindIndex(l => l.Id == id);
         if (existing >= 0) cfg.CustomLayouts[existing] = layout;
@@ -378,13 +378,13 @@ internal sealed class LayoutEditorForm : Form
         _delete.Visible = true;
         var ms = _ctx.Engine.MonitorStates.FirstOrDefault(m => m.Id == _monitor.Id) ?? _monitor;
         _ctx.Engine.SetLayout(ms, id); // enregistre la configuration
-        Hint($"« {name} » enregistrée et appliquée à l'écran {ms.Info.Number}.");
+        Hint(L.F("« {0} » enregistrée et appliquée à l'écran {1}.", name, ms.Info.Number));
     }
 
     private void DeleteCustom()
     {
         if (_editingCustomId is null) return;
-        if (MessageBox.Show("Supprimer cette disposition ? Les écrans qui l'utilisent reviendront à la disposition par défaut.",
+        if (MessageBox.Show(L.T("Supprimer cette disposition ? Les écrans qui l'utilisent reviendront à la disposition par défaut."),
                 "SplitScreen", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
         _ctx.Config.CustomLayouts.RemoveAll(l => l.Id == _editingCustomId);
         _ctx.SaveConfig();

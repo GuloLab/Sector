@@ -28,41 +28,41 @@ internal sealed class MainForm : Form
     /// <summary>Réglages proposés par la recherche (texte affiché, page, texte du contrôle à atteindre).</summary>
     private static readonly SettingsSearch.Entry[] SearchEntries =
     [
-        new("Mettre en pause ou reprendre", "home", "Mettre en pause"),
-        new("Afficher les zones", "home"),
-        new("Suspendre les zones d'un écran", "home", "Suspendre les zones"),
-        new("Choisir la disposition d'un écran", "screens", "Carte des écrans"),
-        new("Nouvelle disposition", "screens"),
-        new("Modifier la disposition actuelle", "screens"),
-        new("Dupliquer une disposition", "screens", "Dupliquer"),
-        new("Renommer une disposition", "screens", "Renommer"),
-        new("Supprimer une disposition", "screens", "Supprimer"),
-        new("Marge entre zones", "screens"),
-        new("Disposition des nouveaux écrans", "screens", "Disposition des écrans jamais vus"),
-        new("Modifier un raccourci", "hotkeys", "Nouvelle combinaison"),
-        new("Désactiver un raccourci", "hotkeys", "Désactiver"),
-        new("Réinitialiser les raccourcis", "hotkeys", "Tout réinitialiser"),
-        new("Touche du glisser (Maj, Ctrl, Alt)", "hotkeys", "Touche du glisser"),
-        new("Ajouter une règle depuis une fenêtre", "rules", "Ajouter depuis une fenêtre ouverte"),
-        new("Ajouter une règle à la main", "rules", "Ajouter à la main"),
-        new("Ne jamais gérer une application", "rules", "Ne jamais gérer"),
-        new("Tester une règle", "rules", "Tester"),
-        new("Applications ignorées", "rules"),
-        new("Enregistrer l'espace actuel", "workspaces"),
-        new("Restaurer un espace de travail", "workspaces", "Restaurer"),
-        new("Raccourci d'un espace de travail", "workspaces", "Raccourci de l'espace"),
-        new("Fenêtres mémorisées", "workspaces"),
-        new("Bouton Agrandir des fenêtres", "options"),
-        new("Réafficher le bouton Agrandir dans la zone", "options", "Réafficher le bouton"),
-        new("Plein écran (F11, vidéo) limité à la zone", "options"),
-        new("Replacer les fenêtres après un changement d'écrans", "options"),
-        new("Démarrer avec Windows", "options", "Démarrer SplitScreen avec Windows"),
-        new("Démarrer en administrateur", "options", "Fenêtres lancées en administrateur"),
-        new("Ouvrir config.json", "options"),
-        new("Recharger la configuration", "options"),
-        new("Ouvrir les journaux", "options"),
-        new("Aide — raccourcis", "options", "Aide des raccourcis"),
-        new("Quitter SplitScreen", "options"),
+        new(L.T("Mettre en pause ou reprendre"), "home", L.T("Mettre en pause")),
+        new(L.T("Afficher les zones"), "home"),
+        new(L.T("Suspendre les zones d'un écran"), "home", L.T("Suspendre les zones")),
+        new(L.T("Choisir la disposition d'un écran"), "screens", L.T("Carte des écrans")),
+        new(L.T("Nouvelle disposition"), "screens"),
+        new(L.T("Modifier la disposition actuelle"), "screens"),
+        new(L.T("Dupliquer une disposition"), "screens", L.T("Dupliquer")),
+        new(L.T("Renommer une disposition"), "screens", L.T("Renommer")),
+        new(L.T("Supprimer une disposition"), "screens", L.T("Supprimer")),
+        new(L.T("Marge entre zones"), "screens"),
+        new(L.T("Disposition des nouveaux écrans"), "screens", L.T("Disposition des écrans jamais vus")),
+        new(L.T("Modifier un raccourci"), "hotkeys", L.T("Nouvelle combinaison")),
+        new(L.T("Désactiver un raccourci"), "hotkeys", L.T("Désactiver")),
+        new(L.T("Réinitialiser les raccourcis"), "hotkeys", L.T("Tout réinitialiser")),
+        new(L.T("Touche du glisser (Maj, Ctrl, Alt)"), "hotkeys", L.T("Touche du glisser")),
+        new(L.T("Ajouter une règle depuis une fenêtre"), "rules", L.T("Ajouter depuis une fenêtre ouverte")),
+        new(L.T("Ajouter une règle à la main"), "rules", L.T("Ajouter à la main")),
+        new(L.T("Ne jamais gérer une application"), "rules", L.T("Ne jamais gérer")),
+        new(L.T("Tester une règle"), "rules", L.T("Tester")),
+        new(L.T("Applications ignorées"), "rules"),
+        new(L.T("Enregistrer l'espace actuel"), "workspaces"),
+        new(L.T("Restaurer un espace de travail"), "workspaces", L.T("Restaurer")),
+        new(L.T("Raccourci d'un espace de travail"), "workspaces", L.T("Raccourci de l'espace")),
+        new(L.T("Fenêtres mémorisées"), "workspaces"),
+        new(L.T("Bouton Agrandir des fenêtres"), "options"),
+        new(L.T("Réafficher le bouton Agrandir dans la zone"), "options", L.T("Réafficher le bouton")),
+        new(L.T("Plein écran (F11, vidéo) limité à la zone"), "options"),
+        new(L.T("Replacer les fenêtres après un changement d'écrans"), "options"),
+        new(L.T("Démarrer avec Windows"), "options", L.T("Démarrer SplitScreen avec Windows")),
+        new(L.T("Démarrer en administrateur"), "options", L.T("Fenêtres lancées en administrateur")),
+        new(L.T("Ouvrir config.json"), "options"),
+        new(L.T("Recharger la configuration"), "options"),
+        new(L.T("Ouvrir les journaux"), "options"),
+        new(L.T("Aide — raccourcis"), "options", L.T("Aide des raccourcis")),
+        new(L.T("Quitter SplitScreen"), "options"),
     ];
 
     private static readonly Dictionary<string, string> Glyphs = new()
@@ -78,6 +78,7 @@ internal sealed class MainForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
         Text = "SplitScreen";
+        RightToLeft = L.RightToLeft ? RightToLeft.Yes : RightToLeft.No;
         Icon = ctx.AppIcon;
         Font = Theme.Body;
         BackColor = Theme.Content;
@@ -92,7 +93,7 @@ internal sealed class MainForm : Form
         {
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawVariable,
             BackColor = Theme.Nav, ForeColor = Theme.Text, IntegralHeight = false,
-            AccessibleName = "Navigation", AccessibleDescription = "Pages de SplitScreen (Ctrl+1 à Ctrl+6)",
+            AccessibleName = L.T("Navigation"), AccessibleDescription = L.T("Pages de SplitScreen (Ctrl+1 à Ctrl+6)"),
         };
         _nav.MeasureItem += (_, e) => e.ItemHeight = LogicalToDeviceUnits(NavItemHeight + (Order[e.Index] == "options" ? NavSeparator : 0));
         _nav.DrawItem += DrawNavItem;
@@ -100,14 +101,14 @@ internal sealed class MainForm : Form
         _nav.MouseLeave += (_, _) => SetHover(-1);
         _nav.SelectedIndexChanged += (_, _) => { if (_nav.SelectedIndex >= 0) ShowPage(Order[_nav.SelectedIndex]); };
 
-        _search = new SearchBox("Rechercher un réglage") { Dock = DockStyle.Top };
-        _search.Box.AccessibleDescription = "Tapez quelques lettres, flèche bas pour choisir, Entrée pour ouvrir (Ctrl+F)";
+        _search = new SearchBox(L.T("Rechercher un réglage")) { Dock = DockStyle.Top };
+        _search.Box.AccessibleDescription = L.T("Tapez quelques lettres, flèche bas pour choisir, Entrée pour ouvrir (Ctrl+F)");
         _search.Box.TextChanged += (_, _) => UpdateResults();
         _search.Box.KeyDown += OnSearchKey;
         _results = new ListBox
         {
             Dock = DockStyle.Top, BorderStyle = BorderStyle.None, BackColor = Theme.Card, ForeColor = Theme.Text, IntegralHeight = false,
-            Visible = false, AccessibleName = "Résultats de la recherche", DrawMode = DrawMode.OwnerDrawFixed,
+            Visible = false, AccessibleName = L.T("Résultats de la recherche"), DrawMode = DrawMode.OwnerDrawFixed,
         };
         _results.DrawItem += DrawResult;
         _results.KeyDown += (_, e) =>
@@ -154,8 +155,8 @@ internal sealed class MainForm : Form
 
     private static string PageTitle(string key) => key switch
     {
-        "home" => "Accueil", "screens" => "Écrans et dispositions", "hotkeys" => "Raccourcis",
-        "rules" => "Règles par application", "workspaces" => "Espaces de travail", _ => "Options",
+        "home" => L.T("Accueil"), "screens" => L.T("Écrans et dispositions"), "hotkeys" => L.T("Raccourcis"),
+        "rules" => L.T("Règles par application"), "workspaces" => L.T("Espaces de travail"), _ => L.T("Options"),
     };
 
     private void OnStateChanged()
@@ -222,13 +223,14 @@ internal sealed class MainForm : Form
         _results.Visible = _search.Box.Text.Trim().Length > 0;
         if (_results.Visible && found.Count == 0)
         {
-            _results.Items.Add("Aucun réglage trouvé");
+            _results.Items.Add(L.T("Aucun réglage trouvé"));
             _results.Height = _results.ItemHeight;
         }
         if (_results.Visible)
             _search.Box.AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.Other,
                 System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantMostRecent,
-                found.Count == 0 ? "Aucun réglage trouvé" : $"{found.Count} résultat{(found.Count > 1 ? "s" : "")}");
+                found.Count == 0 ? L.T("Aucun réglage trouvé")
+                : found.Count > 1 ? L.F("{0} résultats", found.Count) : L.F("{0} résultat", found.Count));
     }
 
     private void OnSearchKey(object? sender, KeyEventArgs e)

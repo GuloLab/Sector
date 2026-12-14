@@ -123,7 +123,7 @@ internal sealed class ZoneOverlayForm : OverlayWindow
             if (on && _highlight[0] == i)
             {
                 using var small = PixelFont(Math.Clamp(Math.Min(r.Width, r.Height) / 18f, 12, 22), FontStyle.Regular);
-                const string drop = "Relâcher pour placer ici";
+                string drop = L.T("Relâcher pour placer ici");
                 var ds = g.MeasureString(drop, small);
                 if (ds.Width < r.Width - 8) g.DrawString(drop, small, text, r.Left + (r.Width - ds.Width) / 2, y + size.Height);
             }

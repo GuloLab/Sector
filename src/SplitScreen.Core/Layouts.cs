@@ -23,18 +23,18 @@ public sealed record LayoutDefinition(string Id, string Name, IReadOnlyList<Norm
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();
-        if (Zones.Count == 0) errors.Add("aucune zone");
+        if (Zones.Count == 0) errors.Add(L.T("aucune zone"));
         for (int i = 0; i < Zones.Count; i++)
         {
             var z = Zones[i];
-            if (z.W <= 0 || z.H <= 0) errors.Add($"zone {i + 1} vide");
-            if (z.X < -1e-9 || z.Y < -1e-9 || z.Right > 1 + 1e-9 || z.Bottom > 1 + 1e-9) errors.Add($"zone {i + 1} hors limites");
+            if (z.W <= 0 || z.H <= 0) errors.Add(L.F("zone {0} vide", i + 1));
+            if (z.X < -1e-9 || z.Y < -1e-9 || z.Right > 1 + 1e-9 || z.Bottom > 1 + 1e-9) errors.Add(L.F("zone {0} hors limites", i + 1));
             for (int j = i + 1; j < Zones.Count; j++)
             {
                 var o = Zones[j];
                 double ix = Math.Min(z.Right, o.Right) - Math.Max(z.X, o.X);
                 double iy = Math.Min(z.Bottom, o.Bottom) - Math.Max(z.Y, o.Y);
-                if (ix > 1e-6 && iy > 1e-6) errors.Add($"zones {i + 1} et {j + 1} se chevauchent");
+                if (ix > 1e-6 && iy > 1e-6) errors.Add(L.F("zones {0} et {1} se chevauchent", i + 1, j + 1));
             }
         }
         return errors;
@@ -43,20 +43,20 @@ public sealed record LayoutDefinition(string Id, string Name, IReadOnlyList<Norm
 
 public static class LayoutTemplates
 {
-    public static LayoutDefinition Full { get; } = new(LayoutDefinition.FullId, "Écran entier", [new NormRect(0, 0, 1, 1)]);
+    public static LayoutDefinition Full { get; } = new(LayoutDefinition.FullId, L.T("Écran entier"), [new NormRect(0, 0, 1, 1)]);
 
     public static IReadOnlyList<LayoutDefinition> All { get; } =
     [
         Full,
-        Columns("cols2", "2 colonnes", 2),
-        Columns("cols3", "3 colonnes", 3),
-        Grid("grid2x2", "4 quarts (2×2)", 2, 2),
-        Rows("rows2", "2 lignes", 2),
-        new("main-stack", "1 principale + 2 empilées",
+        Columns("cols2", L.T("2 colonnes"), 2),
+        Columns("cols3", L.T("3 colonnes"), 3),
+        Grid("grid2x2", L.T("4 quarts (2×2)"), 2, 2),
+        Rows("rows2", L.T("2 lignes"), 2),
+        new("main-stack", L.T("1 principale + 2 empilées"),
             [new NormRect(0, 0, 0.6, 1), new NormRect(0.6, 0, 0.4, 0.5), new NormRect(0.6, 0.5, 0.4, 0.5)]),
-        new("center", "Centrale large (25/50/25)",
+        new("center", L.T("Centrale large (25/50/25)"),
             [new NormRect(0, 0, 0.25, 1), new NormRect(0.25, 0, 0.5, 1), new NormRect(0.75, 0, 0.25, 1)]),
-        Grid("grid3x2", "6 zones (3×2)", 3, 2),
+        Grid("grid3x2", L.T("6 zones (3×2)"), 3, 2),
     ];
 
     public static LayoutDefinition? Find(string id) => All.FirstOrDefault(l => l.Id == id);

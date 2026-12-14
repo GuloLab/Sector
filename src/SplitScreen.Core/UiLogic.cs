@@ -9,19 +9,19 @@ public static class HotkeyLabels
 {
     public static string For(HotkeyAction a) => a switch
     {
-        HotkeyAction.ZoomWindow => "Fenêtre active : écran entier ↔ sa zone",
-        HotkeyAction.ToggleZones => "Écran entier ↔ zones (écran actif)",
-        HotkeyAction.MoveLeft => "Envoyer dans la zone de gauche",
-        HotkeyAction.MoveUp => "Envoyer dans la zone du haut",
-        HotkeyAction.MoveRight => "Envoyer dans la zone de droite",
-        HotkeyAction.MoveDown => "Envoyer dans la zone du bas",
-        >= HotkeyAction.SendToZone1 and <= HotkeyAction.SendToZone9 => $"Envoyer dans la zone {a - HotkeyAction.SendToZone1 + 1}",
-        HotkeyAction.SwapStart => "Échanger avec une zone voisine (puis flèche)",
-        HotkeyAction.NextLayout => "Disposition suivante",
-        HotkeyAction.PreviousLayout => "Disposition précédente",
-        HotkeyAction.CycleStack => "Fenêtre suivante de la zone",
-        HotkeyAction.ShowZones => "Afficher les zones et leurs numéros",
-        HotkeyAction.MaximizeInZone => "Fenêtre active : agrandir dans sa zone ↔ taille libre",
+        HotkeyAction.ZoomWindow => L.T("Fenêtre active : écran entier ↔ sa zone"),
+        HotkeyAction.ToggleZones => L.T("Écran entier ↔ zones (écran actif)"),
+        HotkeyAction.MoveLeft => L.T("Envoyer dans la zone de gauche"),
+        HotkeyAction.MoveUp => L.T("Envoyer dans la zone du haut"),
+        HotkeyAction.MoveRight => L.T("Envoyer dans la zone de droite"),
+        HotkeyAction.MoveDown => L.T("Envoyer dans la zone du bas"),
+        >= HotkeyAction.SendToZone1 and <= HotkeyAction.SendToZone9 => L.F("Envoyer dans la zone {0}", a - HotkeyAction.SendToZone1 + 1),
+        HotkeyAction.SwapStart => L.T("Échanger avec une zone voisine (puis flèche)"),
+        HotkeyAction.NextLayout => L.T("Disposition suivante"),
+        HotkeyAction.PreviousLayout => L.T("Disposition précédente"),
+        HotkeyAction.CycleStack => L.T("Fenêtre suivante de la zone"),
+        HotkeyAction.ShowZones => L.T("Afficher les zones et leurs numéros"),
+        HotkeyAction.MaximizeInZone => L.T("Fenêtre active : agrandir dans sa zone ↔ taille libre"),
         _ => a.ToString(),
     };
 
@@ -30,7 +30,8 @@ public static class HotkeyLabels
         [HotkeyAction.ShowZones, HotkeyAction.ZoomWindow, HotkeyAction.ToggleZones, HotkeyAction.NextLayout];
 
     /// <summary>Groupes de la page Raccourcis, dans l'ordre d'affichage.</summary>
-    public static IReadOnlyList<string> Groups { get; } = ["Fenêtre active", "Déplacer la fenêtre", "Zones et dispositions"];
+    public static IReadOnlyList<string> Groups =>
+        [L.T("Fenêtre active"), L.T("Déplacer la fenêtre"), L.T("Zones et dispositions")];
 
     public static string GroupOf(HotkeyAction a) => a switch
     {
@@ -55,8 +56,8 @@ public static class HotkeyLabels
         }
         result.AddRange(parts.Select(p => p switch
         {
-            "Left" => "←", "Right" => "→", "Up" => "↑", "Down" => "↓", "Enter" => "Entrée", "Space" => "Espace",
-            "PageDown" => "Pg↓", "PageUp" => "Pg↑", "Shift" => "Maj", "Escape" => "Échap", "Delete" => "Suppr", _ => p,
+            "Left" => "←", "Right" => "→", "Up" => "↑", "Down" => "↓", "Enter" => L.T("Entrée"), "Space" => L.T("Espace"),
+            "PageDown" => "Pg↓", "PageUp" => "Pg↑", "Shift" => L.T("Maj"), "Escape" => L.T("Échap"), "Delete" => L.T("Suppr"), _ => p,
         }));
         return result;
     }
@@ -137,10 +138,10 @@ public static class HotkeyCapture
         if (IsModifierKey(vk))
             return mods == KeyModifiers.None ? new(CaptureState.Empty, null, "") : new(CaptureState.Partial, null, prefix + "+…");
         if (!Hotkey.IsSupportedKey(vk))
-            return new(CaptureState.Invalid, null, prefix, "Touche non prise en charge : utilisez une lettre, un chiffre, F1–F24, une flèche, Entrée, Espace, Tab, PgPréc/PgSuiv…");
+            return new(CaptureState.Invalid, null, prefix, L.T("Touche non prise en charge : utilisez une lettre, un chiffre, F1–F24, une flèche, Entrée, Espace, Tab, PgPréc/PgSuiv…"));
         if ((mods & ~KeyModifiers.Shift) == KeyModifiers.None)
             return new(CaptureState.Invalid, null, prefix.Length > 0 ? prefix + "+…" : "",
-                "Ajoutez Ctrl, Alt ou Win : une touche seule (ou avec Maj) empêcherait de taper du texte.");
+                L.T("Ajoutez Ctrl, Alt ou Win : une touche seule (ou avec Maj) empêcherait de taper du texte."));
         var hk = new Hotkey(mods, vk);
         return new(CaptureState.Complete, hk, hk.ToString());
     }
@@ -155,13 +156,13 @@ public static class HotkeyConflicts
     {
         var list = new List<string>();
         if (Hotkey.IsKnownWindowsShortcut(hk))
-            list.Add($"« {hk} » est un raccourci réservé par Windows.");
+            list.Add(L.F("« {0} » est un raccourci réservé par Windows.", hk));
         foreach (var (action, text) in cfg.Hotkeys.OrderBy(k => k.Key))
             if (action != forAction && Hotkey.Parse(text) == hk)
-                list.Add($"« {hk} » est déjà utilisé par « {HotkeyLabels.For(action)} ».");
+                list.Add(L.F("« {0} » est déjà utilisé par « {1} ».", hk, HotkeyLabels.For(action)));
         foreach (var s in cfg.Snapshots)
             if (!ReferenceEquals(s, forSnapshot) && Hotkey.Parse(s.Hotkey) == hk)
-                list.Add($"« {hk} » est déjà utilisé par l'espace de travail « {s.Name} ».");
+                list.Add(L.F("« {0} » est déjà utilisé par l'espace de travail « {1} ».", hk, s.Name));
         return list;
     }
 }
@@ -172,13 +173,13 @@ public static class RuleLogic
     public static IReadOnlyList<string> Validate(WindowRule r)
     {
         var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(r.Process)) errors.Add("Indiquez le nom de l'exécutable (ex. outlook.exe).");
-        else if (r.Process.IndexOfAny(['\\', '/', ':']) >= 0) errors.Add("Indiquez le nom de l'exécutable seul, sans chemin.");
+        if (string.IsNullOrWhiteSpace(r.Process)) errors.Add(L.T("Indiquez le nom de l'exécutable (ex. outlook.exe)."));
+        else if (r.Process.IndexOfAny(['\\', '/', ':']) >= 0) errors.Add(L.T("Indiquez le nom de l'exécutable seul, sans chemin."));
         if (r.Action == RuleAction.Zone)
         {
-            if (r.Monitor < 1) errors.Add("Numéro d'écran invalide.");
-            if (r.Zones is null || r.Zones.Count == 0) errors.Add("Choisissez au moins une zone.");
-            else if (r.Zones.Any(z => z < 1)) errors.Add("Numéro de zone invalide.");
+            if (r.Monitor < 1) errors.Add(L.T("Numéro d'écran invalide."));
+            if (r.Zones is null || r.Zones.Count == 0) errors.Add(L.T("Choisissez au moins une zone."));
+            else if (r.Zones.Any(z => z < 1)) errors.Add(L.T("Numéro de zone invalide."));
         }
         return errors;
     }
@@ -189,13 +190,17 @@ public static class RuleLogic
                      + (string.IsNullOrEmpty(r.ClassName) ? "" : $" [{r.ClassName}]")
                      + (string.IsNullOrEmpty(r.TitleContains) ? "" : $" « {r.TitleContains} »");
         return r.Action == RuleAction.Ignore
-            ? $"{who} : ignorée"
-            : $"{who} → écran {r.Monitor}, zone {string.Join("+", r.Zones)}{(r.Maximize ? " (agrandie)" : "")}";
+            ? L.F("{0} : ignorée", who)
+            : r.Maximize
+                ? L.F("{0} → écran {1}, zone {2} (agrandie)", who, r.Monitor, string.Join("+", r.Zones))
+                : L.F("{0} → écran {1}, zone {2}", who, r.Monitor, string.Join("+", r.Zones));
     }
 
     public static string ActionText(WindowRule r) => r.Action == RuleAction.Ignore
-        ? "Ne jamais gérer"
-        : $"Écran {r.Monitor}, zone {string.Join("+", r.Zones)}{(r.Maximize ? ", agrandie" : "")}";
+        ? L.T("Ne jamais gérer")
+        : r.Maximize
+            ? L.F("Écran {0}, zone {1}, agrandie", r.Monitor, string.Join("+", r.Zones))
+            : L.F("Écran {0}, zone {1}", r.Monitor, string.Join("+", r.Zones));
 
     public static WindowRule Clone(WindowRule r) => new()
     {
@@ -229,7 +234,7 @@ public static class LayoutOps
     public static string UniqueName(string wanted, IEnumerable<string> existing)
     {
         var set = new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
-        var name = string.IsNullOrWhiteSpace(wanted) ? "Ma disposition" : wanted.Trim();
+        var name = string.IsNullOrWhiteSpace(wanted) ? L.T("Ma disposition") : wanted.Trim();
         if (!set.Contains(name)) return name;
         for (int i = 2; ; i++)
             if (!set.Contains($"{name} ({i})")) return $"{name} ({i})";
@@ -238,7 +243,7 @@ public static class LayoutOps
     public static LayoutDefinition Duplicate(AppConfig cfg, string id)
     {
         var src = cfg.FindLayout(id) ?? throw new ArgumentException($"Disposition inconnue : {id}", nameof(id));
-        var copy = new LayoutDefinition(NewId(cfg), UniqueName($"Copie de {src.Name}", cfg.AllLayouts().Select(l => l.Name)), src.Zones.ToList());
+        var copy = new LayoutDefinition(NewId(cfg), UniqueName(L.F("Copie de {0}", src.Name), cfg.AllLayouts().Select(l => l.Name)), src.Zones.ToList());
         cfg.CustomLayouts.Add(copy);
         return copy;
     }

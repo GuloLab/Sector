@@ -53,12 +53,16 @@ internal sealed class AppCommands
     /// <summary>Libellés des modes, pour la page Options et le menu de l'icône.</summary>
     public static IReadOnlyList<(MaximizeMode Mode, string Text)> MaximizeModes { get; } =
     [
-        (MaximizeMode.Button, "Agrandir = écran entier ; bouton « Agrandir dans la zone » ajouté à côté"),
-        (MaximizeMode.Native, "Agrandir = dans la zone (sans bouton supplémentaire)"),
-        (MaximizeMode.Off, "Agrandir = écran entier (sans bouton supplémentaire)"),
+        (MaximizeMode.Button, L.T("Agrandir = écran entier ; bouton « Agrandir dans la zone » ajouté à côté")),
+        (MaximizeMode.Native, L.T("Agrandir = dans la zone (sans bouton supplémentaire)")),
+        (MaximizeMode.Off, L.T("Agrandir = écran entier (sans bouton supplémentaire)")),
     ];
     public void SetFullscreenInZone(bool on) { Config.FullscreenInZone = on; Commit(); }
     public void SetResnapOnDisplayChange(bool on) { Config.ResnapOnDisplayChange = on; Commit(); }
+    public void SetLanguage(string code) { Config.Language = code; Commit(); }
+
+    /// <summary>Quitte puis relance SplitScreen (nouvelle langue) ; la fenêtre principale se rouvre.</summary>
+    public void Restart() { Program.RestartRequested = true; Exit(); }
 
     public void SetGap(int gap)
     {
@@ -139,7 +143,7 @@ internal sealed class AppCommands
         bool unchanged = action is { } a ? Hotkey.Parse(Config.Hotkeys.GetValueOrDefault(a)) == hk
                        : snapshot is not null && Hotkey.Parse(snapshot.Hotkey) == hk;
         if (list.Count == 0 && !unchanged && !_ctx.Hotkeys.IsAvailable(hk))
-            list.Add($"« {hk} » est déjà utilisé par une autre application.");
+            list.Add(L.F("« {0} » est déjà utilisé par une autre application.", hk));
         return list;
     }
 
@@ -219,8 +223,8 @@ internal sealed class AppCommands
         Config.Rules.RemoveAll(r => r.Process.Equals(rule.Process, StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(r.TitleContains));
         AddRule(rule);
         return ignore
-            ? $"{rule.Process} ne sera plus géré (prend effet pour les nouvelles fenêtres)."
-            : $"{rule.Process} s'ouvrira sur l'écran {rule.Monitor}, zone {rule.Zones[0]}.";
+            ? L.F("{0} ne sera plus géré (prend effet pour les nouvelles fenêtres).", rule.Process)
+            : L.F("{0} s'ouvrira sur l'écran {1}, zone {2}.", rule.Process, rule.Monitor, rule.Zones[0]);
     }
 
     public bool AddIgnoredProcess(string process)
@@ -249,7 +253,7 @@ internal sealed class AppCommands
         _ctx.SaveConfig();
         _ctx.Hotkeys.RegisterAll(Config);
         Engine.RaiseStateChanged();
-        Engine.ShowMessage($"Espace « {snap.Name} » enregistré ({snap.Entries.Count} fenêtres)");
+        Engine.ShowMessage(L.F("Espace « {0} » enregistré ({1} fenêtres)", snap.Name, snap.Entries.Count));
         return snap;
     }
 
@@ -300,18 +304,16 @@ internal sealed class AppCommands
     {
         if (WindowOps.IsProcessElevated() && AutoStart.IsElevatedTaskInstalled())
         {
-            if (MessageBox.Show(owner, "Supprimer le démarrage automatique en administrateur ?", "SplitScreen", MessageBoxButtons.YesNo) == DialogResult.Yes)
+            if (MessageBox.Show(owner, L.T("Supprimer le démarrage automatique en administrateur ?"), "SplitScreen", MessageBoxButtons.YesNo) == DialogResult.Yes)
                 AutoStart.SetElevatedTask(false);
             Engine.RaiseStateChanged();
             return;
         }
         var answer = MessageBox.Show(owner,
-            "Windows empêche une application normale de déplacer les fenêtres lancées en administrateur.\n\n" +
-            "SplitScreen peut créer une tâche planifiée qui le lance en administrateur à chaque ouverture de session " +
-            "(une confirmation Windows va s'afficher). Relancez ensuite votre session ou démarrez la tâche.\n\nContinuer ?",
+            L.T("Windows empêche une application normale de déplacer les fenêtres lancées en administrateur.\n\nSplitScreen peut créer une tâche planifiée qui le lance en administrateur à chaque ouverture de session (une confirmation Windows va s'afficher). Relancez ensuite votre session ou démarrez la tâche.\n\nContinuer ?"),
             "SplitScreen", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (answer == DialogResult.Yes && AutoStart.SetElevatedTask(true))
-            _ctx.Balloon("SplitScreen", "Tâche créée : SplitScreen démarrera en administrateur à la prochaine session.", ToolTipIcon.Info);
+            _ctx.Balloon("SplitScreen", L.T("Tâche créée : SplitScreen démarrera en administrateur à la prochaine session."), ToolTipIcon.Info);
         Engine.RaiseStateChanged();
     }
 
@@ -334,25 +336,25 @@ internal sealed class AppCommands
     /// <summary>Texte d'aide des raccourcis (menu « Aide » et page Options).</summary>
     public string HelpText()
     {
-        string K(HotkeyAction a) => KeyText(a) is { Length: > 0 } k ? k : "(désactivé)";
+        string K(HotkeyAction a) => KeyText(a) is { Length: > 0 } k ? k : L.T("(désactivé)");
         return
-            $"{K(HotkeyAction.ZoomWindow)}\tfenêtre active : écran entier ↔ sa zone\n" +
-            $"{K(HotkeyAction.ToggleZones)}\técran entier ↔ zones (tout l'écran)\n" +
-            $"{K(HotkeyAction.MoveLeft)} / Up / Right / Down\tenvoyer dans la zone voisine\n" +
-            $"{K(HotkeyAction.SendToZone1)} … 9\tenvoyer dans la zone n°\n" +
-            $"{K(HotkeyAction.SwapStart)} puis flèche\téchanger avec la zone voisine\n" +
-            $"{K(HotkeyAction.NextLayout)} / PageUp\tdisposition suivante / précédente\n" +
-            $"{K(HotkeyAction.CycleStack)}\tfenêtre suivante de la zone\n" +
-            $"{K(HotkeyAction.ShowZones)}\tafficher les zones et leurs numéros\n" +
-            $"{K(HotkeyAction.MaximizeInZone)}\tfenêtre active : agrandir dans sa zone ↔ taille libre\n\n" +
-            $"Glisser une fenêtre en maintenant {Config.DragModifier} : déposer dans une zone\n" +
-            $"{Config.DragModifier}+Ctrl pendant le glisser : étendre sur plusieurs zones\n" +
+            L.F("{0}\tfenêtre active : écran entier ↔ sa zone\n", K(HotkeyAction.ZoomWindow)) +
+            L.F("{0}\técran entier ↔ zones (tout l'écran)\n", K(HotkeyAction.ToggleZones)) +
+            L.F("{0} / Up / Right / Down\tenvoyer dans la zone voisine\n", K(HotkeyAction.MoveLeft)) +
+            L.F("{0} … 9\tenvoyer dans la zone n°\n", K(HotkeyAction.SendToZone1)) +
+            L.F("{0} puis flèche\téchanger avec la zone voisine\n", K(HotkeyAction.SwapStart)) +
+            L.F("{0} / PageUp\tdisposition suivante / précédente\n", K(HotkeyAction.NextLayout)) +
+            L.F("{0}\tfenêtre suivante de la zone\n", K(HotkeyAction.CycleStack)) +
+            L.F("{0}\tafficher les zones et leurs numéros\n", K(HotkeyAction.ShowZones)) +
+            L.F("{0}\tfenêtre active : agrandir dans sa zone ↔ taille libre\n\n", K(HotkeyAction.MaximizeInZone)) +
+            L.F("Glisser une fenêtre en maintenant {0} : déposer dans une zone\n", Config.DragModifier) +
+            L.F("{0}+Ctrl pendant le glisser : étendre sur plusieurs zones\n", Config.DragModifier) +
             (Config.MaximizeMode switch
             {
-                MaximizeMode.Button => "Bouton à gauche de Réduire : agrandir dans la zone ; Agrandir (bouton, double-clic, Win+↑) : écran entier.\n",
-                MaximizeMode.Native => "Agrandir (bouton, double-clic, Win+↑) : la fenêtre remplit seulement sa zone.\n",
+                MaximizeMode.Button => L.T("Bouton à gauche de Réduire : agrandir dans la zone ; Agrandir (bouton, double-clic, Win+↑) : écran entier.\n"),
+                MaximizeMode.Native => L.T("Agrandir (bouton, double-clic, Win+↑) : la fenêtre remplit seulement sa zone.\n"),
                 _ => "",
             }) +
-            (Config.FullscreenInZone ? "F11 (plein écran) : la fenêtre remplit seulement sa zone." : "");
+            (Config.FullscreenInZone ? L.T("F11 (plein écran) : la fenêtre remplit seulement sa zone.") : "");
     }
 }

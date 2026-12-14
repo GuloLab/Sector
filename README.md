@@ -1,111 +1,115 @@
-<p align="center"><img src="assets/logo.svg" width="96" height="96" alt="Logo SplitScreen"></p>
+<p align="center"><img src="assets/logo.svg" width="96" height="96" alt="SplitScreen logo"></p>
 
 <h1 align="center">SplitScreen</h1>
 
-<p align="center"><b>Votre grand écran devient plusieurs écrans : chaque fenêtre agrandie reste dans sa case.</b><br>
-Pour Windows 11. Gratuit, portable, rien à installer.</p>
+<p align="center"><b>Turn your big screen into several screens: every maximized window stays in its own zone.</b><br>
+For Windows 11. Free, portable, nothing to install.<br>
+<b>English</b> · <a href="README.fr.md">Français</a></p>
 
-<p align="center"><a href="https://github.com/GuloLab/SplitScreen/releases/latest"><b>Télécharger la dernière version</b></a></p>
+<p align="center"><a href="https://github.com/GuloLab/SplitScreen/releases/latest"><b>Download the latest version</b></a></p>
 
-![La fenêtre SplitScreen : trois écrans découpés chacun en quatre zones numérotées](assets/screenshot-accueil.png)
+![The SplitScreen window: three screens, each split into four numbered zones](assets/screenshot-home-en.png)
 
-## Pourquoi SplitScreen ?
+## Why SplitScreen?
 
-Sur un écran large, agrandir une fenêtre la fait déborder sur tout l'écran. On finit par tout redimensionner à la
-main, encore et encore. SplitScreen découpe chaque écran en **zones**, et une fenêtre agrandie ne remplit plus que
-la sienne.
+On a wide screen, maximizing a window makes it spill over the whole screen. You end up resizing everything by
+hand, again and again. SplitScreen splits each screen into **zones**, and a maximized window only fills its own.
 
-- Le navigateur à gauche, l'éditeur à droite : un clic sur Agrandir et chacun reste chez soi.
-- Une vidéo en plein écran (`F11`) occupe sa zone, pas tout l'écran.
-- Plusieurs écrans ? Chacun a son propre découpage, retenu même quand vous débranchez un écran.
-- Besoin de tout l'écran un instant ? Un raccourci, puis le même pour revenir.
+- Browser on the left, editor on the right: click Maximize and each one stays in its place.
+- A full-screen video (`F11`) fills its zone, not the whole screen.
+- Several screens? Each one has its own layout, remembered even when you unplug a screen.
+- Need the whole screen for a moment? One shortcut, then the same one to go back.
 
-## Essayer en une minute
+The app speaks English, French, German, Spanish, Portuguese, Italian, Russian, Arabic, Hindi and Chinese. It
+follows the Windows display language; you can change it in *Options*.
 
-1. [Téléchargez le zip](https://github.com/GuloLab/SplitScreen/releases/latest), décompressez-le où vous
-   voulez, puis lancez `SplitScreen.exe`.
-2. Une icône apparaît près de l'horloge (dans la flèche ^ si elle est masquée). Chaque écran est maintenant
-   découpé en **4 zones**.
-3. Faites glisser une fenêtre en maintenant `Maj` : les zones s'affichent. Relâchez sur une zone : la fenêtre s'y
-   place.
-4. Double-cliquez sur l'icône pour ouvrir la fenêtre SplitScreen, choisir un autre découpage et tout régler.
+## Try it in one minute
 
-Pour le lancer à chaque démarrage : fenêtre SplitScreen → *Options* → *Démarrer SplitScreen avec Windows*.
+1. [Download the zip](https://github.com/GuloLab/SplitScreen/releases/latest), unzip it anywhere, then run
+   `SplitScreen.exe`.
+2. An icon appears near the clock (under the ^ arrow if it is hidden). Each screen is now split into **4 zones**.
+3. Drag a window while holding `Shift`: the zones appear. Drop it on a zone: the window moves there.
+4. Double-click the icon to open the SplitScreen window, pick another layout and adjust everything.
 
-## Au quotidien
+To start it every time: SplitScreen window → *Options* → *Start SplitScreen with Windows*.
 
-Les raccourcis utilisent tous **`Ctrl` + `Alt` + `Windows`** enfoncés ensemble, suivis d'une touche.
+## Everyday use
 
-- **Placer une fenêtre à la souris** : glissez-la en maintenant `Maj`, relâchez sur une zone. Ajoutez `Ctrl`
-  pendant le glisser pour l'étirer sur plusieurs zones.
-- **Agrandir dans la zone** : SplitScreen ajoute un bouton à gauche de *Réduire*. Un clic remplit la zone, un
-  second rend sa taille à la fenêtre. Le bouton *Agrandir* de Windows, lui, prend tout l'écran.
-- **Envoyer une fenêtre au clavier** : `Ctrl+Alt+Win` + une flèche (zone voisine, même sur l'écran d'à côté) ou
-  un chiffre (zone n°).
-- **Tout l'écran, un instant** : `Ctrl+Alt+Win+Entrée` agrandit la fenêtre sur tout l'écran ; le même raccourci
-  la remet dans sa zone.
-- **Changer de découpage** : `Ctrl+Alt+Win+PgSuiv`, ou cliquez sur une vignette dans *Écrans et dispositions*.
+All shortcuts use **`Ctrl` + `Alt` + `Windows`** held together, followed by a key.
 
-![La page Écrans et dispositions : un écran choisi et huit découpages prêts à l'emploi](assets/screenshot-dispositions.png)
+- **Place a window with the mouse**: drag it while holding `Shift`, drop it on a zone. Add `Ctrl` while dragging
+  to stretch it over several zones.
+- **Maximize in zone**: SplitScreen adds a button to the left of *Minimize*. One click fills the zone, a second
+  click gives the window its size back. The Windows *Maximize* button still takes the whole screen.
+- **Send a window with the keyboard**: `Ctrl+Alt+Win` + an arrow (neighbouring zone, even on the next screen) or
+  a digit (zone number).
+- **The whole screen, for a moment**: `Ctrl+Alt+Win+Enter` maximizes the window over the whole screen; the same
+  shortcut puts it back in its zone.
+- **Change the layout**: `Ctrl+Alt+Win+PgDn`, or click a thumbnail in *Screens and layouts*.
 
-## Tous les raccourcis
+![The Screens and layouts page: a selected screen and eight ready-made layouts](assets/screenshot-layouts-en.png)
 
-Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
+## All shortcuts
 
-| Raccourci | Ce qu'il fait |
+You can change them in the SplitScreen window, *Shortcuts* page.
+
+| Shortcut | What it does |
 |---|---|
-| `Ctrl+Alt+Win+Espace` | Afficher les zones et leurs numéros (ou un clic sur l'icône) |
-| `Ctrl+Alt+Win+M` | Agrandir la fenêtre dans sa zone, ou lui rendre sa taille |
-| `Ctrl+Alt+Win+Entrée` | Passer la fenêtre en écran entier, puis la remettre dans sa zone |
-| `Ctrl+Alt+Win+Z` | Désactiver les zones de l'écran, puis les réactiver |
-| `Ctrl+Alt+Win+←` `→` `↑` `↓` | Envoyer la fenêtre dans la zone voisine |
-| `Ctrl+Alt+Win+1` … `9` | Envoyer la fenêtre dans la zone de ce numéro |
-| `Ctrl+Alt+Win+S`, puis une flèche | Échanger la fenêtre avec celle de la zone voisine |
-| `Ctrl+Alt+Win+N` | Passer à la fenêtre suivante de la même zone |
-| `Ctrl+Alt+Win+PgSuiv` / `PgPréc` | Découpage suivant / précédent |
+| `Ctrl+Alt+Win+Space` | Show the zones and their numbers (or click the icon) |
+| `Ctrl+Alt+Win+M` | Maximize the window in its zone, or give it its size back |
+| `Ctrl+Alt+Win+Enter` | Put the window on the whole screen, then back in its zone |
+| `Ctrl+Alt+Win+Z` | Turn off the zones of the screen, then turn them back on |
+| `Ctrl+Alt+Win+←` `→` `↑` `↓` | Send the window to the neighbouring zone |
+| `Ctrl+Alt+Win+1` … `9` | Send the window to the zone with that number |
+| `Ctrl+Alt+Win+S`, then an arrow | Swap the window with the one in the neighbouring zone |
+| `Ctrl+Alt+Win+N` | Switch to the next window in the same zone |
+| `Ctrl+Alt+Win+PgDn` / `PgUp` | Next / previous layout |
 
-## Et aussi
+## And also
 
-- **Vos propres découpages** : un éditeur permet de couper, redimensionner et fusionner les zones à la souris.
-- **Règles par application** : ouvrez toujours votre messagerie dans la zone 2, ou laissez une application
-  tranquille.
-- **Espaces de travail** : enregistrez la place de toutes vos fenêtres et retrouvez-la d'un clic ou d'un raccourci.
-- **Marge entre les zones** : réglable ; à 0, les fenêtres se touchent sans aucun trait.
+- **Your own layouts**: an editor lets you split, resize and merge zones with the mouse.
+- **App rules**: always open your mail app in zone 2, or leave an app alone.
+- **Workspaces**: save where all your windows are and get it back with one click or a shortcut.
+- **Gap between zones**: adjustable; at 0, windows touch each other with no line in between.
 
-## Bon à savoir
+## Good to know
 
-- **Jeux en plein écran** : SplitScreen ne peut pas les contenir et les laisse tranquilles.
-- **Applications lancées en administrateur** : Windows interdit de les déplacer. Activez *Options* → *Démarrer en
-  administrateur* si vous en utilisez souvent.
-- **Fenêtre trop grande pour sa zone** (taille minimale imposée par l'application) : elle est centrée dans la zone.
-- **Le bouton « Agrandir dans la zone » cache une icône** dans certaines applications (Discord, Steam, VS Code…) :
-  clic droit sur le bouton → *Ne plus afficher ce bouton pour cette application*.
-- **Vos réglages** sont dans `%APPDATA%\SplitScreen`. Pour désinstaller : désactivez le démarrage avec Windows (et
-  en administrateur), quittez SplitScreen, puis supprimez le dossier du zip, `%APPDATA%\SplitScreen` et
+- **Full-screen games**: SplitScreen cannot contain them and leaves them alone.
+- **Apps run as administrator**: Windows does not allow moving them. Turn on *Options* → *Start as
+  administrator* if you use them often.
+- **Window too big for its zone** (minimum size set by the app): it is centered in the zone.
+- **The "Maximize in zone" button hides an icon** in some apps (Discord, Steam, VS Code…): right-click the button
+  → *Don't show this button for this app*.
+- **Your settings** are in `%APPDATA%\SplitScreen`. To uninstall: turn off starting with Windows (and as
+  administrator), quit SplitScreen, then delete the zip folder, `%APPDATA%\SplitScreen` and
   `%LOCALAPPDATA%\SplitScreen`.
 
-## Pour aller plus loin
+## Going further
 
-- [Guide détaillé et configuration](docs/configuration.md) : chaque page de la fenêtre, le bouton Agrandir en
-  détail, l'éditeur, le fichier `config.json`, la ligne de commande, toutes les limites.
-- [Architecture](ARCHITECTURE.md) : comment le code est organisé.
-- [Journal des modifications](CHANGELOG.md).
+- [Detailed guide and configuration](docs/configuration.md) (in French): every page of the window, the Maximize
+  button in detail, the editor, the `config.json` file, the command line, all known limits.
+- [Architecture](ARCHITECTURE.md) (in French): how the code is organized.
+- [Changelog](CHANGELOG.md) (in French).
 
-## Construire depuis les sources
+## Building from source
 
-Prérequis : Windows 11 x64 et le SDK .NET 10. Double-cliquez sur `build.bat` : il teste, publie
-`publish\SplitScreen.exe` (exécutable autonome) puis le lance. `scripts\build.ps1` fait la même chose sans relancer.
+Requirements: Windows 11 x64 and the .NET 10 SDK. Double-click `build.bat`: it tests, publishes
+`publish\SplitScreen.exe` (self-contained executable), then starts it. `scripts\build.ps1` does the same without
+restarting it.
 
 ```
-src/SplitScreen.Core          logique pure (zones, dispositions, configuration), testée
-src/SplitScreen.App           Windows, moteur, fenêtres et interface (WinForms)
-tests/SplitScreen.Core.Tests  tests unitaires
+src/SplitScreen.Core          pure logic (zones, layouts, configuration, translations), tested
+src/SplitScreen.App           Windows, engine, windows and user interface (WinForms)
+tests/SplitScreen.Core.Tests  unit tests
 scripts/                      build.ps1, smoke-test.ps1, app-test.ps1
 ```
 
-`scripts\smoke-test.ps1` simule clavier et souris pendant environ 25 secondes : n'utilisez pas le PC pendant ce
-temps. `scripts\app-test.ps1` n'envoie que des messages aux fenêtres de test.
+Translations live in `src/SplitScreen.Core/i18n/<language>.json` (French text → translation); a unit test checks
+that every text of the app is translated in every language.
 
-## Licence
+`scripts\smoke-test.ps1` simulates keyboard and mouse for about 25 seconds: don't use the PC meanwhile.
+`scripts\app-test.ps1` only sends messages to its test windows.
+
+## License
 
 [MIT](LICENSE) © 2026 GuloLab.

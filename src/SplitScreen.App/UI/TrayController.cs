@@ -13,7 +13,7 @@ internal sealed class TrayController : IDisposable
 {
     private readonly SplitScreenContext _ctx;
     private readonly NotifyIcon _icon;
-    private readonly ContextMenuStrip _menu = new();
+    private readonly ContextMenuStrip _menu = new() { RightToLeft = L.RightToLeft ? RightToLeft.Yes : RightToLeft.No };
     private readonly Icon _active = DrawIcon(Color.FromArgb(0, 120, 215));
     private readonly Icon _paused = DrawIcon(Color.Gray);
     private readonly System.Windows.Forms.Timer _click = new() { Interval = SystemInformation.DoubleClickTime };
@@ -40,7 +40,7 @@ internal sealed class TrayController : IDisposable
     private void UpdateIcon()
     {
         _icon.Icon = Engine.Paused ? _paused : _active;
-        _icon.Text = Engine.Paused ? "SplitScreen (en pause)" : "SplitScreen";
+        _icon.Text = Engine.Paused ? L.T("SplitScreen (en pause)") : "SplitScreen";
     }
 
     private void Build()
@@ -49,11 +49,12 @@ internal sealed class TrayController : IDisposable
         Engine.RefreshMonitors();
         bool paused = Engine.Paused;
         int active = Engine.MonitorStates.Count(m => !m.Layout.IsFull && !Engine.IsSuspended(m));
-        _menu.Items.Add(new ToolStripLabel(paused ? "SplitScreen · en pause" : $"SplitScreen · zones actives sur {active} écran{(active > 1 ? "s" : "")}")
+        _menu.Items.Add(new ToolStripLabel(paused ? L.T("SplitScreen · en pause")
+            : active > 1 ? L.F("SplitScreen · zones actives sur {0} écrans", active) : L.F("SplitScreen · zones actives sur {0} écran", active))
         {
             Font = Theme.Bold, ForeColor = Theme.Text, Padding = new Padding(4, 6, 4, 6), Margin = new Padding(0, 0, 0, 2),
         });
-        var pause = new ToolStripMenuItem(paused ? "Reprendre" : "Mettre en pause");
+        var pause = new ToolStripMenuItem(paused ? L.T("Reprendre") : L.T("Mettre en pause"));
         pause.Click += (_, _) => Cmd.SetPaused(!Engine.Paused);
         _menu.Items.Add(pause);
         _menu.Items.Add(new ToolStripSeparator());
@@ -69,125 +70,125 @@ internal sealed class TrayController : IDisposable
                 sub.DropDownItems.Add(item);
             }
             sub.DropDownItems.Add(new ToolStripSeparator());
-            var suspend = new ToolStripMenuItem("Écran entier temporaire (zones suspendues)")
+            var suspend = new ToolStripMenuItem(L.T("Écran entier temporaire (zones suspendues)"))
             {
                 Checked = Engine.IsSuspended(ms), Enabled = !ms.Layout.IsFull, ShortcutKeyDisplayString = Cmd.KeyText(HotkeyAction.ToggleZones),
             };
             suspend.Click += (_, _) => Cmd.ToggleZones(ms);
             sub.DropDownItems.Add(suspend);
-            var edit = new ToolStripMenuItem("Créer / modifier une disposition…");
+            var edit = new ToolStripMenuItem(L.T("Créer / modifier une disposition…"));
             edit.Click += (_, _) => Cmd.EditLayout(ms, null);
             sub.DropDownItems.Add(edit);
-            var show = new ToolStripMenuItem("Montrer les zones");
+            var show = new ToolStripMenuItem(L.T("Montrer les zones"));
             show.Click += (_, _) => Cmd.FlashMonitor(ms);
             sub.DropDownItems.Add(show);
             _menu.Items.Add(sub);
         }
 
-        var showAll = new ToolStripMenuItem("Afficher les zones") { ShortcutKeyDisplayString = Cmd.KeyText(HotkeyAction.ShowZones) };
+        var showAll = new ToolStripMenuItem(L.T("Afficher les zones")) { ShortcutKeyDisplayString = Cmd.KeyText(HotkeyAction.ShowZones) };
         showAll.Click += (_, _) => Cmd.ShowAllZones();
         _menu.Items.Add(showAll);
         _menu.Items.Add(BuildSnapshots());
         _menu.Items.Add(BuildRules());
         _menu.Items.Add(new ToolStripSeparator());
 
-        var maxInZone = new ToolStripMenuItem("Bouton Agrandir");
+        var maxInZone = new ToolStripMenuItem(L.T("Bouton Agrandir"));
         foreach (var (mode, text) in AppCommands.MaximizeModes)
         {
             var item = new ToolStripMenuItem(text) { Checked = Config.MaximizeMode == mode };
             item.Click += (_, _) => Cmd.SetMaximizeMode(mode);
             maxInZone.DropDownItems.Add(item);
         }
-        var fsInZone = new ToolStripMenuItem("Plein écran (F11, vidéo) dans la zone") { Checked = Config.FullscreenInZone };
+        var fsInZone = new ToolStripMenuItem(L.T("Plein écran (F11, vidéo) dans la zone")) { Checked = Config.FullscreenInZone };
         fsInZone.Click += (_, _) => Cmd.SetFullscreenInZone(!Config.FullscreenInZone);
-        var gap = new ToolStripMenuItem("Marge entre zones");
+        var gap = new ToolStripMenuItem(L.T("Marge entre zones"));
         foreach (int g in new[] { 0, 4, 8, 12, 16, 24 })
         {
             var item = new ToolStripMenuItem($"{g} px") { Checked = Config.Gap == g };
             item.Click += (_, _) => Cmd.SetGap(g);
             gap.DropDownItems.Add(item);
         }
-        var autostart = new ToolStripMenuItem("Démarrer avec Windows") { Checked = Cmd.AutoStartEnabled };
+        var autostart = new ToolStripMenuItem(L.T("Démarrer avec Windows")) { Checked = Cmd.AutoStartEnabled };
         autostart.Click += (_, _) => Cmd.SetAutoStart(!autostart.Checked);
         var elevated = new ToolStripMenuItem(Cmd.IsElevated
-            ? "Lancé en administrateur ✓ (gère aussi les fenêtres admin)"
-            : "Démarrer en administrateur (gérer les fenêtres admin)…");
+            ? L.T("Lancé en administrateur ✓ (gère aussi les fenêtres admin)")
+            : L.T("Démarrer en administrateur (gérer les fenêtres admin)…"));
         elevated.Click += (_, _) => Cmd.ToggleElevatedTask(null);
-        var cfg = new ToolStripMenuItem("Configuration");
-        cfg.DropDownItems.Add("Ouvrir config.json", null, (_, _) => Cmd.OpenConfigFile());
-        cfg.DropDownItems.Add("Recharger la configuration", null, (_, _) => Cmd.ReloadConfig());
-        cfg.DropDownItems.Add("Ouvrir les journaux", null, (_, _) => Cmd.OpenLogs());
-        var help = new ToolStripMenuItem("Aide — raccourcis");
-        help.Click += (_, _) => MessageBox.Show(Cmd.HelpText(), "SplitScreen — raccourcis", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        var options = new ToolStripMenuItem("Options");
+        var cfg = new ToolStripMenuItem(L.T("Configuration"));
+        cfg.DropDownItems.Add(L.T("Ouvrir config.json"), null, (_, _) => Cmd.OpenConfigFile());
+        cfg.DropDownItems.Add(L.T("Recharger la configuration"), null, (_, _) => Cmd.ReloadConfig());
+        cfg.DropDownItems.Add(L.T("Ouvrir les journaux"), null, (_, _) => Cmd.OpenLogs());
+        var help = new ToolStripMenuItem(L.T("Aide — raccourcis"));
+        help.Click += (_, _) => MessageBox.Show(Cmd.HelpText(), L.T("SplitScreen — raccourcis"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        var options = new ToolStripMenuItem(L.T("Options"));
         options.DropDownItems.AddRange([fsInZone, gap, new ToolStripSeparator(), autostart, elevated, new ToolStripSeparator(), cfg, help]);
         _menu.Items.AddRange([maxInZone, options]);
         _menu.Items.Add(new ToolStripSeparator());
 
-        var open = new ToolStripMenuItem("Ouvrir SplitScreen") { Font = Theme.Bold };
+        var open = new ToolStripMenuItem(L.T("Ouvrir SplitScreen")) { Font = Theme.Bold };
         open.Click += (_, _) => Cmd.OpenMainWindow();
         _menu.Items.Add(open);
-        _menu.Items.Add("Quitter", null, (_, _) => Cmd.Exit());
+        _menu.Items.Add(L.T("Quitter"), null, (_, _) => Cmd.Exit());
         FluentMenu.Apply(_menu);
     }
 
     private ToolStripMenuItem BuildSnapshots()
     {
-        var root = new ToolStripMenuItem("Espaces de travail");
-        root.DropDownItems.Add("Enregistrer l'espace actuel…", null, (_, _) => SaveSnapshot());
+        var root = new ToolStripMenuItem(L.T("Espaces de travail"));
+        root.DropDownItems.Add(L.T("Enregistrer l'espace actuel…"), null, (_, _) => SaveSnapshot());
         if (Config.Snapshots.Count > 0) root.DropDownItems.Add(new ToolStripSeparator());
         foreach (var s in Config.Snapshots.ToList())
         {
-            var item = new ToolStripMenuItem($"{s.Name} ({s.Entries.Count} fenêtres)") { ShortcutKeyDisplayString = s.Hotkey ?? "" };
-            item.DropDownItems.Add("Restaurer", null, (_, _) => Cmd.RestoreSnapshot(s));
-            item.DropDownItems.Add("Remplacer par l'espace actuel", null, (_, _) => Cmd.ReplaceSnapshot(s));
-            item.DropDownItems.Add("Supprimer", null, (_, _) => Cmd.DeleteSnapshot(s));
+            var item = new ToolStripMenuItem(L.F("{0} ({1} fenêtres)", s.Name, s.Entries.Count)) { ShortcutKeyDisplayString = s.Hotkey ?? "" };
+            item.DropDownItems.Add(L.T("Restaurer"), null, (_, _) => Cmd.RestoreSnapshot(s));
+            item.DropDownItems.Add(L.T("Remplacer par l'espace actuel"), null, (_, _) => Cmd.ReplaceSnapshot(s));
+            item.DropDownItems.Add(L.T("Supprimer"), null, (_, _) => Cmd.DeleteSnapshot(s));
             root.DropDownItems.Add(item);
         }
         root.DropDownItems.Add(new ToolStripSeparator());
-        root.DropDownItems.Add("Gérer les espaces…", null, (_, _) => Cmd.OpenMainWindow("workspaces"));
+        root.DropDownItems.Add(L.T("Gérer les espaces…"), null, (_, _) => Cmd.OpenMainWindow("workspaces"));
         return root;
     }
 
     private void SaveSnapshot()
     {
-        var input = InputDialog.Ask("Enregistrer l'espace de travail",
-            "Nom de l'espace (ex. « Dev ») et raccourci facultatif (ex. « Ctrl+Alt+Win+F1 ») :",
-            $"Espace {Config.Snapshots.Count + 1}", $"{DefaultHotkeys.Mod}+F{Math.Min(12, Config.Snapshots.Count + 1)}");
+        var input = InputDialog.Ask(L.T("Enregistrer l'espace de travail"),
+            L.T("Nom de l'espace (ex. « Dev ») et raccourci facultatif (ex. « Ctrl+Alt+Win+F1 ») :"),
+            L.F("Espace {0}", Config.Snapshots.Count + 1), $"{DefaultHotkeys.Mod}+F{Math.Min(12, Config.Snapshots.Count + 1)}");
         if (input is not var (name, hotkey) || string.IsNullOrWhiteSpace(name)) return;
         if (!string.IsNullOrWhiteSpace(hotkey) && Hotkey.Parse(hotkey) is null)
         {
-            MessageBox.Show($"Raccourci « {hotkey} » invalide : l'espace est enregistré sans raccourci.", "SplitScreen");
+            MessageBox.Show(L.F("Raccourci « {0} » invalide : l'espace est enregistré sans raccourci.", hotkey), "SplitScreen");
             hotkey = null;
         }
         Cmd.SaveSnapshot(name, hotkey);
         if (_ctx.Hotkeys.SnapshotProblems.TryGetValue(name.Trim(), out var p))
-            Balloon("Raccourcis", $"Espace « {name.Trim()} » : {p}.", ToolTipIcon.Warning);
+            Balloon(L.T("Raccourcis"), L.F("Espace « {0} » : {1}.", name.Trim(), p), ToolTipIcon.Warning);
     }
 
     private ToolStripMenuItem BuildRules()
     {
-        var root = new ToolStripMenuItem("Règles par application");
+        var root = new ToolStripMenuItem(L.T("Règles par application"));
         var fg = Win32.GetForegroundWindow();
-        root.DropDownItems.Add("Toujours ouvrir l'application active dans sa zone actuelle", null, (_, _) => AddRuleFromActive(fg, ignore: false));
-        root.DropDownItems.Add("Ne jamais gérer l'application active", null, (_, _) => AddRuleFromActive(fg, ignore: true));
+        root.DropDownItems.Add(L.T("Toujours ouvrir l'application active dans sa zone actuelle"), null, (_, _) => AddRuleFromActive(fg, ignore: false));
+        root.DropDownItems.Add(L.T("Ne jamais gérer l'application active"), null, (_, _) => AddRuleFromActive(fg, ignore: true));
         if (Config.Rules.Count > 0) root.DropDownItems.Add(new ToolStripSeparator());
         foreach (var r in Config.Rules.ToList())
         {
             var item = new ToolStripMenuItem(RuleLogic.Describe(r));
-            item.DropDownItems.Add("Supprimer", null, (_, _) => Cmd.DeleteRule(r));
+            item.DropDownItems.Add(L.T("Supprimer"), null, (_, _) => Cmd.DeleteRule(r));
             root.DropDownItems.Add(item);
         }
         root.DropDownItems.Add(new ToolStripSeparator());
-        root.DropDownItems.Add("Gérer les règles…", null, (_, _) => Cmd.OpenMainWindow("rules"));
+        root.DropDownItems.Add(L.T("Gérer les règles…"), null, (_, _) => Cmd.OpenMainWindow("rules"));
         return root;
     }
 
     private void AddRuleFromActive(nint hwnd, bool ignore)
     {
         var done = Cmd.AddRuleFromActive(hwnd, ignore);
-        if (done is null) Balloon("Règles", "Activez d'abord la fenêtre de l'application, puis ouvrez le menu.", ToolTipIcon.Info);
-        else Balloon("Règle ajoutée", done, ToolTipIcon.Info);
+        if (done is null) Balloon(L.T("Règles"), L.T("Activez d'abord la fenêtre de l'application, puis ouvrez le menu."), ToolTipIcon.Info);
+        else Balloon(L.T("Règle ajoutée"), done, ToolTipIcon.Info);
     }
 
     public void Balloon(string title, string text, ToolTipIcon icon)
@@ -322,20 +323,20 @@ internal static class InputDialog
         {
             Text = title, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen,
             MinimizeBox = false, MaximizeBox = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12),
-            TopMost = true,
+            TopMost = true, RightToLeft = L.RightToLeft ? RightToLeft.Yes : RightToLeft.No,
         };
         var layout = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
         var label = new Label { Text = prompt, AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 8) };
         layout.Controls.Add(label, 0, 0);
         layout.SetColumnSpan(label, 2);
-        layout.Controls.Add(new Label { Text = "Nom :", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
+        layout.Controls.Add(new Label { Text = L.T("Nom :"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
         var name = new TextBox { Text = defName, Width = 280 };
         layout.Controls.Add(name, 1, 1);
-        layout.Controls.Add(new Label { Text = "Raccourci :", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
+        layout.Controls.Add(new Label { Text = L.T("Raccourci :"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
         var hk = new TextBox { Text = defHotkey, Width = 280 };
         layout.Controls.Add(hk, 1, 2);
-        var ok = new Button { Text = "Enregistrer", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Annuler", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var ok = new Button { Text = L.T("Enregistrer"), DialogResult = DialogResult.OK, AutoSize = true };
+        var cancel = new Button { Text = L.T("Annuler"), DialogResult = DialogResult.Cancel, AutoSize = true };
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         buttons.Controls.AddRange([cancel, ok]);
         layout.Controls.Add(buttons, 0, 3);

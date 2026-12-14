@@ -19,7 +19,7 @@ internal sealed class CaptionButtonOverlay : Form
     private static readonly nint HWND_TOPMOST = -1;
 
     private readonly ToolTip _tip = new() { ShowAlways = true, InitialDelay = 400 };
-    private readonly ContextMenuStrip _menu = new();
+    private readonly ContextMenuStrip _menu = new() { RightToLeft = L.RightToLeft ? RightToLeft.Yes : RightToLeft.No };
     private readonly System.Windows.Forms.Timer _resample = new() { Interval = 400 };
     private int _resampleLeft;
     private nint _target;
@@ -51,7 +51,7 @@ internal sealed class CaptionButtonOverlay : Form
         TopMost = true;
         Text = WindowTitle;
         AccessibleRole = AccessibleRole.PushButton;
-        var hide = new ToolStripMenuItem("Ne plus afficher ce bouton pour cette application");
+        var hide = new ToolStripMenuItem(L.T("Ne plus afficher ce bouton pour cette application"));
         hide.Click += (_, _) => { if (_process.Length > 0) HideRequested?.Invoke(_process); };
         _menu.Items.Add(hide);
         // À l'ouverture ou à l'activation, la barre de titre est encore en animation (fondu, teinte inactive) ;
@@ -98,7 +98,7 @@ internal sealed class CaptionButtonOverlay : Form
         if (action != _action || fresh)
         {
             _action = action;
-            string text = action == CaptionAction.RestoreFloating ? "Restaurer la taille" : "Agrandir dans la zone";
+            string text = action == CaptionAction.RestoreFloating ? L.T("Restaurer la taille") : L.T("Agrandir dans la zone");
             AccessibleName = text;
             AccessibleDescription = "SplitScreen — clic droit : ne plus afficher ce bouton pour cette application";
             _tip.SetToolTip(this, text);

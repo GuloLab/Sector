@@ -27,6 +27,10 @@ public sealed class AppConfig
     /// <summary>Disposition appliquée à un moniteur jamais vu.</summary>
     public string DefaultLayoutId { get; set; } = "grid2x2";
 
+    /// <summary>Langue de l'interface : « auto » (celle de Windows) ou un code de <see cref="L.Languages"/>.
+    /// Lue au démarrage seulement.</summary>
+    public string Language { get; set; } = "auto";
+
     /// <summary>Effet du bouton Agrandir ; « Button » ajoute le bouton « Agrandir dans la zone ».</summary>
     public MaximizeMode MaximizeMode { get; set; } = MaximizeMode.Button;
 
@@ -151,7 +155,7 @@ public static class ConfigStore
         }
         catch (JsonException ex)
         {
-            warnings.Add($"Configuration illisible, valeurs par défaut utilisées : {ex.Message}");
+            warnings.Add(L.F("Configuration illisible, valeurs par défaut utilisées : {0}", ex.Message));
             return new(new AppConfig(), true, warnings);
         }
     }
@@ -160,7 +164,7 @@ public static class ConfigStore
     {
         if (fromVersion > AppConfig.CurrentVersion)
         {
-            warnings.Add($"Configuration de version {fromVersion} plus récente que l'application ({AppConfig.CurrentVersion}) ; champs inconnus ignorés.");
+            warnings.Add(L.F("Configuration de version {0} plus récente que l'application ({1}) ; champs inconnus ignorés.", fromVersion, AppConfig.CurrentVersion));
             cfg.Version = AppConfig.CurrentVersion;
             return true;
         }
@@ -195,7 +199,7 @@ public static class ConfigStore
         foreach (var (action, text) in cfg.Hotkeys.ToList())
             if (!string.IsNullOrEmpty(text) && Hotkey.Parse(text) is null)
             {
-                warnings.Add($"Raccourci invalide pour {action} : « {text} » (désactivé).");
+                warnings.Add(L.F("Raccourci invalide pour {0} : « {1} » (désactivé).", action, text));
                 cfg.Hotkeys[action] = "";
             }
         cfg.MonitorSets ??= new();
@@ -211,7 +215,7 @@ public static class ConfigStore
             var errors = l.Validate();
             if (errors.Count > 0 || LayoutTemplates.Find(l.Id) is not null)
             {
-                warnings.Add($"Disposition « {l.Name} » ignorée : {(errors.Count > 0 ? string.Join(", ", errors) : "identifiant réservé")}.");
+                warnings.Add(L.F("Disposition « {0} » ignorée : {1}.", l.Name, errors.Count > 0 ? string.Join(", ", errors) : L.T("identifiant réservé")));
                 cfg.CustomLayouts.Remove(l);
             }
         }

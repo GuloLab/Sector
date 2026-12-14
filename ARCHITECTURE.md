@@ -102,6 +102,17 @@ StateChanged (pause, disposition, configuration) ──────────�
 - `config.json` (`%APPDATA%\SplitScreen`) : `version`, raccourcis, `gap`, `monitorSets[clé][moniteur]`,
   dispositions personnalisées, processus ignorés (V2 : règles, instantanés).
 
+## Traduction
+
+- `L` (`SplitScreen.Core/Localization.cs`), façon gettext : le texte français est la clé. `L.T("…")` traduit,
+  `L.F("… {0}", args)` traduit puis formate. Repli : langue courante → anglais → français.
+- Traductions : `SplitScreen.Core/i18n/<langue>.json` (français → traduction), intégrées comme ressources.
+- La langue est choisie une fois au démarrage (`Program.PeekLanguage` lit `language` avant tout le reste, pour
+  que les noms statiques des modèles soient traduits) ; un changement demande un redémarrage.
+- Les clés doivent être des littéraux simples (ni `$"…"` ni concaténation) : `LocalizationTests` extrait
+  toutes les clés du code source et vérifie que chaque langue les traduit avec les mêmes `{n}`.
+- Journaux, noms de tâche planifiée, fenêtres IPC et clés de configuration restent en français/anglais fixes.
+
 ## Décisions
 
 - **WinForms plutôt que WPF** : en *Per-Monitor V2*, WinForms travaille directement en pixels physiques

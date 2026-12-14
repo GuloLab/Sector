@@ -9,7 +9,9 @@ namespace SplitScreen.App.Engine;
 internal sealed record MonitorState(MonitorInfo Info, LayoutDefinition Layout, IReadOnlyList<RectI> Zones)
 {
     public string Id => Info.Id;
-    public string Label => $"Écran {Info.Number} — {Info.Bounds.Width}×{Info.Bounds.Height}{(Info.IsPrimary ? " (principal)" : "")}";
+    public string Label => Info.IsPrimary
+        ? L.F("Écran {0} — {1}×{2} (principal)", Info.Number, Info.Bounds.Width, Info.Bounds.Height)
+        : L.F("Écran {0} — {1}×{2}", Info.Number, Info.Bounds.Width, Info.Bounds.Height);
 }
 
 /// <summary>
@@ -361,7 +363,7 @@ internal sealed class ZoneEngine : IDisposable
                     // Refus même sans WM_WINDOWPOSCHANGING : l'application se redimensionne elle-même.
                     rec.FullscreenRefusalReported = true;
                     Log.Info($"Plein écran non limitable à la zone (l'application impose l'écran entier) : {WindowOps.Describe(hwnd)}");
-                    _osd.Show(ms, $"{facts.ProcessName} impose l'écran entier en plein écran");
+                    _osd.Show(ms, L.F("{0} impose l'écran entier en plein écran", facts.ProcessName));
                 }
             }
             return;
@@ -437,7 +439,7 @@ internal sealed class ZoneEngine : IDisposable
         var (zoneMax, nativeFull) = MaximizeState(hwnd, rec);
         if (CaptionButtonLogic.OnClick(zoneMax, nativeFull) == CaptionAction.RestoreFloating)
             RestoreFloating(hwnd, rec);
-        else if (!HasZones(ms)) _osd.Show(ms, "Aucune zone sur cet écran");
+        else if (!HasZones(ms)) _osd.Show(ms, L.T("Aucune zone sur cet écran"));
         else ZoneMaximize(hwnd, rec, ms, ResolveAssignment(hwnd, rec, ms));
         _badges.Invalidate();
         RefreshCaption();
@@ -609,7 +611,7 @@ internal sealed class ZoneEngine : IDisposable
             rec.AcceptedTarget = target;
             rec.AcceptedRect = Win32.WindowRect(hwnd);
             Log.Info($"Fenêtre plus grande que sa zone (taille minimale) : {WindowOps.Describe(hwnd)}");
-            if (MonitorOf(hwnd) is { } m) _osd.Show(m, "Fenêtre trop grande pour la zone : centrée");
+            if (MonitorOf(hwnd) is { } m) _osd.Show(m, L.T("Fenêtre trop grande pour la zone : centrée"));
         }
         return ApplyResult.Applied;
     }
@@ -630,8 +632,7 @@ internal sealed class ZoneEngine : IDisposable
         rec.AccessDeniedReported = true;
         string who = WindowOps.ProcessName(hwnd);
         Log.Warn($"Accès refusé (fenêtre administrateur ?) : {WindowOps.Describe(hwnd)}");
-        Notify?.Invoke($"« {who} » s'exécute en administrateur : SplitScreen ne peut pas la déplacer. " +
-                       "Utilisez « Démarrer en administrateur » dans le menu pour la gérer.");
+        Notify?.Invoke(L.F("« {0} » s'exécute en administrateur : SplitScreen ne peut pas la déplacer. Utilisez « Démarrer en administrateur » dans le menu pour la gérer.", who));
     }
 
     // ───────────────────────────── Placement ─────────────────────────────
@@ -880,7 +881,7 @@ internal sealed class ZoneEngine : IDisposable
     {
         if (Foreground() is not var (h, rec, ms)) return;
         var zones = EffectiveZones(ms);
-        if (index >= zones.Count) { _osd.Show(ms, $"Pas de zone {index + 1} sur cet écran"); return; }
+        if (index >= zones.Count) { _osd.Show(ms, L.F("Pas de zone {0} sur cet écran", index + 1)); return; }
         Snap(h, rec, ms, [index]);
     }
 
@@ -907,7 +908,7 @@ internal sealed class ZoneEngine : IDisposable
                     rec.LastNormalRect = z.WindowRect;
                     break;
             }
-            _osd.Show(ms, "Retour dans la zone");
+            _osd.Show(ms, L.T("Retour dans la zone"));
             return;
         }
         if (Win32.WindowRect(h) is not { } wr) return;
@@ -926,7 +927,7 @@ internal sealed class ZoneEngine : IDisposable
                 Win32.ShowWindow(h, Win32.SW_MAXIMIZE);
                 break;
         }
-        _osd.Show(ms, "Écran entier — même raccourci pour revenir");
+        _osd.Show(ms, L.T("Écran entier — même raccourci pour revenir"));
     }
 
     public void ToggleZones() => ToggleZones(ActiveMonitor());
@@ -934,7 +935,7 @@ internal sealed class ZoneEngine : IDisposable
     public void ToggleZones(MonitorState? ms)
     {
         if (ms is null) return;
-        if (ms.Layout.IsFull) { _osd.Show(ms, "Aucune zone sur cet écran"); return; }
+        if (ms.Layout.IsFull) { _osd.Show(ms, L.T("Aucune zone sur cet écran")); return; }
         if (!_store.IsSuspended(ms.Id))
         {
             var saved = new Dictionary<nint, ZoneAssignment>();
@@ -953,7 +954,7 @@ internal sealed class ZoneEngine : IDisposable
                 else { rec.InFullscreen = false; WindowOps.SetRect(h, ms.Info.Bounds); }
             }
             Log.Info($"Zones suspendues sur {ms.Label} ({saved.Count} fenêtre(s) agrandie(s)).");
-            _osd.Show(ms, "Écran entier — zones suspendues");
+            _osd.Show(ms, L.T("Écran entier — zones suspendues"));
         }
         else
         {
@@ -967,7 +968,7 @@ internal sealed class ZoneEngine : IDisposable
                 else Evaluate(h);
             }
             Log.Info($"Zones rétablies sur {ms.Label} ({back.Count} fenêtre(s)).");
-            _osd.Show(ms, $"Zones rétablies — {ms.Layout.Name}");
+            _osd.Show(ms, L.F("Zones rétablies — {0}", ms.Layout.Name));
         }
         _badges.Invalidate();
         RaiseStateChanged();
@@ -981,7 +982,7 @@ internal sealed class ZoneEngine : IDisposable
         _swapTimer.Stop();
         _swapTimer.Start();
         SwapModeChanged?.Invoke(true);
-        _osd.Show(ms, "Échanger avec… (flèche)");
+        _osd.Show(ms, L.T("Échanger avec… (flèche)"));
     }
 
     private void EndSwap()
@@ -1007,26 +1008,26 @@ internal sealed class ZoneEngine : IDisposable
         }
         Snap(h, rec, target, [n.Index]);
         if (other != 0) Snap(other, _store.Get(other), cur.Mon, cur.Zones);
-        _osd.Show(target, other != 0 ? "Fenêtres échangées" : "Déplacée (zone vide)");
+        _osd.Show(target, other != 0 ? L.T("Fenêtres échangées") : L.T("Déplacée (zone vide)"));
     }
 
     private void CycleStack()
     {
         if (Foreground() is not var (h, rec, ms)) return;
-        if (rec.Assignment is not { } a) { _osd.Show(ms, "Fenêtre hors zone"); return; }
+        if (rec.Assignment is not { } a) { _osd.Show(ms, L.T("Fenêtre hors zone")); return; }
         var list = _store.WindowsInZone(a.MonitorId, a.Zones[0])
             .Where(w => Win32.IsWindow(w) && Win32.IsWindowVisible(w) && !Win32.IsIconic(w) && !Win32.IsCloaked(w))
             .ToList();
-        if (list.Count < 2) { _osd.Show(ms, "Une seule fenêtre dans cette zone"); return; }
+        if (list.Count < 2) { _osd.Show(ms, L.T("Une seule fenêtre dans cette zone")); return; }
         var next = list[^1]; // la moins récemment activée : rotation complète de la pile
         Win32.Activate(next);
-        _osd.Show(ms, $"Pile : {list.Count} fenêtres");
+        _osd.Show(ms, L.F("Pile : {0} fenêtres", list.Count));
     }
 
     private void ShowZones()
     {
         var shown = _monitors.Where(HasZones).ToList();
-        if (shown.Count == 0) { if (ActiveMonitor() is { } m) _osd.Show(m, "Aucune zone active"); return; }
+        if (shown.Count == 0) { if (ActiveMonitor() is { } m) _osd.Show(m, L.T("Aucune zone active")); return; }
         _overlay.Flash(shown, 1500);
     }
 
@@ -1165,7 +1166,7 @@ internal sealed class ZoneEngine : IDisposable
             }
             n++;
         }
-        if (ActiveMonitor() is { } am) _osd.Show(am, $"Espace « {snap.Name} » : {n} fenêtre(s) replacée(s)");
+        if (ActiveMonitor() is { } am) _osd.Show(am, L.F("Espace « {0} » : {1} fenêtre(s) replacée(s)", snap.Name, n));
         Log.Info($"Instantané « {snap.Name} » restauré : {n}/{snap.Entries.Count}.");
         return n;
     }
