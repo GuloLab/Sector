@@ -124,6 +124,7 @@ y compris dans l'instance déjà lancée), `--editor` (ouvre l'éditeur, idem), 
 - **Plein écran exclusif** (jeux DirectX/Vulkan) : non contraignable ; ignoré automatiquement.
 - **Fenêtres administrateur** : Windows interdit de les déplacer depuis une application normale. SplitScreen le
   signale une fois ; menu → *Démarrer en administrateur* crée une tâche planifiée (confirmation UAC).
+  Lancé ainsi, SplitScreen ouvre `config.json` dans le Bloc-notes et les journaux dans l'Explorateur.
 - **Taille minimale** : une fenêtre plus grande que sa zone est centrée dans la zone (message à l'écran), sans boucle.
 - **Applications qui imposent leur taille** : après 6 corrections en 2 s, SplitScreen les laisse tranquilles 5 s.
 - Les fenêtres déjà agrandies au lancement de SplitScreen ne sont replacées qu'à leur prochain agrandissement.

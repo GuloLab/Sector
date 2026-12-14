@@ -142,5 +142,23 @@ internal static class WindowOps
         return new System.Security.Principal.WindowsPrincipal(id).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
     }
 
-    public static void OpenWithShell(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    /// <summary>
+    /// Ouvre un fichier ou un dossier. Lancé en administrateur, SplitScreen n'utilise pas les associations de
+    /// fichiers (modifiables sans droits administrateur, l'application associée hériterait de l'élévation) :
+    /// les fichiers s'ouvrent dans le Bloc-notes et les dossiers dans l'Explorateur, par leur chemin système.
+    /// </summary>
+    public static void OpenWithShell(string path)
+    {
+        if (!IsProcessElevated())
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            return;
+        }
+        string exe = Directory.Exists(path)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")
+            : Path.Combine(Environment.SystemDirectory, "notepad.exe");
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
+        psi.ArgumentList.Add(path);
+        Process.Start(psi);
+    }
 }

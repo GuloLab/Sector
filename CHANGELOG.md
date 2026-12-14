@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 1.3.1 — 2026-12-14
+
+### Corrections
+- Instance lancée en administrateur : relancer `SplitScreen.exe` sans élévation ouvre de nouveau sa fenêtre
+  (seul le message « ouvrir » est autorisé à franchir l'isolement UIPI ; quitter et l'éditeur restent bloqués).
+  Si une instance plus ancienne refuse le message, un avertissement explicite remplace « déjà lancé ».
+- Sécurité : lancé en administrateur, « Ouvrir config.json » et « Ouvrir les journaux » utilisent le Bloc-notes
+  et l'Explorateur par leur chemin système au lieu de l'application associée (une association modifiable sans
+  droits administrateur aurait hérité de l'élévation).
+
 ## 1.3.0 — 2026-12-13
 
 ### Refonte de l'interface (Fluent / Windows 11)

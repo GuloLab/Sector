@@ -117,7 +117,9 @@ internal static class Win32
     [DllImport("user32.dll")] public static extern bool UnhookWinEvent(nint hook);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int RegisterWindowMessage(string name);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern nint FindWindow(string? cls, string? title);
-    [DllImport("user32.dll")] public static extern bool PostMessage(nint hwnd, int msg, nint wParam, nint lParam);
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool PostMessage(nint hwnd, int msg, nint wParam, nint lParam);
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool ChangeWindowMessageFilterEx(nint hwnd, int msg, uint action, nint changeInfo);
+    public const uint MSGFLT_ALLOW = 1;
     [DllImport("user32.dll")] public static extern bool GetWindowRect(nint hwnd, out RECT rect);
     [DllImport("user32.dll", SetLastError = true)] public static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool ShowWindow(nint hwnd, int cmd);

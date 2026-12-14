@@ -37,9 +37,13 @@ internal static class Program
         {
             // Relancer l'exe ouvre la fenêtre de l'instance existante (une configuration de test reste silencieuse).
             if (customConfig && !ui) return 2;
-            if (MessageWindow.PostOpen()) return 0;
-            MessageBox.Show("SplitScreen est déjà lancé (icône dans la zone de notification).", "SplitScreen",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            var open = MessageWindow.PostOpen();
+            if (open == MessageWindow.OpenResult.Opened) return 0;
+            MessageBox.Show(open == MessageWindow.OpenResult.Blocked
+                    ? "SplitScreen est déjà lancé en administrateur : Windows l'empêche de répondre à ce lancement.\n" +
+                      "Double-cliquez sur son icône dans la zone de notification pour ouvrir sa fenêtre."
+                    : "SplitScreen est déjà lancé (icône dans la zone de notification).",
+                "SplitScreen", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 2;
         }
 

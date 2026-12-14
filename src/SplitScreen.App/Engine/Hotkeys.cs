@@ -29,15 +29,21 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
     /// <summary>Demande à l'instance en cours d'ouvrir l'éditeur de disposition (--editor).</summary>
     public static bool PostEditor() => Post(EditorMessage);
 
-    /// <summary>Demande à l'instance en cours d'ouvrir sa fenêtre principale (relance de l'exe, --ui).</summary>
-    public static bool PostOpen()
+    public enum OpenResult { Opened, NotRunning, Blocked }
+
+    /// <summary>
+    /// Demande à l'instance en cours d'ouvrir sa fenêtre principale (relance de l'exe, --ui).
+    /// <see cref="OpenResult.Blocked"/> : Windows a refusé le message (instance plus privilégiée d'une ancienne version).
+    /// </summary>
+    public static OpenResult PostOpen()
     {
         nint h = Win32.FindWindow(null, Caption);
-        if (h == 0) return false;
+        if (h == 0 || OpenMessage == 0) return OpenResult.NotRunning;
         // Le processus lancé par l'utilisateur a le droit de premier plan : il le cède à l'instance existante.
         Win32.GetWindowThreadProcessId(h, out uint pid);
         Win32.AllowSetForegroundWindow(pid);
-        return Post(OpenMessage);
+        if (Win32.PostMessage(h, OpenMessage, 0, 0)) return OpenResult.Opened;
+        return System.Runtime.InteropServices.Marshal.GetLastWin32Error() == 5 ? OpenResult.Blocked : OpenResult.NotRunning;
     }
 
     private static bool Post(int msg)
@@ -49,6 +55,11 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
     public MessageWindow()
     {
         CreateHandle(new CreateParams { Caption = Caption, ExStyle = 0x80 /* WS_EX_TOOLWINDOW */ });
+        // Lancé en administrateur : Windows (UIPI) bloque les messages des processus normaux. Seul « ouvrir la
+        // fenêtre » est autorisé (aucune donnée, aucune action) pour que relancer l'exe fonctionne encore ;
+        // quitter, l'éditeur et les messages de test restent réservés aux processus de même niveau.
+        if (OpenMessage != 0 && WindowOps.IsProcessElevated() && !Win32.ChangeWindowMessageFilterEx(Handle, OpenMessage, Win32.MSGFLT_ALLOW, 0))
+            Log.Warn($"Filtre de messages : {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}");
     }
 
     protected override void WndProc(ref Message m)
