@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 1.3.5 — 2026-12-14
+
+### Ajouts
+- Icône de l'application dans l'exécutable (`app.ico`, 16 à 256 px) : Explorateur, raccourcis, barre des tâches
+  épinglée. Même dessin que l'icône de la zone de notification.
+- Dépôt : licence MIT, logo dans le README, image d'aperçu (`assets/social-preview.png`).
+
 ## 1.3.4 — 2026-12-14
 
 ### Corrections
