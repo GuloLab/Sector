@@ -64,7 +64,9 @@ public static class CaptionButtonLogic
     /// <param name="visible">Partie visible de la fenêtre (DWMWA_EXTENDED_FRAME_BOUNDS).</param>
     /// <param name="dwmButtons">Boutons de légende selon DWM (DWMWA_CAPTION_BUTTON_BOUNDS, en coordonnées écran),
     /// fiable pour les fenêtres classiques ; Chromium/Electron dessinent leurs propres boutons et l'ignorent.</param>
-    public static RectI Place(RectI visible, RectI? dwmButtons, CaptionStyle style, int dpi)
+    /// <param name="border">Bordure visible que DWM trace en haut de la fenêtre (1 px ; 0 si agrandie) : le bouton
+    /// commence en dessous pour ne pas l'interrompre.</param>
+    public static RectI Place(RectI visible, RectI? dwmButtons, CaptionStyle style, int dpi, int border = 0)
     {
         bool chromium = style != CaptionStyle.Standard;
         int w = Scale(ButtonWidth96, dpi);
@@ -72,14 +74,14 @@ public static class CaptionButtonLogic
         if (!chromium && dwmButtons is { } d && d.Width >= 2 * w && d.Height > 0 && d.Right > visible.Left && d.Right <= visible.Right + 2)
         {
             right = d.Right - Scale(StandardGroup96, dpi);
-            top = Math.Max(d.Top, visible.Top); // fenêtre agrandie : le haut des boutons déborde hors de l'écran
+            top = Math.Max(d.Top, visible.Top + border); // fenêtre agrandie : le haut des boutons déborde hors de l'écran
             bottom = d.Bottom;
         }
         else
         {
             right = visible.Right - Scale(chromium ? ChromiumGroup96 : StandardGroup96, dpi);
-            top = visible.Top;
-            bottom = top + Scale(style switch
+            top = visible.Top + border;
+            bottom = visible.Top + Scale(style switch
             {
                 CaptionStyle.ChromiumBrowser => ChromiumBrowserHeight96,
                 CaptionStyle.ChromiumApp => ChromiumAppHeight96,

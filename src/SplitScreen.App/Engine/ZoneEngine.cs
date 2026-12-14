@@ -513,7 +513,7 @@ internal sealed class ZoneEngine : IDisposable
             if (!CaptionButtonLogic.ShouldShow(Config.MaximizeMode, f)) { _caption.Hide(); return; }
             var style = CaptionButtonLogic.StyleOf(facts.ClassName, facts.ProcessName);
             var dwm = style == CaptionStyle.Standard ? Win32.CaptionButtonBounds(h) : null;
-            var rect = CaptionButtonLogic.Place(vis, dwm, style, ms.Info.Dpi);
+            var rect = CaptionButtonLogic.Place(vis, dwm, style, ms.Info.Dpi, zoomed ? 0 : Win32.FrameBorder(h));
             var (zoneMax, nativeFull) = MaximizeState(h, rec);
             _caption.ShowFor(h, facts.ProcessName, rect, CaptionButtonLogic.OnClick(zoneMax, nativeFull));
         }

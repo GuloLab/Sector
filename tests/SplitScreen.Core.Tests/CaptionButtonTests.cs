@@ -72,6 +72,16 @@ public class CaptionButtonTests
     }
 
     [Fact]
+    public void Button_starts_below_the_top_frame_border()
+    {
+        // La ligne de 1 px tracée par DWM en haut de la fenêtre reste visible au-dessus du bouton ; le bas ne bouge pas.
+        var std = CaptionButtonLogic.Place(RectI.FromXYWH(1022, 242, 1424, 915), RectI.FromXYWH(2300, 242, 146, 30), CaptionStyle.Standard, dpi: 96, border: 1);
+        Assert.Equal(RectI.FromXYWH(2260, 243, 46, 29), std);
+        var app = CaptionButtonLogic.Place(RectI.FromXYWH(0, 0, 1500, 900), null, CaptionStyle.ChromiumApp, dpi: 96, border: 1);
+        Assert.Equal(new RectI(1500 - 137 - 46, 1, 1500 - 137, 34), app);
+    }
+
+    [Fact]
     public void Geometry_scales_with_dpi()
     {
         var r = CaptionButtonLogic.Place(RectI.FromXYWH(0, 0, 1500, 900), null, CaptionStyle.ChromiumApp, dpi: 144);

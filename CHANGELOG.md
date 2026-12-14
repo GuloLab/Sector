@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## 1.3.2 — 2026-12-14
+
+### Performances
+- Fenêtre principale : chaque page fait une seule mise en page par carte ou tableau quand elle s'affiche ou se
+  recharge, au lieu de relancer celle de toute la page à chaque carte. Ouverture sur l'Accueil : 1,1 s → 0,4 s ;
+  Règles 0,5 → 0,26 s ; Options 0,36 → 0,17 s.
+
+### Corrections
+- Bouton « Agrandir dans la zone » : il commence sous la bordure de 1 px que Windows trace en haut de la fenêtre,
+  qui n'est plus interrompue au-dessus du bouton (épaisseur lue avec `DWMWA_VISIBLE_FRAME_BORDER_THICKNESS` ;
+  aucune bordure quand la fenêtre est agrandie).
+
 ## 1.3.1 — 2026-12-14
 
 ### Corrections

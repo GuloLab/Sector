@@ -182,6 +182,12 @@ internal static class Win32
     public static RectI? VisibleRect(nint hwnd) =>
         DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) == 0 ? r.ToRectI() : WindowRect(hwnd);
 
+    public const int DWMWA_VISIBLE_FRAME_BORDER_THICKNESS = 37;
+
+    /// <summary>Épaisseur de la bordure visible tracée par DWM autour d'une fenêtre (1 px si Windows ne la donne pas).</summary>
+    public static int FrameBorder(nint hwnd) =>
+        DwmGetWindowAttribute(hwnd, DWMWA_VISIBLE_FRAME_BORDER_THICKNESS, out int v, sizeof(int)) == 0 && v is >= 0 and <= 8 ? v : 1;
+
     /// <summary>Boutons de légende selon DWM, en coordonnées écran (null si DWM ne les connaît pas).</summary>
     public static RectI? CaptionButtonBounds(nint hwnd)
     {

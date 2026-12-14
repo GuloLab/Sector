@@ -51,9 +51,29 @@ internal abstract class Page : UserControl
     public void Reload()
     {
         Loading = true;
+        try { Batch(OnReload); }
+        finally { Loading = false; }
+    }
+
+    // Rendue visible (ouverture de la fenêtre, changement de page), chaque conteneur imbriqué refait sa mise en page.
+    protected override void OnVisibleChanged(EventArgs e) => Batch(() => base.OnVisibleChanged(e));
+
+    /// <summary>
+    /// Exécute <paramref name="action"/> avec une seule mise en page par conteneur. Sinon chaque carte ou tableau qui
+    /// change de taille relance celle de toute la page : une trentaine de fois (près d'une seconde) à l'ouverture de l'accueil.
+    /// </summary>
+    private void Batch(Action action)
+    {
+        var panels = Descendants(this).OfType<Panel>().ToList(); // ordre préfixe : un parent avant ses enfants
         SuspendLayout();
-        try { OnReload(); }
-        finally { Loading = false; ResumeLayout(true); }
+        foreach (var p in panels) p.SuspendLayout();
+        try { action(); }
+        finally
+        {
+            // du plus profond au plus haut : un parent encore suspendu diffère les demandes de ses enfants
+            for (int i = panels.Count - 1; i >= 0; i--) if (!panels[i].IsDisposed) panels[i].ResumeLayout(true);
+            ResumeLayout(true);
+        }
     }
 
     protected abstract void OnReload();
