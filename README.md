@@ -1,9 +1,14 @@
+<p align="center"><img src="assets/logo.svg" width="96" height="96" alt="Logo SplitScreen"></p>
+
 # SplitScreen
 
 Découpe chaque écran en **écrans virtuels** (zones) pour Windows 11 (x64). Une fenêtre agrandie ou en
 plein écran ne remplit que **sa zone**, et un raccourci bascule entre l'écran découpé et l'écran entier.
 
 ## Installation
+
+Version prête à l'emploi : télécharger le zip portable de la [dernière release](https://github.com/GuloLab/SplitScreen/releases/latest),
+le décompresser et lancer `SplitScreen.exe`. Sinon, depuis les sources :
 
 1. Construire l'exécutable : double-cliquer sur `build.bat` (ferme SplitScreen, teste, publie puis relance) ou
    `.\scripts\build.ps1` (tests et publication seuls) → `publish\SplitScreen.exe` (autonome, aucun runtime à installer).
@@ -160,3 +165,7 @@ scripts/app-test.ps1     agrandir-dans-la-zone (modes Native et Button : bouton 
 Voir [ARCHITECTURE.md](ARCHITECTURE.md). `smoke-test.ps1` simule clavier et souris pendant ~25 s : ne pas
 utiliser le PC pendant son exécution. `app-test.ps1` n'envoie que des messages aux fenêtres de test (le PC reste
 utilisable ; les applications lancées peuvent prendre le premier plan à leur ouverture).
+
+## Licence
+
+[MIT](LICENSE) © 2026 GuloLab.
