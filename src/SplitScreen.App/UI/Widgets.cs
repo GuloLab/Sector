@@ -335,6 +335,36 @@ internal static class FocusRing
     }
 }
 
+/// <summary>
+/// Rangée qui passe à la ligne (boutons, vignettes). Étirée dans une carte, sa hauteur est recalculée à sa largeur
+/// réelle : en taille automatique, un FlowLayoutPanel dans un TableLayoutPanel garde la hauteur d'une première mise
+/// en page étroite et laisse des rangées vides sous son contenu. Non étirée, elle reste en taille automatique.
+/// </summary>
+internal sealed class WrapPanel : FlowLayoutPanel
+{
+    public WrapPanel()
+    {
+        WrapContents = true;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+    }
+
+    protected override void OnDockChanged(EventArgs e)
+    {
+        AutoSize = Dock == DockStyle.None;
+        base.OnDockChanged(e);
+    }
+
+    // Après chaque mise en page (largeur changée, contenu ajouté, retiré ou redimensionné).
+    protected override void OnLayout(LayoutEventArgs levent)
+    {
+        base.OnLayout(levent);
+        if (AutoSize || Width <= 0) return;
+        int h = GetPreferredSize(new Size(Width, 0)).Height;
+        if (Height != h) Height = h;
+    }
+}
+
 /// <summary>Carte : fond <see cref="Theme.Card"/>, bordure fine et coins arrondis. Une idée par carte.</summary>
 internal sealed class CardPanel : TableLayoutPanel
 {
@@ -374,10 +404,14 @@ internal sealed class SettingRow : TableLayoutPanel
         Margin = Padding.Empty;
         Padding = new Padding(0, 10, 0, 10);
         MinimumSize = new Size(0, 56);
+        // Colonne extensible et libellés ancrés des deux côtés : dans une fenêtre étroite, ils passent à la ligne au
+        // lieu d'être coupés sous le contrôle de droite.
         var text = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 0, 16, 0), Anchor = AnchorStyles.Left | AnchorStyles.Right };
-        Label = new Label { Text = label, AutoSize = true, Margin = Padding.Empty };
+        text.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        const AnchorStyles wrap = AnchorStyles.Left | AnchorStyles.Right;
+        Label = new Label { Text = label, AutoSize = true, Margin = Padding.Empty, Anchor = wrap };
         text.Controls.Add(Label);
-        if (hint is not null) text.Controls.Add(new Label { Text = hint, AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 2, 0, 0) });
+        if (hint is not null) text.Controls.Add(new Label { Text = hint, AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 2, 0, 0), Anchor = wrap });
         Controls.Add(text, 0, 0);
         control.Anchor = AnchorStyles.Right;
         control.Margin = new Padding(0);

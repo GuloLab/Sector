@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## 1.3.3 — 2026-12-14
+
+### Corrections
+- Fenêtre principale : plus d'espace vide sous le contenu de certaines cartes (Configuration, choix de la
+  disposition, Règles, Règle sélectionnée). Les rangées qui passent à la ligne (boutons, vignettes, zones)
+  gardaient la hauteur d'une première mise en page étroite ; elles suivent maintenant leur largeur réelle.
+  Le message vide de « Tester » ne réserve plus de ligne sous les boutons des règles.
+- Fenêtre étroite : l'aide des lignes de réglage passe à la ligne au lieu d'être coupée sous le contrôle de
+  droite ; dans l'en-tête des Raccourcis, le champ de recherche rétrécit au lieu de couper le titre.
+
+### Ajouts
+- `build.bat` : ferme SplitScreen, teste et publie (`scripts\build.ps1`), puis relance l'exécutable publié.
+
 ## 1.3.2 — 2026-12-14
 
 ### Performances

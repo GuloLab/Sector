@@ -137,12 +137,26 @@ internal abstract class Page : UserControl
     {
         var t = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty };
         Columns(t, [new ColumnStyle(SizeType.Percent, 100), .. actions.Select(_ => new ColumnStyle(SizeType.AutoSize))]);
-        t.Controls.Add(Heading(title), 0, 0);
+        var heading = Heading(title);
+        t.Controls.Add(heading, 0, 0);
         for (int i = 0; i < actions.Length; i++)
         {
             actions[i].Anchor = AnchorStyles.Right;
             actions[i].Margin = new Padding(8, 0, 0, 4);
             t.Controls.Add(actions[i], i + 1, 0);
+        }
+        // Fenêtre étroite : le champ de recherche rétrécit (jusqu'à 140 px) plutôt que le titre, qui serait coupé
+        // en plusieurs lignes (« Racc / ourci / s »).
+        if (actions.OfType<SearchBox>().FirstOrDefault() is { } search)
+        {
+            int width96 = search.Width;
+            t.Resize += (_, _) =>
+            {
+                int others = heading.GetPreferredSize(Size.Empty).Width + heading.Margin.Horizontal
+                    + actions.Sum(a => a.Margin.Horizontal + (a == search ? 0 : a.Width));
+                int w = Math.Clamp(t.Width - others, t.LogicalToDeviceUnits(140), t.LogicalToDeviceUnits(width96));
+                if (search.Width != w) search.Width = w;
+            };
         }
         return t;
     }
@@ -200,7 +214,7 @@ internal abstract class Page : UserControl
 
     protected static FlowLayoutPanel Row(params Control[] controls)
     {
-        var f = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = new Padding(0, 6, 0, 0) };
+        var f = new WrapPanel { Margin = new Padding(0, 6, 0, 0) };
         f.Controls.AddRange(controls);
         return f;
     }
@@ -288,10 +302,7 @@ internal sealed class HomePage : Page
         // Écrans
         var screens = Card();
         Add(screens, TitleRow(CardTitle("Écrans"), Link("Modifier les dispositions ›", () => GoTo("screens"))));
-        // Hauteur calculée à la largeur réelle : en taille automatique, le panneau garde la hauteur d'une
-        // première mise en page étroite (tuiles empilées) et laisse un grand vide sous les écrans.
-        _cards = new FlowLayoutPanel { AutoSize = false, WrapContents = true, Margin = new Padding(0, 8, 0, 0) };
-        _cards.Resize += (_, _) => FitCards();
+        _cards = new WrapPanel { Margin = new Padding(0, 8, 0, 0) };
         Add(screens, _cards);
         Add(root, screens);
 
@@ -437,12 +448,6 @@ internal sealed class HomePage : Page
         Cmd.SaveSnapshot(name, null);
     }
 
-    private void FitCards()
-    {
-        int h = _cards.GetPreferredSize(new Size(Math.Max(1, _cards.Width), 0)).Height;
-        if (_cards.Height != h) _cards.Height = h;
-    }
-
     private void BuildCards(List<MonitorState> mons)
     {
         _cards.SuspendLayout();
@@ -466,7 +471,6 @@ internal sealed class HomePage : Page
             _cardParts[id] = (map, title, layout, toggle, show);
         }
         _cards.ResumeLayout();
-        FitCards();
     }
 }
 
@@ -503,7 +507,7 @@ internal sealed class ScreensPage : Page
         var add = Btn("Nouvelle disposition…", () => { if (_map.Selected is { } ms) Cmd.EditLayout(ms, LayoutDefinition.FullId); }, primary: true, glyph: Glyphs.Add);
         Add(step2, TitleRow(_galleryTitle, add));
         Add(step2, Hint("Un clic applique la disposition tout de suite. Clic droit : plus d'actions. ★ = disposition des nouveaux écrans."));
-        _gallery = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = Padding.Empty };
+        _gallery = new WrapPanel { Margin = Padding.Empty };
         Add(step2, _gallery);
         _rename = Btn("Renommer…", RenameCurrent, glyph: Glyphs.Rename);
         _delete = Btn("Supprimer…", DeleteCurrent, danger: true, glyph: Glyphs.Delete);
@@ -686,7 +690,7 @@ internal sealed class OptionsPage : Page
         var start = Card("Démarrage");
         _autostart = Check(v => Cmd.SetAutoStart(v), "Démarrer SplitScreen avec Windows");
         Add(start, new SettingRow("Démarrer SplitScreen avec Windows", null, _autostart, divider: false));
-        _adminState = new Label { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 2, 16, 0), MaximumSize = new Size(520, 0) };
+        _adminState = new Label { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 2, 0, 0), Anchor = AnchorStyles.Left | AnchorStyles.Right };
         _admin = Btn("", () => Cmd.ToggleElevatedTask(FindForm()));
         var adminRow = new SettingRow("Fenêtres lancées en administrateur", null, _admin);
         ((TableLayoutPanel)adminRow.Label.Parent!).Controls.Add(_adminState);

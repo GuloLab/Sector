@@ -5,7 +5,8 @@ plein écran ne remplit que **sa zone**, et un raccourci bascule entre l'écran 
 
 ## Installation
 
-1. Construire l'exécutable : `.\scripts\build.ps1` → `publish\SplitScreen.exe` (autonome, aucun runtime à installer).
+1. Construire l'exécutable : double-cliquer sur `build.bat` (ferme SplitScreen, teste, publie puis relance) ou
+   `.\scripts\build.ps1` (tests et publication seuls) → `publish\SplitScreen.exe` (autonome, aucun runtime à installer).
 2. Lancer `SplitScreen.exe` : une icône apparaît dans la zone de notification.
 3. Facultatif : fenêtre SplitScreen → *Options* → **Démarrer SplitScreen avec Windows**.
 
@@ -148,6 +149,7 @@ SplitScreen.slnx
 src/SplitScreen.Core     cœur pur (géométrie, dispositions, voisinage, état, config) — testé
 src/SplitScreen.App      Win32, moteur, superpositions, icône, éditeur, fenêtre principale (WinForms)
 tests/SplitScreen.Core.Tests
+build.bat                ferme SplitScreen, lance scripts/build.ps1 (options transmises), relance l'exe publié
 scripts/build.ps1        tests + publication autonome (-Smoke : + test de fumée)
 scripts/smoke-test.ps1   test sur le bureau réel : F2/F3/F4, glisser, CPU/mémoire
 scripts/app-test.ps1     agrandir-dans-la-zone (modes Native et Button : bouton aligné, clic, Agrandir,

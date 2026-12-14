@@ -187,6 +187,8 @@ internal sealed class RulesPage : Page
         Add(rules, Row(fromBtn, Btn("Ajouter à la main", NewDraft), Btn("Tester : fenêtres correspondantes", TestDraft),
             Btn("Supprimer la règle…", DeleteSelected, danger: true, glyph: Glyphs.Delete)));
         _test = Add(rules, Hint(""));
+        _test.Visible = false; // vide, il réserverait une ligne sous les boutons
+        _test.TextChanged += (_, _) => _test.Visible = _test.Text.Length > 0;
         Add(root, rules);
         _msg = Add(root, Message());
 
@@ -206,7 +208,7 @@ internal sealed class RulesPage : Page
         _monitor = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280, AccessibleName = "Écran" };
         _monitor.SelectedIndexChanged += (_, _) => { if (!Loading) { BuildZoneBoxes(); DraftChanged(); } };
         EditorRow("Écran", _monitor);
-        _zones = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = new Padding(0, 2, 0, 2), AccessibleName = "Zones" };
+        _zones = new WrapPanel { Margin = new Padding(0, 2, 0, 2), AccessibleName = "Zones" };
         EditorRow("Zones (plusieurs = étirée)", _zones);
         _maximize = new CheckBox { Text = "Agrandie dans la zone", AutoSize = true, Margin = new Padding(0, 3, 0, 3) };
         _maximize.CheckedChanged += (_, _) => DraftChanged();
@@ -245,6 +247,9 @@ internal sealed class RulesPage : Page
     private void EditorRow(string label, Control c)
     {
         _editor.Controls.Add(new Label { Text = label, AutoSize = true, Margin = new Padding(0, 7, 16, 0) });
+        // Rangée qui passe à la ligne : étirée, sa hauteur suit sa largeur réelle (sinon le tableau la mesure plus
+        // étroite, sur deux lignes, et laisse la différence vide sous sa dernière ligne).
+        if (c is WrapPanel) c.Dock = DockStyle.Fill;
         _editor.Controls.Add(c);
     }
 
