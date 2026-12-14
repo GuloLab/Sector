@@ -22,6 +22,8 @@ internal sealed class ZoneEngine : IDisposable
     private readonly OverlayManager _overlay;
     private readonly Osd _osd;
     private readonly StackBadges _badges;
+    /// <summary>Fenêtres rendues jointives (coins droits, sans bordure) : marge 0 et placées dans une zone.</summary>
+    private readonly HashSet<nint> _seamless = new();
     private readonly CaptionButtonOverlay _caption = new();
     /// <summary>Fenêtre imposée au bouton de légende par un test silencieux (0 = fenêtre au premier plan).</summary>
     private nint _captionTestTarget;
@@ -108,6 +110,21 @@ internal sealed class ZoneEngine : IDisposable
             if (Win32.IsZoomed(h)) WindowOps.SetRect(h, ms.Info.WorkArea.Inflate(MaxInset(h, rec, ms)));
             else if (rec.InFullscreen) WindowOps.SetRect(h, ms.Info.Bounds);
         }
+        foreach (var h in _seamless) if (Win32.IsWindow(h)) Win32.SetSeamless(h, false);
+        _seamless.Clear();
+    }
+
+    /// <summary>
+    /// Marge 0 : une fenêtre dans une zone perd ses coins arrondis et sa bordure, sinon deux fenêtres voisines
+    /// laissent voir un trait et le fond aux coins. Rétabli dès qu'elle quitte sa zone ou que la marge change.
+    /// </summary>
+    // ponytail: rétablit l'apparence par défaut, pas un réglage propre à l'application (rare, illisible via DWM).
+    private void SyncSeamless(nint hwnd)
+    {
+        bool want = Config.Gap == 0 && _store.TryGet(hwnd)?.Assignment is not null;
+        if (want == _seamless.Contains(hwnd)) return;
+        Win32.SetSeamless(hwnd, want);
+        if (want) _seamless.Add(hwnd); else _seamless.Remove(hwnd);
     }
 
     public void Dispose()
@@ -214,6 +231,7 @@ internal sealed class ZoneEngine : IDisposable
             if (ev == Win32.EVENT_OBJECT_DESTROY)
             {
                 if (_store.TryGet(hwnd) is not null) { _store.Remove(hwnd); _badges.Invalidate(); }
+                _seamless.Remove(hwnd);
                 if (hwnd == _dragHwnd) EndDrag(commit: false);
                 if (hwnd == _caption.Target || hwnd == _captionTestTarget) { if (hwnd == _captionTestTarget) _captionTestTarget = 0; RefreshCaption(); }
                 return;
@@ -222,6 +240,7 @@ internal sealed class ZoneEngine : IDisposable
             try { Dispatch(ev, hwnd); }
             finally
             {
+                SyncSeamless(hwnd);
                 // Le bouton de légende suit la fenêtre active (activation, déplacement, glisser, agrandissement).
                 if (ev == Win32.EVENT_SYSTEM_FOREGROUND || hwnd == _caption.Target || hwnd == CaptionCandidate()) RefreshCaption();
             }

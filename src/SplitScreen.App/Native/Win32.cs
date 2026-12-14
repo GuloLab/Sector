@@ -166,6 +166,18 @@ internal static class Win32
         int colorref = c.R | (c.G << 8) | (c.B << 16);
         DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref colorref, sizeof(int));
     }
+    public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWA_BORDER_COLOR = 34;
+    /// <summary>
+    /// Fenêtre « jointive » (Windows 11) : coins droits et sans bordure DWM, comme une fenêtre ancrée par Snap ;
+    /// false rétablit l'apparence par défaut. Fonctionne sur les fenêtres des autres processus.
+    /// </summary>
+    public static void SetSeamless(nint hwnd, bool on)
+    {
+        int corner = on ? 1 : 0;                         // DWMWCP_DONOTROUND : DWMWCP_DEFAULT
+        int border = on ? unchecked((int)0xFFFFFFFE) : -1; // DWMWA_COLOR_NONE : DWMWA_COLOR_DEFAULT
+        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+        DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
+    }
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll")] public static extern nint GetDC(nint hwnd);
     [DllImport("user32.dll")] public static extern int ReleaseDC(nint hwnd, nint hdc);

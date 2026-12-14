@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 1.3.4 — 2026-12-14
+
+### Corrections
+- Marge 0 : plus de trait ni de vide entre deux fenêtres voisines. Le calcul des zones était exact, mais
+  Windows 11 trace une bordure de 1 px et arrondit les coins de chaque fenêtre. Une fenêtre placée dans une
+  zone a désormais des coins droits et pas de bordure (comme une fenêtre ancrée par Snap) ; l'apparence par
+  défaut revient quand elle quitte sa zone, quand la marge dépasse 0 ou quand SplitScreen se ferme.
+
 ## 1.3.3 — 2026-12-14
 
 ### Corrections

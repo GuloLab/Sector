@@ -10,7 +10,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>1.3.3</Version>
+    <Version>1.3.4</Version>
     <Product>SplitScreen</Product>
     <Description>Écrans virtuels et zones pour Windows 11</Description>
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
