@@ -590,7 +590,7 @@ internal sealed unsafe class X11Platform : IDesktopPlatform
     private static readonly uint[] Locks = [0, LockMask, Mod2Mask, LockMask | Mod2Mask];
 
     /// <summary>Touche virtuelle Windows (forme de la configuration) → keysym X11.</summary>
-    private static int Keysym(int vk) => vk switch
+    internal static int Keysym(int vk) => vk switch
     {
         >= 'A' and <= 'Z' => vk + 32,
         >= '0' and <= '9' or 0x20 => vk,

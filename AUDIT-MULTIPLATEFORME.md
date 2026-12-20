@@ -46,6 +46,14 @@ Tous ces chiffres : **[code]**, avant le lot L0.
 > Trois hypothèses démenties : un raccourci enregistré par le script garde une ancienne touche (l'application les enregistre
 > elle-même), un script ne connaît pas les touches enfoncées (protocole « keystate »), et KWin utilise déjà Maj+glisser pour ses tuiles.
 
+> **Mise à jour après le lot L4 (2026-12-20).** Vérifié avec GNOME Shell 50.1 (Ubuntu 26.04) et 51.0 (Ubuntu 26.10), virtuels,
+> pas encore sur un bureau GNOME physique. L'extension exporte un objet D-Bus et dessine les superpositions (widgets St) :
+> confirmé. Une extension se lit à l'ouverture de session : la première installation en demande une nouvelle, la réactivation
+> non. Démenti : le plein écran limité à la zone, car Mutter refuse de changer la taille d'une fenêtre agrandie ou en plein
+> écran (comme les gestionnaires X11). Les ruptures de GNOME 49 et 51 sont confirmées (`get_maximized`,
+> `Clutter.get_default_backend`, `vertical` retirés) ; l'extension ne s'en sert pas. Constat : le verrouillage de l'écran
+> désactive les extensions ; l'application reprend seule quand l'extension revient.
+
 ## Blocages dans le code
 
 ### 1. Le moteur suppose que les déplacements sont immédiats (le piège principal)
@@ -125,14 +133,14 @@ script ou l'extension évite cette limite.
 | Raccourcis globaux | oui | oui | oui | oui | oui |
 | Glisser avec Maj | oui | oui, glisser à déduire | oui | oui, glisser à déduire | oui |
 | Agrandir dans la zone (`Mod+M`) | oui | oui | oui | oui | oui |
-| Bouton Agrandir natif limité à la zone | oui | non | oui | oui | oui |
-| Plein écran limité à la zone | oui | non | oui (vérifié) | non (vérifié) | à prouver |
+| Bouton Agrandir natif limité à la zone | oui | non | oui | oui | oui (fenêtre normale) |
+| Plein écran limité à la zone | oui | non | oui (vérifié) | non (vérifié) | non (vérifié) |
 | Bouton ajouté dans la barre de titre | oui | plus tard | non | non | non |
 | Coins droits à marge 0 | oui | non | non | non | non |
 | Règles, espaces de travail, piles | oui | oui | oui | oui | oui |
 
 Hors Windows, ce tableau est la cible proposée, pas un résultat, sauf les colonnes X11 (lot L1, sous Xvfb) et
-KDE (lot L2, dans un KWin virtuel).
+KDE (lot L2, dans un KWin virtuel) et GNOME (lot L4, dans un GNOME Shell virtuel).
 
 ## Décisions recommandées
 

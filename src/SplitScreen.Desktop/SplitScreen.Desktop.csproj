@@ -21,6 +21,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="KWin\splitscreen.qml" LogicalName="splitscreen.qml" />
+    <EmbeddedResource Include="Gnome\extension.js" LogicalName="gnome/extension.js" />
+    <EmbeddedResource Include="Gnome\metadata.json" LogicalName="gnome/metadata.json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SplitScreen.Core\SplitScreen.Core.csproj" />

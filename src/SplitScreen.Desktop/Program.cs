@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using SplitScreen.Core;
+using SplitScreen.Desktop.Gnome;
 using SplitScreen.Desktop.KWin;
 using SplitScreen.Desktop.UI;
 using SplitScreen.Desktop.X11;
@@ -191,16 +192,23 @@ internal sealed class App(Options options) : Application
     {
         if (Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") != "wayland") return new X11Platform();
         string problem;
-        if ((Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Split(':').Contains("KDE"))
+        var desktops = (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Split(':');
+        if (desktops.Contains("KDE"))
         {
             try { return await KWinPlatform.ConnectAsync(); }
             catch (InvalidOperationException ex) { Log.Error("Connexion à KWin", ex); }
             problem = L.T("KWin n'a pas répondu à SplitScreen, qui demande KDE Plasma 6. Fermez puis rouvrez votre session, et réessayez.");
         }
+        else if (desktops.Contains("GNOME"))
+        {
+            try { return await GnomePlatform.ConnectAsync(); } // null : l'utilisateur sait déjà pourquoi
+            catch (InvalidOperationException ex) { Log.Error("Connexion à GNOME Shell", ex); }
+            problem = L.T("GNOME Shell n'a pas répondu à SplitScreen. Fermez puis rouvrez votre session, et réessayez.");
+        }
         else
         {
-            Log.Warn("Session Wayland sans KDE : non prise en charge.");
-            problem = L.T("Sous Wayland, SplitScreen ne gère que KDE Plasma 6. Ouvrez une session Plasma 6 ou une session X11 (« Xorg ») pour l'utiliser.");
+            Log.Warn("Session Wayland sans KDE ni GNOME : non prise en charge.");
+            problem = L.T("Sous Wayland, SplitScreen gère KDE Plasma 6 et GNOME. Pour un autre bureau, ouvrez une session X11 (« Xorg »).");
         }
         await Ui.Info(null, "SplitScreen", problem);
         return null;

@@ -8,8 +8,10 @@
   principale. La configuration a le même format que sous Windows. Sans équivalent sous X11 : le bouton ajouté dans la
   barre de titre, le plein écran limité à la zone et les coins droits à marge 0.
 - KDE Plasma 6 sous Wayland : mêmes fonctions, et le plein écran (F11, vidéo) reste dans la zone. SplitScreen charge un
-  script dans KWin au démarrage et le retire à l'arrêt, sans rien installer. Les autres sessions Wayland (GNOME, Sway…) ne
-  sont pas prises en charge.
+  script dans KWin au démarrage et le retire à l'arrêt, sans rien installer.
+- GNOME 50 et 51 sous Wayland : mêmes fonctions que sous X11. Au premier lancement, SplitScreen propose d'installer son
+  extension GNOME Shell, active à la session suivante, et de la réactiver si elle est désactivée. Les autres sessions
+  Wayland (Sway…) ne sont pas prises en charge.
 
 ### Interne (aucun changement visible)
 - Nouveau projet `SplitScreen.Desktop` (Avalonia, adaptateur X11) ; éditeur, pages et recherche partagent leur logique
@@ -17,6 +19,8 @@
 - `scripts/x11-test.py` : l'application Linux réelle dans un serveur X invisible, aussi en intégration continue.
 - Adaptateur `KWin/` (script QML, D-Bus, protocole Wayland « keystate ») et `scripts/kwin-test.py` : l'application réelle
   dans un KWin virtuel invisible, aussi en intégration continue.
+- Base `ScriptPlatform` commune aux bureaux Wayland ; adaptateur `Gnome/` (extension GNOME Shell en GJS, D-Bus) et
+  `scripts/gnome-test.py` : l'application réelle dans un GNOME Shell virtuel invisible, aussi en intégration continue.
 - Moteur et commandes extraits dans `SplitScreen.Engine`, sans dépendance à Windows, derrière l'interface
   `IPlatform` : première étape vers macOS et Linux. `WindowsPlatform` en est l'implémentation actuelle.
 - Le moteur accepte des déplacements de fenêtres différés (X11, Wayland) ; ils restent immédiats sous Windows.

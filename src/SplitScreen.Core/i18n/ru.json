@@ -420,10 +420,16 @@
   "Automatique (langue du système)": "Автоматически (язык системы)",
   "Démarrer SplitScreen à l'ouverture de session": "Запускать SplitScreen при входе в систему",
   "Oui": "Да",
-  "Sous Wayland, SplitScreen ne gère que KDE Plasma 6. Ouvrez une session Plasma 6 ou une session X11 (« Xorg ») pour l'utiliser.": "В Wayland SplitScreen поддерживает только KDE Plasma 6. Чтобы использовать его, войдите в сеанс Plasma 6 или X11 («Xorg»).",
   "KWin n'a pas répondu à SplitScreen, qui demande KDE Plasma 6. Fermez puis rouvrez votre session, et réessayez.": "KWin не ответил SplitScreen; требуется KDE Plasma 6. Выйдите из сеанса, войдите снова и повторите попытку.",
   "Agrandir = écran entier": "Развернуть = на весь экран",
   "Agrandir = dans la zone": "Развернуть = в зоне",
   "Agrandir (bouton, double-clic) : la fenêtre remplit seulement sa zone.\n": "Развернуть (кнопка, двойной щелчок): окно занимает только свою зону.\n",
-  "SplitScreen {0} — gestionnaire d'écrans virtuels": "SplitScreen {0} — менеджер виртуальных экранов"
+  "SplitScreen {0} — gestionnaire d'écrans virtuels": "SplitScreen {0} — менеджер виртуальных экранов",
+  "GNOME Shell n'a pas répondu à SplitScreen. Fermez puis rouvrez votre session, et réessayez.": "GNOME Shell не ответил SplitScreen. Выйдите из сеанса, войдите снова и повторите попытку.",
+  "Sous Wayland, SplitScreen gère KDE Plasma 6 et GNOME. Pour un autre bureau, ouvrez une session X11 (« Xorg »).": "В Wayland SplitScreen поддерживает KDE Plasma 6 и GNOME. Для другой среды откройте сеанс X11 («Xorg»).",
+  "Sous GNOME, SplitScreen a besoin de son extension GNOME Shell pour placer les fenêtres et dessiner les zones. L'installer maintenant ? Elle sera active à la prochaine ouverture de session.": "В GNOME для размещения окон и отображения зон SplitScreen нужно своё расширение GNOME Shell. Установить его сейчас? Оно заработает при следующем входе в систему.",
+  "L'extension GNOME Shell de SplitScreen doit être mise à jour. Le faire maintenant ? Elle sera à jour à la prochaine ouverture de session.": "Расширение GNOME Shell для SplitScreen нужно обновить. Обновить сейчас? Обновление вступит в силу при следующем входе в систему.",
+  "C'est fait. Fermez votre session puis rouvrez-la, et relancez SplitScreen.": "Готово. Выйдите из сеанса, войдите снова и перезапустите SplitScreen.",
+  "L'extension GNOME Shell de SplitScreen est désactivée. L'activer maintenant ?": "Расширение GNOME Shell для SplitScreen отключено. Включить его сейчас?",
+  "L'extension GNOME Shell de SplitScreen ne répond pas. Vérifiez qu'elle est activée dans l'application Extensions, puis relancez SplitScreen.": "Расширение GNOME Shell для SplitScreen не отвечает. Проверьте, что оно включено в приложении «Расширения», затем перезапустите SplitScreen."
 }

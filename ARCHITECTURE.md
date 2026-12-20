@@ -7,7 +7,7 @@
 | `src/SplitScreen.Core` | Cœur pur : géométrie, dispositions, calcul des zones en pixels, voisinage directionnel, affectation fenêtre→zone, état de bascule/zoom, raccourcis (analyse), configuration JSON + migration. | aucune (net10.0) |
 | `src/SplitScreen.Engine` | Moteur (`ZoneEngine`), raccourcis (`HotkeyManager`), commandes (`AppCommands`), journal, contrats `IPlatform` et `IAppHost`. | Core (net10.0) |
 | `src/SplitScreen.App` | Adaptateur Windows (`Native/WindowsPlatform`, P/Invoke `DllImport` écrits à la main), superpositions, icône de notification, éditeur, fenêtre principale. | Core, Engine, WinForms |
-| `src/SplitScreen.Desktop` | Application Linux : adaptateurs X11 (`X11/X11Platform`, P/Invoke écrits à la main) et KDE (`KWin/KWinPlatform`), icône, superpositions, éditeur et fenêtre principale en Avalonia. | Core, Engine, Avalonia 12 |
+| `src/SplitScreen.Desktop` | Application Linux : adaptateurs X11 (`X11/X11Platform`, P/Invoke écrits à la main), KDE (`KWin/KWinPlatform`) et GNOME (`Gnome/GnomePlatform`), icône, superpositions, éditeur et fenêtre principale en Avalonia. | Core, Engine, Avalonia 12 |
 | `tests/SplitScreen.Core.Tests` | Tests unitaires xUnit du cœur. | Core |
 | `tests/SplitScreen.Engine.Tests` | Scénarios du moteur sur un bureau simulé (`FakePlatform`), déplacements immédiats et différés. | Engine |
 
@@ -46,9 +46,16 @@
 - **Superpositions** : fenêtres Avalonia hors gestionnaire (*override-redirect*), transparentes aux clics (XShape), sans focus.
 - **Arrêt brutal** : rien à réparer, une fenêtre placée par SplitScreen est une fenêtre normale.
 
+## Adaptateurs Wayland : base commune `ScriptPlatform`
+
+Sous Wayland, seul le compositeur peut lire et placer les fenêtres. Un script logé dans le compositeur (KWin, GNOME Shell)
+exécute les ordres, décrit le bureau après chaque changement (même format JSON des deux côtés) et dessine les superpositions,
+sans aucune règle de zone. `ScriptPlatform` tient la copie du bureau, la traduit en événements du moteur et produit les ordres ;
+chaque bureau n'apporte que le transport, les raccourcis, les modificateurs et ses capacités (`Features`).
+
 ## Adaptateur KWin (`SplitScreen.Desktop/KWin`, KDE Plasma 6 sous Wayland)
 
-Seul KWin peut lire et placer les fenêtres. `KWinPlatform` lui fait charger `splitscreen.qml`, un script sans règle de zone.
+`KWinPlatform` fait charger à KWin `splitscreen.qml`, un script sans règle de zone.
 
 ```
 moteur ─ IPlatform ─ KWinPlatform ══ D-Bus de session ══ splitscreen.qml (dans KWin)
@@ -80,7 +87,35 @@ moteur ─ IPlatform ─ KWinPlatform ══ D-Bus de session ══ splitscreen
   Xwayland, sans position fiable entre des écrans d'échelles différentes.
 - **Redémarrage de KWin** : Xwayland s'arrête avec lui, donc l'interface Avalonia et SplitScreen aussi.
 
-Une session Wayland sans KWin affiche un message et s'arrête (lot GNOME de `PROMPT-MULTIPLATEFORME.md`).
+## Adaptateur GNOME (`SplitScreen.Desktop/Gnome`, GNOME 50 et 51 sous Wayland)
+
+GNOME Shell ne charge pas de script à la volée : il faut une extension, `splitscreen@gulolab.fr` (`extension.js`, format ESM,
+sans règle de zone), livrée dans l'exécutable.
+
+```
+moteur ─ IPlatform ─ GnomePlatform ══ D-Bus de session ══ extension.js (dans GNOME Shell)
+                         │   ordres : appel « Run » de /fr/gulolab/SplitScreen
+                         │   état : appel « State » en retour, vers le seul détenteur du nom fr.gulolab.SplitScreen
+                         └─ raccourcis : « Grab » / « Ungrab » (grab_accelerator de Mutter)
+```
+
+- **Installation** : au démarrage, `Hello` donne la version de l'extension en marche. Absente ou ancienne, SplitScreen propose de
+  la copier dans `~/.local/share/gnome-shell/extensions` et l'inscrit dans `enabled-extensions` : GNOME ne lit une nouvelle
+  extension qu'à l'ouverture de session. Désactivée, SplitScreen propose de la réactiver (`EnableExtension`), sans nouvelle session.
+- **Lien** : l'extension suit le nom D-Bus `fr.gulolab.SplitScreen`, pris par l'application. Dès qu'il apparaît, elle décrit tout le
+  bureau ; dès qu'il disparaît (arrêt propre ou brutal), elle efface les superpositions et lâche les raccourcis. Elle n'accepte
+  d'ordre que de ce détenteur, et l'application n'accepte d'état que du processus qui possède `org.gnome.Shell`.
+- **Verrouillage de l'écran** : GNOME désactive les extensions, puis les réactive. L'extension retrouve le nom et renvoie la liste
+  complète des fenêtres (`all`) ; l'application oublie celles qui ont disparu et redemande ses raccourcis.
+- **Raccourcis** : `grab_accelerator` raisonne en touches physiques : `Mod+1` marche aussi en AZERTY, sans double enregistrement.
+- **Glisser** : Mutter annonce le début et la fin (`grab-op-begin`, `grab-op-end`) mais pas les touches. Le temps du geste
+  seulement, l'extension lit pointeur et modificateurs toutes les 30 ms et n'envoie l'état que s'ils changent ; rien au repos.
+- **Agrandi et plein écran** : Mutter refuse de changer la taille d'une fenêtre agrandie ou en plein écran. Comme sous X11,
+  `NativeMaximizeInZone` seul : « agrandir dans la zone » donne une fenêtre normale à la taille de la zone.
+- **Superpositions** : widgets St ajoutés à `Main.layoutManager.uiGroup`, non réactifs ; refaits à chaque changement.
+- **Arrêt de GNOME Shell** : Xwayland s'arrête avec lui, donc SplitScreen aussi.
+
+Une autre session Wayland (Sway…) affiche un message et s'arrête.
 
 ## Flux d'événements
 
@@ -215,4 +250,5 @@ StateChanged (pause, disposition, configuration) ──────────�
 | F2 (cœur) non prouvé | `scripts/smoke-test.ps1` (fenêtre de test : F2/F3/F4, glisser) et `scripts/app-test.ps1` (Explorateur, Calculatrice UWP, Notepad, Terminal) |
 | Gestionnaires de fenêtres X11 au comportement différent | `scripts/x11-test.py` : 32 vérifications sous Xvfb, en intégration continue avec openbox et xfwm4 |
 | API des scripts KWin qui change entre deux versions de Plasma | `scripts/kwin-test.py` : vérifications dans un KWin virtuel, en intégration continue |
+| API de GNOME Shell qui change à chaque version majeure | `shell-version` limité aux versions vérifiées ; `scripts/gnome-test.py` dans un GNOME Shell virtuel, en intégration continue |
 | Raccourci accepté par `RegisterHotKey` mais intercepté par le shell (`Ctrl+Alt+Win+Tab`) | liste de combinaisons réservées dans Core, vérifiée au démarrage |

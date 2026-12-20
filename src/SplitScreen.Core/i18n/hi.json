@@ -420,10 +420,16 @@
   "Automatique (langue du système)": "स्वचालित (सिस्टम की भाषा)",
   "Démarrer SplitScreen à l'ouverture de session": "लॉगिन पर SplitScreen शुरू करें",
   "Oui": "हाँ",
-  "Sous Wayland, SplitScreen ne gère que KDE Plasma 6. Ouvrez une session Plasma 6 ou une session X11 (« Xorg ») pour l'utiliser.": "Wayland पर SplitScreen केवल KDE Plasma 6 के साथ काम करता है। इसे इस्तेमाल करने के लिए Plasma 6 या X11 (“Xorg”) सत्र खोलें।",
   "KWin n'a pas répondu à SplitScreen, qui demande KDE Plasma 6. Fermez puis rouvrez votre session, et réessayez.": "KWin ने SplitScreen को जवाब नहीं दिया; इसके लिए KDE Plasma 6 चाहिए। लॉग आउट करके फिर से लॉग इन करें और दोबारा कोशिश करें।",
   "Agrandir = écran entier": "बड़ा करें = पूरी स्क्रीन",
   "Agrandir = dans la zone": "बड़ा करें = ज़ोन के अंदर",
   "Agrandir (bouton, double-clic) : la fenêtre remplit seulement sa zone.\n": "बड़ा करें (बटन, डबल-क्लिक): विंडो केवल अपना ज़ोन भरती है।\n",
-  "SplitScreen {0} — gestionnaire d'écrans virtuels": "SplitScreen {0} — वर्चुअल स्क्रीन प्रबंधक"
+  "SplitScreen {0} — gestionnaire d'écrans virtuels": "SplitScreen {0} — वर्चुअल स्क्रीन प्रबंधक",
+  "GNOME Shell n'a pas répondu à SplitScreen. Fermez puis rouvrez votre session, et réessayez.": "GNOME Shell ने SplitScreen को जवाब नहीं दिया। लॉग आउट करके फिर से लॉग इन करें और दोबारा कोशिश करें।",
+  "Sous Wayland, SplitScreen gère KDE Plasma 6 et GNOME. Pour un autre bureau, ouvrez une session X11 (« Xorg »).": "Wayland पर SplitScreen, KDE Plasma 6 और GNOME का समर्थन करता है। किसी अन्य डेस्कटॉप के लिए X11 (\"Xorg\") सत्र खोलें।",
+  "Sous GNOME, SplitScreen a besoin de son extension GNOME Shell pour placer les fenêtres et dessiner les zones. L'installer maintenant ? Elle sera active à la prochaine ouverture de session.": "GNOME पर विंडो रखने और ज़ोन दिखाने के लिए SplitScreen को अपने GNOME Shell एक्सटेंशन की ज़रूरत है। अभी इंस्टॉल करें? यह अगली बार लॉग इन करने पर सक्रिय होगा।",
+  "L'extension GNOME Shell de SplitScreen doit être mise à jour. Le faire maintenant ? Elle sera à jour à la prochaine ouverture de session.": "SplitScreen के GNOME Shell एक्सटेंशन को अपडेट करना ज़रूरी है। अभी अपडेट करें? यह अगली बार लॉग इन करने पर अपडेट होगा।",
+  "C'est fait. Fermez votre session puis rouvrez-la, et relancez SplitScreen.": "हो गया। लॉग आउट करके फिर से लॉग इन करें और SplitScreen फिर से शुरू करें।",
+  "L'extension GNOME Shell de SplitScreen est désactivée. L'activer maintenant ?": "SplitScreen का GNOME Shell एक्सटेंशन बंद है। अभी चालू करें?",
+  "L'extension GNOME Shell de SplitScreen ne répond pas. Vérifiez qu'elle est activée dans l'application Extensions, puis relancez SplitScreen.": "SplitScreen का GNOME Shell एक्सटेंशन जवाब नहीं दे रहा। Extensions ऐप में जाँचें कि यह चालू है, फिर SplitScreen फिर से शुरू करें।"
 }

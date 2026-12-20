@@ -122,8 +122,8 @@ Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possib
 ## Linux
 
 Aperçu, à [construire depuis les sources](../README.fr.md#construire-depuis-les-sources). Il fonctionne dans une session
-X11 (XFCE, Cinnamon, MATE, openbox…) et sous KDE Plasma 6 (Wayland). Dans une autre session Wayland (GNOME, Sway…),
-SplitScreen l'indique et s'arrête.
+X11 (XFCE, Cinnamon, MATE, openbox…), sous KDE Plasma 6 et sous GNOME 50 ou 51 (Wayland). Dans une autre session
+Wayland (Sway…), SplitScreen l'indique et s'arrête.
 
 - **Raccourcis** : `Super` remplace `Windows`, par exemple `Ctrl+Alt+Super+M`. Dans `config.json`, la touche s'écrit
   toujours `Win`.
@@ -142,6 +142,14 @@ SplitScreen l'indique et s'arrête.
       l'emportent. Pour garder les deux, choisissez `Ctrl` ou `Alt` avec la clé `dragModifier`.
     - Ses raccourcis apparaissent dans les réglages de KDE tant qu'il tourne. Changez-les dans SplitScreen, pas là.
     - Si KWin redémarre, SplitScreen s'arrête avec lui : relancez-le.
+- **GNOME 50 et 51 (Wayland)** : comme sous X11, le plein écran occupe tout l'écran et une fenêtre agrandie « dans la zone »
+  devient une fenêtre normale à la taille de la zone : GNOME ne laisse pas changer la taille d'une fenêtre agrandie.
+    - Au premier lancement, SplitScreen propose d'installer son extension GNOME Shell (`splitscreen@gulolab.fr`, dans
+      `~/.local/share/gnome-shell/extensions`). Elle n'est active qu'après avoir fermé puis rouvert la session. Désactivée,
+      SplitScreen propose de la réactiver ; une nouvelle version de SplitScreen peut demander de la mettre à jour.
+    - L'extension ne fait rien sans SplitScreen. À son arrêt, même brutal, elle efface les zones et rend les raccourcis.
+      Pour la retirer : application *Extensions*, ou supprimer son dossier.
+    - GNOME n'affiche l'icône qu'avec une extension d'icônes de notification (installée d'office sur Ubuntu).
 - **Terminaux** : certains arrondissent leur taille à un nombre entier de caractères, donc un peu moins que la zone.
 - **Démarrage automatique** : *Options* → *Démarrer SplitScreen à l'ouverture de session* crée
   `~/.config/autostart/splitscreen.desktop`.

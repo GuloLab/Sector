@@ -56,3 +56,14 @@ jobs:
       - run: dotnet publish src/SplitScreen.Desktop -c Release -r linux-x64 --self-contained false -o out
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends kwin-wayland kwin-style-breeze xwayland qt6-wayland libkscreen-bin konsole dbus python3-dbus python3-gi libice6 libsm6 libxi6 libxcursor1 libfontconfig1 fonts-dejavu-core
       - run: /usr/bin/python3 scripts/kwin-test.py out
+
+  gnome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/SplitScreen.Desktop -c Release -r linux-x64 --self-contained false -o out
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gnome-shell gnome-text-editor xwayland dbus dbus-daemon python3-dbus libglib2.0-bin libice6 libsm6 libxi6 libxcursor1 libfontconfig1 fonts-dejavu-core
+      - run: /usr/bin/python3 scripts/gnome-test.py out

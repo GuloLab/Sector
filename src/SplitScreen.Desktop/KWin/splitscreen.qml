@@ -20,7 +20,7 @@ Item {
 
     // ── Vers l'application : l'état, jamais d'interprétation ──
 
-    KWin.DBusCall { id: state; service: root.service; path: "/KWin"; dbusInterface: "fr.gulolab.SplitScreen"; method: "State" }
+    KWin.DBusCall { id: state; service: root.service; path: "/SplitScreen"; dbusInterface: "fr.gulolab.SplitScreen"; method: "State" }
 
     function box(r) { return [r.x, r.y, r.width, r.height].map(Math.round) }
 
@@ -103,7 +103,7 @@ Item {
 
     KWin.DBusCall {
         id: next
-        service: root.service; path: "/KWin"; dbusInterface: "fr.gulolab.SplitScreen"; method: "Next"
+        service: root.service; path: "/SplitScreen"; dbusInterface: "fr.gulolab.SplitScreen"; method: "Next"
         property bool failed: false
         onFinished: r => { failed = false; if (root.run(r[0])) call() }
         // Un premier échec peut être un délai dépassé. Un second : l'application a disparu, ou ne répond plus.
