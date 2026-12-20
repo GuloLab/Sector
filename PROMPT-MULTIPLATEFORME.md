@@ -106,6 +106,8 @@ rends compte au lieu de contourner.
 - SplitScreen installe, met à jour et retire lui-même son script. Arrêter SplitScreen rend les fenêtres à l'écran entier.
 
 ### L3 — macOS 15 et plus (Apple Silicon)
+> **Abandonné le 2026-12-20** : ce lot ne sera pas réalisé (voir `AUDIT-MULTIPLATEFORME.md`).
+
 - API d'accessibilité (`AXUIElement`, un `AXObserver` par application), `NSWorkspace` pour les activations,
   `RegisterEventHotKey` pour les raccourcis. Fixe un délai d'attente court sur les appels d'accessibilité : une application
   figée ne doit pas bloquer le moteur.

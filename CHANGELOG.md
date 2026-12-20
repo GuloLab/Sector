@@ -26,7 +26,7 @@
 - Base `ScriptPlatform` commune aux bureaux Wayland ; adaptateur `Gnome/` (extension GNOME Shell en GJS, D-Bus) et
   `scripts/gnome-test.py` : l'application réelle dans un GNOME Shell virtuel invisible, aussi en intégration continue.
 - Moteur et commandes extraits dans `SplitScreen.Engine`, sans dépendance à Windows, derrière l'interface
-  `IPlatform` : première étape vers macOS et Linux. `WindowsPlatform` en est l'implémentation actuelle.
+  `IPlatform` : première étape vers Linux. `WindowsPlatform` en est l'implémentation actuelle.
 - Le moteur accepte des déplacements de fenêtres différés (X11, Wayland) ; ils restent immédiats sous Windows.
 - `scripts/test-vm.ps1` : tests sur bureau réel dans une VM invisible (Bac à sable Windows ouvert sur un bureau caché),
   avec de vraies frappes et le glisser avec Maj. `build.ps1 -Smoke` l'utilise.

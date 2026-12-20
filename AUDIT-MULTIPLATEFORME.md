@@ -54,6 +54,10 @@ Tous ces chiffres : **[code]**, avant le lot L0.
 > `Clutter.get_default_backend`, `vertical` retirés) ; l'extension ne s'en sert pas. Constat : le verrouillage de l'écran
 > désactive les extensions ; l'application reprend seule quand l'extension revient.
 
+> **Décision (2026-12-20) : macOS abandonné.** Le lot L3 n'est pas réalisé : trop compliqué pour le gain (Mac, compte
+> Apple Developer, autorisation d'accessibilité accordée à la main). Les sections macOS ci-dessous restent pour mémoire ;
+> l'intégration continue ne tourne plus sur macOS.
+
 ## Blocages dans le code
 
 ### 1. Le moteur suppose que les déplacements sont immédiats (le piège principal)
