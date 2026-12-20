@@ -110,6 +110,10 @@ that every text of the app is translated in every language.
 `scripts\smoke-test.ps1` simulates keyboard and mouse for about 25 seconds: don't use the PC meanwhile.
 `scripts\app-test.ps1` only sends messages to its test windows.
 
+## Support
+
+A question or a problem? Write to [splitscreen@gulolab.fr](mailto:splitscreen@gulolab.fr).
+
 ## License
 
 [GNU GPL v3](LICENSE) © 2026 GuloLab ([gulolab@gulolab.fr](mailto:gulolab@gulolab.fr)).

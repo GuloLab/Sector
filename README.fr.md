@@ -107,6 +107,10 @@ scripts/                      build.ps1, smoke-test.ps1, app-test.ps1
 `scripts\smoke-test.ps1` simule clavier et souris pendant environ 25 secondes : n'utilisez pas le PC pendant ce
 temps. `scripts\app-test.ps1` n'envoie que des messages aux fenêtres de test.
 
+## Assistance
+
+Une question, un problème ? Écrivez à [splitscreen@gulolab.fr](mailto:splitscreen@gulolab.fr).
+
 ## Licence
 
 [GNU GPL v3](LICENSE) © 2026 GuloLab ([gulolab@gulolab.fr](mailto:gulolab@gulolab.fr)).
