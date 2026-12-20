@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using SplitScreen.Core;
+using SplitScreen.Engine;
 using FormsTimer = System.Windows.Forms.Timer;
 
 namespace SplitScreen.App.UI;
@@ -7,7 +8,7 @@ namespace SplitScreen.App.UI;
 /// <summary>
 /// Fenêtre principale (« Centre de contrôle »). Une seule instance ; la fermer ne quitte pas SplitScreen.
 /// Navigation à gauche (recherche d'un réglage, 6 pages, Options séparé en bas). Les pages sont créées à la
-/// première visite et rechargées sur <see cref="Engine.ZoneEngine.StateChanged"/> (regroupé par un minuteur
+/// première visite et rechargées sur <see cref="ZoneEngine.StateChanged"/> (regroupé par un minuteur
 /// de 100 ms : un changement au clavier apparaît en moins de 500 ms).
 /// </summary>
 internal sealed class MainForm : Form

@@ -81,7 +81,7 @@ public class UiLogicTests
         Assert.Empty(HotkeyConflicts.Find(cfg, f1, null, snap));
 
         var reserved = Hotkey.Parse("Ctrl+Win+Left")!.Value;
-        Assert.Contains("Windows", Assert.Single(HotkeyConflicts.Find(cfg, reserved, HotkeyAction.MoveLeft, null)));
+        Assert.Contains("Windows", Assert.Single(HotkeyConflicts.Find(cfg, reserved, HotkeyAction.MoveLeft, null, HostOs.Windows)));
     }
 
     [Fact]
@@ -111,8 +111,8 @@ public class UiLogicTests
         Assert.Equal(2, r.Zones.Count);
         Assert.Equal(r.TitleContains, c.TitleContains);
 
-        Assert.Equal("Outlook.exe", RuleLogic.NormalizeProcess(" Outlook "));
-        Assert.Equal("a.EXE", RuleLogic.NormalizeProcess("a.EXE"));
+        Assert.Equal("Outlook.exe", RuleLogic.NormalizeProcess(" Outlook ", HostOs.Windows));
+        Assert.Equal("a.EXE", RuleLogic.NormalizeProcess("a.EXE", HostOs.Windows));
         Assert.Equal("", RuleLogic.NormalizeProcess("  "));
     }
 

@@ -1,8 +1,8 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
-using SplitScreen.App.Engine;
 using SplitScreen.App.Native;
 using SplitScreen.Core;
+using SplitScreen.Engine;
 using FormsTimer = System.Windows.Forms.Timer;
 
 namespace SplitScreen.App.UI;
@@ -236,41 +236,24 @@ internal sealed class Osd : IDisposable
 /// <summary>Pastilles « ⧉ n » en haut des zones qui contiennent plusieurs fenêtres (V2).</summary>
 internal sealed class StackBadges : IDisposable
 {
-    private readonly ZoneEngine _engine;
     private readonly Dictionary<(string, int), BadgeForm> _forms = new();
-    private readonly FormsTimer _debounce = new() { Interval = 250 };
 
-    public StackBadges(ZoneEngine engine)
+    public void Show(IReadOnlyList<(MonitorState Monitor, int Zone, int Count)> stacks)
     {
-        _engine = engine;
-        _debounce.Tick += (_, _) => { _debounce.Stop(); Refresh(); };
-    }
-
-    public void Invalidate() { _debounce.Stop(); _debounce.Start(); }
-
-    private void Refresh()
-    {
-        try
+        var seen = new HashSet<(string, int)>();
+        foreach (var (ms, zone, count) in stacks)
         {
-            var seen = new HashSet<(string, int)>();
-            if (!_engine.Paused)
-                foreach (var (ms, zone, count) in _engine.StackCounts())
-                {
-                    if (count < 2) continue;
-                    var key = (ms.Id, zone);
-                    seen.Add(key);
-                    if (!_forms.TryGetValue(key, out var f)) _forms[key] = f = new BadgeForm();
-                    f.Display(ms.Zones[zone], ms.Info.Dpi, count);
-                }
-            foreach (var (key, f) in _forms.ToList())
-                if (!seen.Contains(key)) { f.Dispose(); _forms.Remove(key); }
+            var key = (ms.Id, zone);
+            seen.Add(key);
+            if (!_forms.TryGetValue(key, out var f)) _forms[key] = f = new BadgeForm();
+            f.Display(ms.Zones[zone], ms.Info.Dpi, count);
         }
-        catch (Exception ex) { Log.Error("Pastilles", ex); }
+        foreach (var (key, f) in _forms.ToList())
+            if (!seen.Contains(key)) { f.Dispose(); _forms.Remove(key); }
     }
 
     public void Dispose()
     {
-        _debounce.Dispose();
         foreach (var f in _forms.Values) f.Dispose();
         _forms.Clear();
     }

@@ -1,5 +1,6 @@
-using SplitScreen.App.Engine;
+using SplitScreen.App.Native;
 using SplitScreen.Core;
+using SplitScreen.Engine;
 using FormsTimer = System.Windows.Forms.Timer;
 
 namespace SplitScreen.App.UI;
@@ -724,7 +725,7 @@ internal sealed class OptionsPage : Page
         _autostart = Check(v => Cmd.SetAutoStart(v), L.T("Démarrer SplitScreen avec Windows"));
         Add(start, new SettingRow(L.T("Démarrer SplitScreen avec Windows"), null, _autostart, divider: false));
         _adminState = new Label { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 2, 0, 0), Anchor = AnchorStyles.Left | AnchorStyles.Right };
-        _admin = Btn("", () => Cmd.ToggleElevatedTask(FindForm()));
+        _admin = Btn("", () => Ctx.ToggleElevatedTask(FindForm()));
         var adminRow = new SettingRow(L.T("Fenêtres lancées en administrateur"), null, _admin);
         ((TableLayoutPanel)adminRow.Label.Parent!).Controls.Add(_adminState);
         Add(start, adminRow);
@@ -800,10 +801,10 @@ internal sealed class OptionsPage : Page
         int li = Array.FindIndex(Languages, l => l.Code == cfg.Language?.Trim().ToLowerInvariant());
         _language.SelectedIndex = li < 0 ? 0 : li;
         _autostart.Checked = Cmd.AutoStartEnabled;
-        _adminState.Text = Cmd.IsElevated
+        _adminState.Text = WindowOps.IsProcessElevated()
             ? L.T("SplitScreen est lancé en administrateur : il gère aussi ces fenêtres.")
             : L.T("Elles ne peuvent être gérées que si SplitScreen est lui aussi lancé en administrateur.");
-        _admin.Text = Cmd.IsElevated ? L.T("Supprimer le démarrage en administrateur…") : L.T("Démarrer en administrateur…");
+        _admin.Text = WindowOps.IsProcessElevated() ? L.T("Supprimer le démarrage en administrateur…") : L.T("Démarrer en administrateur…");
         _help.Text = Cmd.HelpText().Replace("\t", "  —  ").Replace("\n", Environment.NewLine);
     }
 }

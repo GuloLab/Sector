@@ -1,7 +1,7 @@
 using System.Drawing.Drawing2D;
-using SplitScreen.App.Engine;
 using SplitScreen.App.Native;
 using SplitScreen.Core;
+using SplitScreen.Engine;
 
 namespace SplitScreen.App.UI;
 
@@ -110,10 +110,10 @@ internal sealed class TrayController : IDisposable
         }
         var autostart = new ToolStripMenuItem(L.T("Démarrer avec Windows")) { Checked = Cmd.AutoStartEnabled };
         autostart.Click += (_, _) => Cmd.SetAutoStart(!autostart.Checked);
-        var elevated = new ToolStripMenuItem(Cmd.IsElevated
+        var elevated = new ToolStripMenuItem(WindowOps.IsProcessElevated()
             ? L.T("Lancé en administrateur ✓ (gère aussi les fenêtres admin)")
             : L.T("Démarrer en administrateur (gérer les fenêtres admin)…"));
-        elevated.Click += (_, _) => Cmd.ToggleElevatedTask(null);
+        elevated.Click += (_, _) => _ctx.ToggleElevatedTask(null);
         var cfg = new ToolStripMenuItem(L.T("Configuration"));
         cfg.DropDownItems.Add(L.T("Ouvrir config.json"), null, (_, _) => Cmd.OpenConfigFile());
         cfg.DropDownItems.Add(L.T("Recharger la configuration"), null, (_, _) => Cmd.ReloadConfig());

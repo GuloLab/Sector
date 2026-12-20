@@ -1,8 +1,6 @@
-using SplitScreen.App.Engine;
-using SplitScreen.App.Native;
 using SplitScreen.Core;
 
-namespace SplitScreen.App.UI;
+namespace SplitScreen.Engine;
 
 /// <summary>Fenêtre ouverte proposée pour créer une règle ou ignorer une application.</summary>
 internal sealed record OpenWindow(nint Handle, string Process, string ClassName, string Title)
@@ -17,30 +15,38 @@ internal sealed record OpenWindow(nint Handle, string Process, string ClassName,
 /// </summary>
 internal sealed class AppCommands
 {
-    private readonly SplitScreenContext _ctx;
+    private readonly ZoneEngine _engine;
+    private readonly HotkeyManager _hotkeys;
+    private readonly IPlatform _platform;
+    private readonly IAppHost _host;
 
-    public AppCommands(SplitScreenContext ctx) => _ctx = ctx;
+    public AppCommands(ZoneEngine engine, HotkeyManager hotkeys, IPlatform platform, IAppHost host)
+    {
+        _engine = engine;
+        _hotkeys = hotkeys;
+        _platform = platform;
+        _host = host;
+    }
 
-    private ZoneEngine Engine => _ctx.Engine;
-    private AppConfig Config => _ctx.Config;
+    private AppConfig Config => _engine.Config;
 
     /// <summary>Enregistre la configuration et prévient l'interface.</summary>
     private void Commit()
     {
-        _ctx.SaveConfig();
-        Engine.RaiseStateChanged();
+        _host.SaveConfig();
+        _engine.RaiseStateChanged();
     }
 
     // ── État général ──
 
-    public void SetPaused(bool paused) => Engine.Paused = paused;
+    public void SetPaused(bool paused) => _engine.Paused = paused;
 
     public void SetMaximizeMode(MaximizeMode mode)
     {
         if (Config.MaximizeMode == mode) return;
         Config.MaximizeMode = mode;
-        _ctx.SaveConfig();
-        Engine.ApplyConfigChange(); // les fenêtres agrandies suivent le nouveau mode ; signale le changement
+        _host.SaveConfig();
+        _engine.ApplyConfigChange(); // les fenêtres agrandies suivent le nouveau mode ; signale le changement
     }
 
     /// <summary>Le bouton « Agrandir dans la zone » réapparaît pour cet exécutable.</summary>
@@ -62,15 +68,15 @@ internal sealed class AppCommands
     public void SetLanguage(string code) { Config.Language = code; Commit(); }
 
     /// <summary>Quitte puis relance SplitScreen (nouvelle langue) ; la fenêtre principale se rouvre.</summary>
-    public void Restart() { Program.RestartRequested = true; Exit(); }
+    public void Restart() => _host.Restart();
 
     public void SetGap(int gap)
     {
         gap = Math.Clamp(gap, 0, 100);
         if (Config.Gap == gap) return;
         Config.Gap = gap;
-        _ctx.SaveConfig();
-        Engine.ApplyConfigChange(); // replace les fenêtres et signale le changement
+        _host.SaveConfig();
+        _engine.ApplyConfigChange(); // replace les fenêtres et signale le changement
     }
 
     public void SetDragModifier(string key)
@@ -81,12 +87,12 @@ internal sealed class AppCommands
 
     // ── Écrans et dispositions ──
 
-    public MonitorState? Monitor(string id) => Engine.MonitorStates.FirstOrDefault(m => m.Id == id);
+    public MonitorState? Monitor(string id) => _engine.MonitorStates.FirstOrDefault(m => m.Id == id);
 
-    public void SetLayout(MonitorState ms, string layoutId) => Engine.SetLayout(ms, layoutId);
-    public void ToggleZones(MonitorState ms) => Engine.ToggleZones(ms);
-    public void FlashMonitor(MonitorState ms) => Engine.FlashMonitor(ms);
-    public void ShowAllZones() => Engine.OnHotkey(HotkeyAction.ShowZones);
+    public void SetLayout(MonitorState ms, string layoutId) => _engine.SetLayout(ms, layoutId);
+    public void ToggleZones(MonitorState ms) => _engine.ToggleZones(ms);
+    public void FlashMonitor(MonitorState ms) => _engine.FlashMonitor(ms);
+    public void ShowAllZones() => _engine.OnHotkey(HotkeyAction.ShowZones);
 
     public void SetDefaultLayout(string id)
     {
@@ -95,7 +101,7 @@ internal sealed class AppCommands
         Commit();
     }
 
-    public void EditLayout(MonitorState ms, string? layoutId) => LayoutEditorForm.Open(_ctx, ms, layoutId);
+    public void EditLayout(MonitorState ms, string? layoutId) => _host.OpenEditor(ms, layoutId);
 
     public LayoutDefinition DuplicateLayout(string id)
     {
@@ -107,33 +113,33 @@ internal sealed class AppCommands
     public bool RenameLayout(string id, string name)
     {
         if (!LayoutOps.Rename(Config, id, name)) return false;
-        _ctx.SaveConfig();
-        Engine.ApplyConfigChange(); // les états d'écran portent la définition : la rafraîchir
+        _host.SaveConfig();
+        _engine.ApplyConfigChange(); // les états d'écran portent la définition : la rafraîchir
         return true;
     }
 
     public void DeleteLayout(string id)
     {
         LayoutOps.Remove(Config, id);
-        _ctx.SaveConfig();
-        Engine.ApplyConfigChange();
+        _host.SaveConfig();
+        _engine.ApplyConfigChange();
     }
 
     // ── Raccourcis ──
 
-    public IReadOnlyDictionary<HotkeyAction, string> EffectiveHotkeys => _ctx.Hotkeys.Effective;
-    public IReadOnlyDictionary<HotkeyAction, string> HotkeyProblems => _ctx.Hotkeys.Problems;
-    public IReadOnlyDictionary<string, string> SnapshotHotkeyProblems => _ctx.Hotkeys.SnapshotProblems;
+    public IReadOnlyDictionary<HotkeyAction, string> EffectiveHotkeys => _hotkeys.Effective;
+    public IReadOnlyDictionary<HotkeyAction, string> HotkeyProblems => _hotkeys.Problems;
+    public IReadOnlyDictionary<string, string> SnapshotHotkeyProblems => _hotkeys.SnapshotProblems;
 
-    public string KeyText(HotkeyAction a) => _ctx.Hotkeys.Effective.TryGetValue(a, out var k) ? k : "";
+    public string KeyText(HotkeyAction a) => _hotkeys.Effective.TryGetValue(a, out var k) ? k : "";
 
     /// <summary>Libère les raccourcis pendant une capture (sinon la combinaison déclencherait l'action).</summary>
-    public void SuspendHotkeys() => _ctx.Hotkeys.Suspend();
+    public void SuspendHotkeys() => _hotkeys.Suspend();
 
     /// <summary>Réenregistre les raccourcis après une capture, sans bulle (l'état s'affiche dans la page).</summary>
     public void ResumeHotkeys()
     {
-        if (_ctx.Hotkeys.Suspended) { _ctx.Hotkeys.RegisterAll(Config); Engine.RaiseStateChanged(); }
+        if (_hotkeys.Suspended) { _hotkeys.RegisterAll(Config); _engine.RaiseStateChanged(); }
     }
 
     /// <summary>Conflits d'une combinaison : Windows, autres actions/espaces, autre application.</summary>
@@ -142,7 +148,7 @@ internal sealed class AppCommands
         var list = HotkeyConflicts.Find(Config, hk, action, snapshot).ToList();
         bool unchanged = action is { } a ? Hotkey.Parse(Config.Hotkeys.GetValueOrDefault(a)) == hk
                        : snapshot is not null && Hotkey.Parse(snapshot.Hotkey) == hk;
-        if (list.Count == 0 && !unchanged && !_ctx.Hotkeys.IsAvailable(hk))
+        if (list.Count == 0 && !unchanged && !_hotkeys.IsAvailable(hk))
             list.Add(L.F("« {0} » est déjà utilisé par une autre application.", hk));
         return list;
     }
@@ -151,9 +157,9 @@ internal sealed class AppCommands
     public void SetHotkey(HotkeyAction action, string text)
     {
         Config.Hotkeys[action] = text;
-        _ctx.SaveConfig();
-        _ctx.Hotkeys.RegisterAll(Config);
-        Engine.RaiseStateChanged();
+        _host.SaveConfig();
+        _hotkeys.RegisterAll(Config);
+        _engine.RaiseStateChanged();
     }
 
     public void ResetHotkey(HotkeyAction action) => SetHotkey(action, DefaultHotkeys.Create()[action]);
@@ -161,9 +167,9 @@ internal sealed class AppCommands
     public void ResetAllHotkeys()
     {
         Config.Hotkeys = DefaultHotkeys.Create();
-        _ctx.SaveConfig();
-        _ctx.Hotkeys.RegisterAll(Config);
-        Engine.RaiseStateChanged();
+        _host.SaveConfig();
+        _hotkeys.RegisterAll(Config);
+        _engine.RaiseStateChanged();
     }
 
     // ── Règles ──
@@ -172,9 +178,9 @@ internal sealed class AppCommands
     public List<OpenWindow> OpenWindows()
     {
         var list = new List<OpenWindow>();
-        foreach (var h in WindowOps.TopLevelWindowsZOrder())
+        foreach (var h in _platform.WindowsZOrder())
         {
-            var f = WindowOps.Facts(h);
+            var f = _platform.Facts(h);
             if (string.IsNullOrEmpty(f.ProcessName) || string.IsNullOrWhiteSpace(f.Title)) continue;
             if (!WindowFilter.IsManageable(f, [])) continue;
             list.Add(new OpenWindow(h, f.ProcessName, f.ClassName, f.Title));
@@ -189,17 +195,17 @@ internal sealed class AppCommands
     /// <summary>Règle préremplie depuis une fenêtre : sa zone actuelle (ou « ignorer »).</summary>
     public WindowRule RuleFromWindow(nint hwnd, bool ignore)
     {
-        var f = WindowOps.Facts(hwnd);
+        var f = _platform.Facts(hwnd);
         if (ignore) return new WindowRule { Process = f.ProcessName, Action = RuleAction.Ignore };
-        var mon = Engine.MonitorStates.FirstOrDefault(m => m.Info.Handle == Monitors.FromWindow(hwnd)) ?? Engine.Primary;
+        var mon = _engine.MonitorStates.FirstOrDefault(m => m.Info.Handle == _platform.MonitorFromWindow(hwnd)) ?? _engine.Primary;
         int zone = 1, monitor = 1;
         if (mon is not null)
         {
-            var vis = Win32.VisibleRect(hwnd) ?? mon.Info.WorkArea;
-            zone = ZoneNavigator.MajorityZone(Engine.EffectiveZones(mon), vis) + 1;
+            var vis = _platform.VisibleRect(hwnd) ?? mon.Info.WorkArea;
+            zone = ZoneNavigator.MajorityZone(_engine.EffectiveZones(mon), vis) + 1;
             monitor = mon.Info.Number;
         }
-        return new WindowRule { Process = f.ProcessName, Monitor = monitor, Zones = [Math.Max(1, zone)], Maximize = Win32.IsZoomed(hwnd) };
+        return new WindowRule { Process = f.ProcessName, Monitor = monitor, Zones = [Math.Max(1, zone)], Maximize = _platform.IsMaximized(hwnd) };
     }
 
     public void AddRule(WindowRule rule) { Config.Rules.Add(rule); Commit(); }
@@ -217,7 +223,7 @@ internal sealed class AppCommands
     /// <summary>Menu de l'icône : règle pour la fenêtre active (remplace une règle générale existante).</summary>
     public string? AddRuleFromActive(nint hwnd, bool ignore)
     {
-        if (hwnd == 0 || WindowOps.IsOwnProcess(hwnd)) return null;
+        if (hwnd == 0 || _platform.Facts(hwnd).IsOwnProcess) return null;
         var rule = RuleFromWindow(hwnd, ignore);
         if (string.IsNullOrEmpty(rule.Process)) return null;
         Config.Rules.RemoveAll(r => r.Process.Equals(rule.Process, StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(r.TitleContains));
@@ -247,21 +253,21 @@ internal sealed class AppCommands
 
     public Snapshot SaveSnapshot(string name, string? hotkey)
     {
-        var snap = Engine.CaptureSnapshot(name.Trim());
+        var snap = _engine.CaptureSnapshot(name.Trim());
         snap.Hotkey = Hotkey.Parse(hotkey) is { } hk ? hk.ToString() : null;
         SnapshotOps.AddOrReplace(Config, snap);
-        _ctx.SaveConfig();
-        _ctx.Hotkeys.RegisterAll(Config);
-        Engine.RaiseStateChanged();
-        Engine.ShowMessage(L.F("Espace « {0} » enregistré ({1} fenêtres)", snap.Name, snap.Entries.Count));
+        _host.SaveConfig();
+        _hotkeys.RegisterAll(Config);
+        _engine.RaiseStateChanged();
+        _engine.ShowMessage(L.F("Espace « {0} » enregistré ({1} fenêtres)", snap.Name, snap.Entries.Count));
         return snap;
     }
 
-    public int RestoreSnapshot(Snapshot s) => Engine.RestoreSnapshot(s);
+    public int RestoreSnapshot(Snapshot s) => _engine.RestoreSnapshot(s);
 
     public void ReplaceSnapshot(Snapshot s)
     {
-        s.Entries = Engine.CaptureSnapshot(s.Name).Entries;
+        s.Entries = _engine.CaptureSnapshot(s.Name).Entries;
         Commit();
     }
 
@@ -269,69 +275,49 @@ internal sealed class AppCommands
     {
         if (string.IsNullOrWhiteSpace(name) || SnapshotOps.NameTaken(Config, name, s)) return false;
         s.Name = name.Trim();
-        _ctx.SaveConfig();
-        _ctx.Hotkeys.RegisterAll(Config);
-        Engine.RaiseStateChanged();
+        _host.SaveConfig();
+        _hotkeys.RegisterAll(Config);
+        _engine.RaiseStateChanged();
         return true;
     }
 
     public void SetSnapshotHotkey(Snapshot s, string? hotkey)
     {
         s.Hotkey = string.IsNullOrWhiteSpace(hotkey) ? null : hotkey;
-        _ctx.SaveConfig();
-        _ctx.Hotkeys.RegisterAll(Config);
-        Engine.RaiseStateChanged();
+        _host.SaveConfig();
+        _hotkeys.RegisterAll(Config);
+        _engine.RaiseStateChanged();
     }
 
     public void DeleteSnapshot(Snapshot s)
     {
         Config.Snapshots.Remove(s);
-        _ctx.SaveConfig();
-        _ctx.Hotkeys.RegisterAll(Config);
-        Engine.RaiseStateChanged();
+        _host.SaveConfig();
+        _hotkeys.RegisterAll(Config);
+        _engine.RaiseStateChanged();
     }
 
     // ── Système ──
 
-    public bool AutoStartEnabled => AutoStart.IsEnabled();
+    public bool AutoStartEnabled => _platform.AutoStart;
 
-    public void SetAutoStart(bool on) { AutoStart.Set(on); Engine.RaiseStateChanged(); }
-
-    public bool IsElevated => WindowOps.IsProcessElevated();
-
-    /// <summary>Crée (ou supprime, si déjà lancé en administrateur) la tâche de démarrage élevé, avec confirmation.</summary>
-    public void ToggleElevatedTask(IWin32Window? owner)
-    {
-        if (WindowOps.IsProcessElevated() && AutoStart.IsElevatedTaskInstalled())
-        {
-            if (MessageBox.Show(owner, L.T("Supprimer le démarrage automatique en administrateur ?"), "SplitScreen", MessageBoxButtons.YesNo) == DialogResult.Yes)
-                AutoStart.SetElevatedTask(false);
-            Engine.RaiseStateChanged();
-            return;
-        }
-        var answer = MessageBox.Show(owner,
-            L.T("Windows empêche une application normale de déplacer les fenêtres lancées en administrateur.\n\nSplitScreen peut créer une tâche planifiée qui le lance en administrateur à chaque ouverture de session (une confirmation Windows va s'afficher). Relancez ensuite votre session ou démarrez la tâche.\n\nContinuer ?"),
-            "SplitScreen", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-        if (answer == DialogResult.Yes && AutoStart.SetElevatedTask(true))
-            _ctx.Balloon("SplitScreen", L.T("Tâche créée : SplitScreen démarrera en administrateur à la prochaine session."), ToolTipIcon.Info);
-        Engine.RaiseStateChanged();
-    }
+    public void SetAutoStart(bool on) { _platform.AutoStart = on; _engine.RaiseStateChanged(); }
 
     public void OpenConfigFile()
     {
-        if (!File.Exists(_ctx.ConfigPath)) _ctx.SaveConfig();
-        WindowOps.OpenWithShell(_ctx.ConfigPath);
+        if (!File.Exists(_host.ConfigPath)) _host.SaveConfig();
+        _host.OpenPath(_host.ConfigPath);
     }
 
-    public void ReloadConfig() => _ctx.ReloadConfig();
+    public void ReloadConfig() => _host.ReloadConfig();
 
-    public void OpenLogs() => WindowOps.OpenWithShell(Log.Directory);
+    public void OpenLogs() => _host.OpenPath(Log.Directory);
 
-    public string ConfigPath => _ctx.ConfigPath;
+    public string ConfigPath => _host.ConfigPath;
 
-    public void OpenMainWindow(string? page = null) => _ctx.OpenMainWindow(page);
+    public void OpenMainWindow(string? page = null) => _host.OpenMainWindow(page);
 
-    public void Exit() => _ctx.Exit();
+    public void Exit() => _host.Exit();
 
     /// <summary>Texte d'aide des raccourcis (menu « Aide » et page Options).</summary>
     public string HelpText()

@@ -99,13 +99,16 @@ Prérequis : Windows 11 x64 et le SDK .NET 10. Double-cliquez sur `build.bat` : 
 
 ```
 src/SplitScreen.Core          logique pure (zones, dispositions, configuration), testée
-src/SplitScreen.App           Windows, moteur, fenêtres et interface (WinForms)
-tests/SplitScreen.Core.Tests  tests unitaires
-scripts/                      build.ps1, smoke-test.ps1, app-test.ps1
+src/SplitScreen.Engine        moteur et commandes, sans dépendance à Windows
+src/SplitScreen.App           adaptateur Windows, fenêtres et interface (WinForms)
+tests/                        tests unitaires de Core et du moteur (bureau simulé)
+scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1
 ```
 
-`scripts\smoke-test.ps1` simule clavier et souris pendant environ 25 secondes : n'utilisez pas le PC pendant ce
-temps. `scripts\app-test.ps1` n'envoie que des messages aux fenêtres de test.
+`scripts\test-vm.ps1` lance les tests sur bureau réel dans une machine virtuelle invisible (Bac à sable Windows, à
+activer dans les fonctionnalités de Windows) : vous pouvez continuer à travailler. Lancé directement,
+`scripts\smoke-test.ps1` prend le clavier et la souris pendant environ 25 secondes, sauf avec `-Silent` ;
+`scripts\app-test.ps1` n'envoie que des messages, mais ouvre des applications à l'écran.
 
 ## Assistance
 

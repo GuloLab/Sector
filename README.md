@@ -99,16 +99,18 @@ restarting it.
 
 ```
 src/SplitScreen.Core          pure logic (zones, layouts, configuration, translations), tested
-src/SplitScreen.App           Windows, engine, windows and user interface (WinForms)
-tests/SplitScreen.Core.Tests  unit tests
-scripts/                      build.ps1, smoke-test.ps1, app-test.ps1
+src/SplitScreen.Engine        engine and commands, with no dependency on Windows
+src/SplitScreen.App           Windows adapter, windows and user interface (WinForms)
+tests/                        unit tests for Core and Engine (simulated desktop)
+scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1
 ```
 
 Translations live in `src/SplitScreen.Core/i18n/<language>.json` (French text → translation); a unit test checks
 that every text of the app is translated in every language.
 
-`scripts\smoke-test.ps1` simulates keyboard and mouse for about 25 seconds: don't use the PC meanwhile.
-`scripts\app-test.ps1` only sends messages to its test windows.
+`scripts\test-vm.ps1` runs the real-desktop tests in an invisible virtual machine (Windows Sandbox, to be enabled in
+Windows Features), so you can keep working. Run directly, `scripts\smoke-test.ps1` takes over keyboard and mouse for
+about 25 seconds, unless you add `-Silent`; `scripts\app-test.ps1` only sends messages, but opens apps on screen.
 
 ## Support
 

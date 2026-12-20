@@ -147,16 +147,18 @@ public static class HotkeyCapture
     }
 }
 
-/// <summary>Conflits d'un raccourci avec Windows et avec les autres raccourcis de SplitScreen.</summary>
+/// <summary>Conflits d'un raccourci avec le système et avec les autres raccourcis de SplitScreen.</summary>
 public static class HotkeyConflicts
 {
     /// <param name="forAction">Action modifiée (exclue de la recherche de doublons), sinon null.</param>
     /// <param name="forSnapshot">Espace de travail modifié (exclu), sinon null.</param>
-    public static IReadOnlyList<string> Find(AppConfig cfg, Hotkey hk, HotkeyAction? forAction, Snapshot? forSnapshot)
+    public static IReadOnlyList<string> Find(AppConfig cfg, Hotkey hk, HotkeyAction? forAction, Snapshot? forSnapshot, HostOs? os = null)
     {
         var list = new List<string>();
-        if (Hotkey.IsKnownWindowsShortcut(hk))
-            list.Add(L.F("« {0} » est un raccourci réservé par Windows.", hk));
+        if (ReservedShortcuts.Contains(hk, os))
+            list.Add((os ?? Host.Current) == HostOs.Windows
+                ? L.F("« {0} » est un raccourci réservé par Windows.", hk)
+                : L.F("« {0} » est un raccourci réservé par le système.", hk));
         foreach (var (action, text) in cfg.Hotkeys.OrderBy(k => k.Key))
             if (action != forAction && Hotkey.Parse(text) == hk)
                 list.Add(L.F("« {0} » est déjà utilisé par « {1} ».", hk, HotkeyLabels.For(action)));
@@ -208,11 +210,11 @@ public static class RuleLogic
         Monitor = r.Monitor, Zones = r.Zones.ToList(), Maximize = r.Maximize,
     };
 
-    /// <summary>Nom d'exécutable normalisé (« Outlook » → « Outlook.exe »), espaces retirés.</summary>
-    public static string NormalizeProcess(string text)
+    /// <summary>Nom d'exécutable normalisé, espaces retirés ; sous Windows, « Outlook » → « Outlook.exe ».</summary>
+    public static string NormalizeProcess(string text, HostOs? os = null)
     {
         var t = text.Trim();
-        if (t.Length == 0) return t;
+        if (t.Length == 0 || (os ?? Host.Current) != HostOs.Windows) return t;
         return t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? t : t + ".exe";
     }
 }

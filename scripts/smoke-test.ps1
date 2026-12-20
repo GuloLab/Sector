@@ -3,13 +3,19 @@
   Test de fumée de SplitScreen sur le bureau réel : agrandir dans la zone, bascules, déplacements, plein écran.
 .DESCRIPTION
   Lance SplitScreen avec une configuration temporaire (2×2, marge 0) et une fenêtre de test, puis vérifie
-  les rectangles obtenus. Seule la fenêtre de test est manipulée. Durée ≈ 20 s. Ne pas toucher clavier/souris.
+  les rectangles obtenus. Seule la fenêtre de test est manipulée. Durée ≈ 20 s. Ne pas toucher clavier/souris,
+  sauf avec -Silent.
   Prérequis : aucune instance de SplitScreen déjà lancée ; écran principal avec mise à l'échelle quelconque.
 .PARAMETER Exe
   Chemin de SplitScreen.exe (par défaut : build Release).
+.PARAMETER Silent
+  Aucune frappe ni mouvement de souris simulés, et la fenêtre active ne change pas : le PC reste utilisable. Les
+  raccourcis sont envoyés par message (WM_HOTKEY) et visent la fenêtre de test ; les processus ouverts sont ignorés par
+  l'instance de test. Non couverts : l'arrivée réelle des touches et le glisser avec Maj (il lit la vraie souris).
 #>
 param(
-    [string]$Exe = (Join-Path $PSScriptRoot '..\src\SplitScreen.App\bin\Release\net10.0-windows\SplitScreen.exe')
+    [string]$Exe = (Join-Path $PSScriptRoot '..\src\SplitScreen.App\bin\Release\net10.0-windows\SplitScreen.exe'),
+    [switch]$Silent
 )
 $ErrorActionPreference = 'Stop'
 
@@ -47,6 +53,9 @@ public static class SS {
         i.mi.dwFlags = 0x0001 | 0x8000 | 0x4000 | extra; // MOVE | ABSOLUTE | VIRTUALDESK
         SendInput(1, new[] { i }, Marshal.SizeOf(typeof(INPUT)));
     }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int RegisterWindowMessage(string name);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern void NotifyWinEvent(uint ev, IntPtr h, int obj, int child);
     public static void KeyState(ushort vk, bool up) { SendInput(1, new[] { Key(vk, up) }, Marshal.SizeOf(typeof(INPUT))); }
     public static void Dpi() { SetThreadDpiAwarenessContext(new IntPtr(-4)); }
     public static RECT Win(IntPtr h) { RECT r; GetWindowRect(h, out r); return r; }
@@ -73,7 +82,7 @@ function Near($a, $b, $tol = 2) { [Math]::Abs($a.L - $b.L) -le $tol -and [Math]:
 function New-Rect($l, $t, $r, $b) { $x = New-Object SS+RECT; $x.L = $l; $x.T = $t; $x.R = $r; $x.B = $b; $x }
 function WaitFor([scriptblock]$cond, [int]$timeoutMs = 1500) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    while ($sw.ElapsedMilliseconds -lt $timeoutMs) { if (& $cond) { return $sw.ElapsedMilliseconds } ; Start-Sleep -Milliseconds 5 }
+    while ($sw.ElapsedMilliseconds -lt $timeoutMs) { if ($h -and [SS]::GetForegroundWindow() -eq $h -and -not $script:stolen) { $script:stolen = $name }; if (& $cond) { return $sw.ElapsedMilliseconds } ; Start-Sleep -Milliseconds 5 }
     return -1
 }
 function Check($name, [scriptblock]$cond, $expected, [scriptblock]$actual, [int]$timeoutMs = 1500) {
@@ -81,8 +90,24 @@ function Check($name, [scriptblock]$cond, $expected, [scriptblock]$actual, [int]
     $ok = $ms -ge 0
     $results.Add([pscustomobject]@{ Test = $name; OK = $ok; 'Délai (ms)' = $(if ($ok) { $ms } else { '-' }); Attendu = "$expected"; Obtenu = "$(& $actual)" })
 }
-function Hotkey([UInt16[]]$keys) { [SS]::Chord(@([UInt16]0x11, [UInt16]0x12, [UInt16]0x5B) + $keys) } # Ctrl+Alt+Win+…
+# Actions des touches utilisées, pour -Silent (identifiants lus dans le journal de l'instance de test)
+$actions = @{ 0x5A = 'ToggleZones'; 0x0D = 'ZoomWindow'; 0x27 = 'MoveRight'; 0x31 = 'SendToZone1'; 0x53 = 'SwapStart' }
+function Post-App([int]$msg, [IntPtr]$wParam) {
+    $mw = [SS]::FindWindow([NullString]::Value, 'SplitScreen.MessageWindow')
+    if (-not [SS]::PostMessage($mw, $msg, $wParam, [IntPtr]::Zero)) { throw 'Message refusé par SplitScreen' }
+}
+function Hotkey([UInt16[]]$keys) {
+    if (-not $Silent) { [SS]::Chord(@([UInt16]0x11, [UInt16]0x12, [UInt16]0x5B) + $keys); return } # Ctrl+Alt+Win+…
+    $id = $ids[$actions[[int]$keys[0]]]
+    if (-not $id) { throw "Raccourci non enregistré : $($actions[[int]$keys[0]])" }
+    Post-App 0x0312 ([IntPtr]$id) # WM_HOTKEY
+}
+function Set-Maximized([bool]$on) {
+    if ($Silent) { [void][SS]::PostMessage($h, 0x0112, [IntPtr]$(if ($on) { 0xF030 } else { 0xF120 }), [IntPtr]::Zero) } # WM_SYSCOMMAND
+    else { [void][SS]::ShowWindow($h, $(if ($on) { 3 } else { 9 })) }
+}
 function EnsureForeground($h) {
+    if ($Silent) { return $true } # la cible des raccourcis est imposée, le focus reste à l'utilisateur
     if ([SS]::GetForegroundWindow() -eq $h) { return $true }
     [void][SS]::SetForegroundWindow($h); Start-Sleep -Milliseconds 150
     if ([SS]::GetForegroundWindow() -eq $h) { return $true }
@@ -95,19 +120,28 @@ $Exe = (Resolve-Path $Exe).Path
 $work = Join-Path ([IO.Path]::GetTempPath()) ("splitscreen-smoke-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
 $cfg = Join-Path $work 'config.json'
-'{ "version": 2, "gap": 0, "defaultLayoutId": "grid2x2", "maximizeMode": "Native" }' | Set-Content -Encoding UTF8 $cfg
+$config = @{ version = 2; gap = 0; defaultLayoutId = 'grid2x2'; maximizeMode = 'Native' }
+# L'utilisateur continue à travailler : l'instance de test ne doit toucher à aucune de ses fenêtres.
+if ($Silent) { $config.ignoredProcesses = @(Get-Process | Where-Object { $_.ProcessName -ne 'SplitScreen' } | ForEach-Object { $_.ProcessName + '.exe' } | Sort-Object -Unique) }
+$config | ConvertTo-Json | Set-Content -Encoding UTF8 $cfg
 
 $app = Start-Process $Exe -ArgumentList @('--config', "`"$cfg`"", '--log-dir', "`"$work`"", '--verbose') -PassThru
 Start-Sleep -Milliseconds 1500
 if ($app.HasExited) { throw "SplitScreen s'est arrêté (code $($app.ExitCode)) : une instance tourne-t-elle déjà ?" }
 $title = 'SS-SMOKE-' + (Get-Random)
-$tw = Start-Process $Exe -ArgumentList @('--test-window', $title) -PassThru
+$tw = Start-Process $Exe -ArgumentList (@('--test-window', $title) + $(if ($Silent) { '--no-activate' })) -PassThru
 $h = [IntPtr]::Zero
 Start-Sleep -Milliseconds 1200 # WinForms peut recréer le handle pendant l'affichage
 [void](WaitFor { $script:h = [SS]::FindWindow([NullString]::Value, $title); $script:h -ne [IntPtr]::Zero } 5000)
 if ($h -eq [IntPtr]::Zero) { & $Exe --exit; if (-not $tw.HasExited) { $tw.Kill() }; throw 'Fenêtre de test introuvable' }
 
 try {
+    if ($Silent) {
+        $ids = @{}
+        $line = Select-String -Path (Join-Path $work 'splitscreen.log') -Encoding UTF8 -Pattern 'Identifiants des raccourcis : (.+)$' | Select-Object -Last 1
+        foreach ($pair in $line.Matches[0].Groups[1].Value.Trim() -split ' ') { $n, $v = $pair -split '='; $ids[$n] = [int]$v }
+        Post-App ([SS]::RegisterWindowMessage('SplitScreen.CaptionTarget')) $h
+    }
     $mi = [SS]::Primary(); $wa = $mi.rcWork; $mb = $mi.rcMonitor
     $waW = $wa.R - $wa.L; $waH = $wa.B - $wa.T
     $mx = $wa.L + [int][Math]::Round($waW * 0.5, [MidpointRounding]::AwayFromZero)
@@ -122,11 +156,11 @@ try {
     $normal = [SS]::Win($h)
 
     # F2 : agrandir → remplit seulement la zone
-    [void][SS]::ShowWindow($h, 3)
+    Set-Maximized $true
     Check 'F2 agrandir → zone 1' { [SS]::IsZoomed($h) -and (Near ([SS]::Vis($h)) $z0) } $z0 { [SS]::Vis($h) }
 
     $fg = EnsureForeground $h
-    $results.Add([pscustomobject]@{ Test = 'Fenêtre de test au premier plan'; OK = $fg; 'Délai (ms)' = '-'; Attendu = 'oui'; Obtenu = "$fg" })
+    if (-not $Silent) { $results.Add([pscustomobject]@{ Test = 'Fenêtre de test au premier plan'; OK = $fg; 'Délai (ms)' = '-'; Attendu = 'oui'; Obtenu = "$fg" }) }
     if ($fg) {
         Hotkey @([UInt16]0x5A) # Z
         Check 'F3 Mod+Z → écran entier' { [SS]::IsZoomed($h) -and (Near ([SS]::Vis($h)) $wa) } $wa { [SS]::Vis($h) }
@@ -145,7 +179,7 @@ try {
     }
 
     # Restaurer → taille flottante d'origine
-    [void][SS]::ShowWindow($h, 9)
+    Set-Maximized $false
     Check 'F2 restaurer → taille d''origine' { -not [SS]::IsZoomed($h) -and (Near ([SS]::Win($h)) $normal) } $normal { [SS]::Win($h) }
 
     # Plein écran sans bordure → ramené à la zone
@@ -160,14 +194,28 @@ try {
         # Échange : Mod+S puis → (fenêtre seule : déplacement vers la zone vide)
         Hotkey @([UInt16]0x53)
         Start-Sleep -Milliseconds 150
-        [SS]::Chord([UInt16]0x27)
+        if ($Silent) { Post-App 0x0312 ([IntPtr]($ids['SwapLeft'] + 2)) } else { [SS]::Chord([UInt16]0x27) } # Direction.Right
         Check 'F4 Mod+S puis → → zone 2' { Near ([SS]::Vis($h)) $z1 } $z1 { [SS]::Vis($h) }
         Start-Sleep -Milliseconds 300
-        [SS]::Chord([UInt16]0x27) # la flèche seule doit être rendue au système après l'échange
+        if (-not $Silent) { [SS]::Chord([UInt16]0x27) } # la flèche seule doit être rendue au système après l'échange
     }
 
+    if ($Silent) {
+        # Glisser sans Maj de la zone 2 à la zone 1 : événements de début et de fin émis à la place de la souris.
+        # La fenêtre doit devenir libre, puis s'agrandir dans la zone où elle a été posée.
+        [SS]::NotifyWinEvent(0x000A, $h, 0, 0) # EVENT_SYSTEM_MOVESIZESTART
+        foreach ($x in 500, 400, 300) { [void][SS]::SetWindowPos($h, [IntPtr]::Zero, $wa.L + $x, $wa.T + 80, 520, 360, 0x14); Start-Sleep -Milliseconds 50 }
+        [SS]::NotifyWinEvent(0x000B, $h, 0, 0) # EVENT_SYSTEM_MOVESIZEEND
+        Start-Sleep -Milliseconds 300
+        $free = New-Rect ($wa.L + 300) ($wa.T + 80) ($wa.L + 820) ($wa.T + 440)
+        Check 'F4 glisser sans Maj → libre' { Near ([SS]::Win($h)) $free } $free { [SS]::Win($h) }
+        Start-Sleep -Milliseconds 2100 # sans frappes réelles, le test dépasse 6 placements en 2 s et déclencherait le limiteur
+        Set-Maximized $true
+        Check 'F4 puis agrandir → zone 1' { [SS]::IsZoomed($h) -and (Near ([SS]::Vis($h)) $z0) } $z0 { [SS]::Vis($h) }
+        $results.Add([pscustomobject]@{ Test = 'Focus laissé à l''utilisateur'; OK = (-not $script:stolen); 'Délai (ms)' = '-'; Attendu = 'oui'; Obtenu = $(if ($script:stolen) { "non ($script:stolen)" } else { 'oui' }) })
+    }
     # Glisser avec Maj (déposer dans une zone) puis Maj+Ctrl (étirer sur deux zones)
-    if (EnsureForeground $h) {
+    elseif (EnsureForeground $h) {
         [void][SS]::SetWindowPos($h, [IntPtr]::Zero, $wa.L + 300, $wa.T + 200, 520, 360, 0x14)
         Start-Sleep -Milliseconds 300
         [SS+POINT]$old = New-Object SS+POINT; [void][SS]::GetCursorPos([ref]$old)

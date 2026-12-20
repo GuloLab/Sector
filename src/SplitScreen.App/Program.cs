@@ -1,7 +1,7 @@
-using SplitScreen.App.Engine;
 using SplitScreen.App.Native;
 using SplitScreen.App.UI;
 using SplitScreen.Core;
+using SplitScreen.Engine;
 
 namespace SplitScreen.App;
 
@@ -27,7 +27,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         string? configPath = null, logDir = null, testWindow = null;
-        bool verbose = false, exit = false, editor = false, ui = false;
+        bool verbose = false, noActivate = false, exit = false, editor = false, ui = false;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i].ToLowerInvariant())
@@ -39,10 +39,11 @@ internal static class Program
                 case "--editor": editor = true; break;
                 case "--ui": ui = true; break;
                 case "--test-window" when i + 1 < args.Length: testWindow = args[++i]; break;
+                case "--no-activate": noActivate = true; break; // avec --test-window
             }
         }
         if (exit) return MessageWindow.PostExit() ? 0 : 1;
-        if (testWindow is not null) return TestWindow.Run(testWindow);
+        if (testWindow is not null) return TestWindow.Run(testWindow, noActivate);
         bool customConfig = configPath is not null;
         configPath ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SplitScreen", "config.json");
         logDir ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SplitScreen", "logs");
@@ -99,10 +100,11 @@ internal static class Program
 }
 
 /// <summary>Assemble configuration, moteur, raccourcis et icône de notification.</summary>
-internal sealed class SplitScreenContext : ApplicationContext
+internal sealed class SplitScreenContext : ApplicationContext, IAppHost
 {
     private readonly string _configPath;
     private readonly MessageWindow _messages = new();
+    private readonly WindowsPlatform _platform;
     private readonly HotkeyManager _hotkeys;
     private readonly ZoneEngine _engine;
     private readonly TrayController _tray;
@@ -124,19 +126,19 @@ internal sealed class SplitScreenContext : ApplicationContext
         var loaded = ConfigStore.Load(configPath);
         foreach (var w in loaded.Warnings) Log.Warn("Configuration : " + w);
 
-        _engine = new ZoneEngine(loaded.Config);
-        _hotkeys = new HotkeyManager(_messages.Handle);
+        _platform = new WindowsPlatform(_messages);
+        _engine = new ZoneEngine(loaded.Config, _platform);
+        _hotkeys = new HotkeyManager(_platform);
         _engine.ConfigChanged += SaveConfig;
         _engine.SwapModeChanged += on => _hotkeys.SetSwapKeys(on);
-        _messages.DisplayChanged += _engine.OnDisplayChanged;
-        _messages.Hotkey += OnHotkey;
+        _platform.HotkeyPressed += OnHotkey;
         _messages.ExitRequested += Exit;
         _messages.EditorRequested += OpenEditor;
         _messages.OpenRequested += () => OpenMainWindow(null);
         if (Log.Verbose) _messages.CaptionTargetRequested += _engine.SetCaptionTestTarget; // tests silencieux (--verbose) uniquement
         if (loaded.Migrated) SaveConfig();
 
-        _commands = new AppCommands(this);
+        _commands = new AppCommands(_engine, _hotkeys, _platform, this);
         _tray = new TrayController(this);
         _engine.Notify += msg => _tray.Balloon("SplitScreen", msg, ToolTipIcon.Warning);
         _engine.Start();
@@ -217,6 +219,31 @@ internal sealed class SplitScreenContext : ApplicationContext
         if (ms is not null) LayoutEditorForm.Open(this, ms);
     }
 
+    void IAppHost.OpenEditor(MonitorState monitor, string? layoutId) => LayoutEditorForm.Open(this, monitor, layoutId);
+
+    public void OpenPath(string path) => WindowOps.OpenWithShell(path);
+
+    /// <summary>Crée (ou supprime, si déjà lancé en administrateur) la tâche de démarrage élevé, avec confirmation.</summary>
+    public void ToggleElevatedTask(IWin32Window? owner)
+    {
+        if (WindowOps.IsProcessElevated() && AutoStart.IsElevatedTaskInstalled())
+        {
+            if (MessageBox.Show(owner, L.T("Supprimer le démarrage automatique en administrateur ?"), "SplitScreen", MessageBoxButtons.YesNo) == DialogResult.Yes)
+                AutoStart.SetElevatedTask(false);
+            _engine.RaiseStateChanged();
+            return;
+        }
+        var answer = MessageBox.Show(owner,
+            L.T("Windows empêche une application normale de déplacer les fenêtres lancées en administrateur.\n\nSplitScreen peut créer une tâche planifiée qui le lance en administrateur à chaque ouverture de session (une confirmation Windows va s'afficher). Relancez ensuite votre session ou démarrez la tâche.\n\nContinuer ?"),
+            "SplitScreen", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (answer == DialogResult.Yes && AutoStart.SetElevatedTask(true))
+            Balloon("SplitScreen", L.T("Tâche créée : SplitScreen démarrera en administrateur à la prochaine session."), ToolTipIcon.Info);
+        _engine.RaiseStateChanged();
+    }
+
+    /// <summary>Quitte puis relance SplitScreen (nouvelle langue) ; la fenêtre principale se rouvre.</summary>
+    public void Restart() { Program.RestartRequested = true; Exit(); }
+
     public void Exit()
     {
         try { _engine.Paused = true; _engine.ReleaseWindows(); }
@@ -233,6 +260,7 @@ internal sealed class SplitScreenContext : ApplicationContext
             _hotkeys.Dispose();
             _engine.Dispose();
             _tray.Dispose();
+            _platform.Dispose();
             _messages.Dispose();
         }
         base.Dispose(disposing);
@@ -242,13 +270,26 @@ internal sealed class SplitScreenContext : ApplicationContext
 /// <summary>Fenêtre ordinaire redimensionnable, utilisée par le test de fumée (--test-window "titre").</summary>
 internal static class TestWindow
 {
-    public static int Run(string title)
+    /// <param name="silent">Refuse toute activation : l'utilisateur garde le focus, même quand la fenêtre est agrandie.</param>
+    public static int Run(string title, bool silent)
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
-        using var f = new Form { Text = title, StartPosition = FormStartPosition.Manual, Location = new Point(200, 200), Size = new Size(640, 420) };
+        using var f = new QuietForm { Text = title, StartPosition = FormStartPosition.Manual, Location = new Point(200, 200), Size = new Size(640, 420) };
         f.Controls.Add(new Label { Text = L.T("Fenêtre de test SplitScreen"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter });
+        if (silent) SetWindowsHookEx(5 /* WH_CBT */, RefuseActivation, 0, GetCurrentThreadId());
         Application.Run(f);
         return 0;
     }
+
+    /// <summary>Ne prend pas le focus à l'ouverture.</summary>
+    private sealed class QuietForm : Form
+    {
+        protected override bool ShowWithoutActivation => true;
+    }
+
+    private delegate nint HookProc(int code, nint wParam, nint lParam);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint SetWindowsHookEx(int id, HookProc proc, nint module, uint thread);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    private static readonly HookProc RefuseActivation = (code, _, _) => code == 5 /* HCBT_ACTIVATE */ ? 1 : 0;
 }

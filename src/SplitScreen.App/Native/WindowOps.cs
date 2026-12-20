@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using SplitScreen.Core;
+using SplitScreen.Engine;
 
 namespace SplitScreen.App.Native;
 
@@ -37,7 +38,7 @@ internal static class WindowOps
         return pid == OwnPid;
     }
 
-    public static WindowFacts Facts(nint hwnd) => new(
+    public static WindowFacts Facts(nint hwnd) => WindowStyles.ToFacts(
         Win32.ClassName(hwnd),
         Win32.Title(hwnd),
         ProcessName(hwnd),
@@ -91,8 +92,6 @@ internal static class WindowOps
         return r;
     }
 
-    public enum MoveResult { Ok, Failed, AccessDenied }
-
     /// <summary>Applique un rectangle fenêtre exact (sans activer ni changer l'ordre Z).</summary>
     /// <param name="force">Ne pas envoyer WM_WINDOWPOSCHANGING : l'application ne peut plus annuler
     /// le déplacement (Chromium en plein écran).</param>
@@ -127,14 +126,6 @@ internal static class WindowOps
         Win32.EnumWindows((h, _) => { list.Add(h); return true; }, 0);
         return list;
     }
-
-    public static string Describe(nint hwnd)
-    {
-        try { return $"0x{hwnd:X} {ProcessName(hwnd)} « {Truncate(Win32.Title(hwnd), 40)} »"; }
-        catch { return $"0x{hwnd:X}"; }
-    }
-
-    private static string Truncate(string s, int n) => s.Length <= n ? s : s[..n] + "…";
 
     public static bool IsProcessElevated()
     {

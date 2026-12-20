@@ -5,8 +5,26 @@
 | Projet | Rôle | Dépendances |
 |---|---|---|
 | `src/SplitScreen.Core` | Cœur pur : géométrie, dispositions, calcul des zones en pixels, voisinage directionnel, affectation fenêtre→zone, état de bascule/zoom, raccourcis (analyse), configuration JSON + migration. | aucune (net10.0) |
-| `src/SplitScreen.App` | Adaptateurs Win32 (P/Invoke `DllImport` écrits à la main), moteur d'orchestration, superpositions, icône de notification, éditeur. | Core, WinForms |
+| `src/SplitScreen.Engine` | Moteur (`ZoneEngine`), raccourcis (`HotkeyManager`), commandes (`AppCommands`), journal, contrats `IPlatform` et `IAppHost`. | Core (net10.0) |
+| `src/SplitScreen.App` | Adaptateur Windows (`Native/WindowsPlatform`, P/Invoke `DllImport` écrits à la main), superpositions, icône de notification, éditeur, fenêtre principale. | Core, Engine, WinForms |
 | `tests/SplitScreen.Core.Tests` | Tests unitaires xUnit du cœur. | Core |
+| `tests/SplitScreen.Engine.Tests` | Scénarios du moteur sur un bureau simulé (`FakePlatform`), déplacements immédiats et différés. | Engine |
+
+## Plateforme
+
+- **`IPlatform`** est la seule porte du moteur vers le système : événements de fenêtres, écrans, placement,
+  superpositions, raccourcis, minuteurs, démarrage automatique. Les identifiants de fenêtres et d'écrans sont des `nint`
+  opaques. `IAppHost` couvre ce que les commandes demandent à l'application (fenêtres, configuration, arrêt).
+- **`Features`** annonce ce que la plateforme sait faire. Sans `NativeMaximizeInZone`, le mode « Native » se comporte
+  comme « Button » ; sans `CaptionButton`, `Seamless` ou `FullscreenInZone`, la fonction est inactive.
+- **`SettleDelayMs`** : 0 sous Windows, où `SetWindowPos` est synchrone et où le résultat est vérifié aussitôt. Ailleurs,
+  le placement est une demande : `ZoneEngine.Settle` attend que la cible soit atteinte, ou l'échéance, avant de
+  conclure à un refus. D'ici là, les positions intermédiaires ne déclenchent aucune correction et ne consomment pas le
+  limiteur.
+- **Unités** : celles de la plateforme. `Dpi` vaut 96 là où elle travaille déjà en unités logiques, sinon la marge serait
+  mise à l'échelle deux fois.
+- L'instance unique (`FindWindow`, `PostMessage`) reste dans l'adaptateur Windows (`MessageWindow`) : le moteur n'en a
+  pas besoin.
 
 ## Flux d'événements
 
@@ -14,15 +32,16 @@
 SetWinEventHook (hors contexte, thread UI)          RegisterHotKey → WM_HOTKEY
   FOREGROUND / MOVESIZESTART|END / MINIMIZE*         │
   OBJECT_SHOW|DESTROY / OBJECT_LOCATIONCHANGE        │
-        │                                            ▼
-        ▼                                     ZoneEngine.OnHotkey(action)
+        ▼                                            │
+  WindowsPlatform ──► WindowChanged                  ▼
+        │                                     ZoneEngine.OnHotkey(action)
   WindowFilter (gérable ?) ──non──► ignoré            │
         │ oui                                          │
         ▼                                              ▼
-  ZoneEngine.OnLocationChange ──► agrandie ? plein écran sans bordure ?
+  ZoneEngine.Evaluate ──► agrandie ? plein écran sans bordure ?
         │ cible = zone(fenêtre) [+ marges invisibles mesurées]
         ▼
-  WindowMover.Apply (idempotent : rien si déjà à la cible ; limiteur anti-combat)
+  ZoneEngine.Apply (idempotent : rien si déjà à la cible ; limiteur anti-combat)
 ```
 
 - **Agrandir dans la zone** : la fenêtre reste *réellement* agrandie (`WS_MAXIMIZE`) et est déplacée par
@@ -42,7 +61,7 @@ SetWinEventHook (hors contexte, thread UI)          RegisterHotKey → WM_HOTKEY
 ```
 Menu de l'icône ─┐                       ┌─► ZoneEngine (SetLayout, ToggleZones, ApplyConfigChange, Paused…)
                  ├─► AppCommands ────────┼─► HotkeyManager (RegisterAll, Suspend, IsAvailable)
-MainForm/pages ──┘  (seul service        └─► SaveConfig (écriture atomique) puis StateChanged
+MainForm/pages ──┘  (seul service        └─► IAppHost.SaveConfig (écriture atomique) puis StateChanged
                      d'actions)
 ZoneEngine.StateChanged ──► TrayController (icône pause) + MainForm ─(minuteur 100 ms)─► page.Reload()
 ```
@@ -90,8 +109,8 @@ StateChanged (pause, disposition, configuration) ──────────�
   est au premier plan, cachée sinon. Couleur de fond prélevée à l'écran juste à gauche du bouton (`GetPixel`),
   reprélevée 3 fois en 1,2 s après apparition ou déplacement (fondu d'ouverture, teinte inactive, Mica).
 - **Tests silencieux** : le message enregistré `SplitScreen.CaptionTarget` (wParam = fenêtre, 0 = premier plan)
-  impose la cible du bouton sans voler le focus (accepté seulement si SplitScreen est lancé avec `--verbose`, comme
-  par `app-test.ps1`) ; le bouton porte le titre `SplitScreen.CaptionButton`.
+  impose la cible du bouton et des raccourcis sans voler le focus (accepté seulement si SplitScreen est lancé avec `--verbose`, comme
+  par `app-test.ps1` et `smoke-test.ps1 -Silent`) ; le bouton porte le titre `SplitScreen.CaptionButton`.
 
 ## Modèle de données
 

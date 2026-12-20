@@ -1,17 +1,22 @@
 namespace SplitScreen.Core;
 
-/// <summary>Faits observés sur une fenêtre, sans dépendance Win32 (testables).</summary>
+/// <summary>Faits observés sur une fenêtre, dans des termes communs à toutes les plateformes (testables).</summary>
+/// <param name="IsAppWindow">Fenêtre d'application ordinaire : ni outil, menu, superposition, élément du bureau ou boîte
+/// de dialogue, et utilisable (pas bloquée par une boîte modale).</param>
+/// <param name="HasCaption">Porte une barre de titre (une fenêtre en plein écran n'en a plus).</param>
+/// <param name="CanMaximize">Propose l'agrandissement.</param>
+/// <param name="IsVisible">Réellement affichée (pas masquée, ni sur un autre bureau virtuel).</param>
 public sealed record WindowFacts(
     string ClassName,
     string Title,
     string ProcessName,
-    uint Style,
-    uint ExStyle,
-    bool HasOwner,
+    bool IsAppWindow,
+    bool HasCaption,
+    bool CanMaximize,
     bool IsVisible,
-    bool IsCloaked,
     bool IsOwnProcess);
 
+/// <summary>Styles Win32 et leur traduction en <see cref="WindowFacts"/>.</summary>
 public static class WindowStyles
 {
     public const uint WS_CAPTION = 0x00C00000;
@@ -25,10 +30,7 @@ public static class WindowStyles
     public const uint WS_EX_NOACTIVATE = 0x08000000;
     public const uint WS_EX_TOPMOST = 0x00000008;
     public const uint WS_EX_TRANSPARENT = 0x00000020;
-}
 
-public static class WindowFilter
-{
     private static readonly HashSet<string> ShellClasses = new(StringComparer.OrdinalIgnoreCase)
     {
         "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW", "Windows.UI.Core.CoreWindow",
@@ -37,27 +39,40 @@ public static class WindowFilter
         "tooltips_class32", "SysShadow", "Shell_InputSwitchTopLevelWindow", "TaskManagerWindow_Overlay",
     };
 
-    /// <summary>Fenêtre d'application de premier niveau que SplitScreen peut placer.</summary>
-    public static bool IsManageable(WindowFacts f, IReadOnlyCollection<string> ignoredProcesses)
+    public static WindowFacts ToFacts(string className, string title, string processName, uint style, uint exStyle,
+        bool hasOwner, bool visible, bool cloaked, bool ownProcess) => new(
+        className, title, processName,
+        IsAppWindow: IsAppWindow(className, style, exStyle, hasOwner),
+        HasCaption: (style & WS_CAPTION) == WS_CAPTION,
+        CanMaximize: (style & WS_MAXIMIZEBOX) != 0,
+        IsVisible: visible && !cloaked,
+        IsOwnProcess: ownProcess);
+
+    private static bool IsAppWindow(string className, uint style, uint exStyle, bool hasOwner)
     {
-        if (f.IsOwnProcess || !f.IsVisible || f.IsCloaked) return false;
-        if ((f.Style & WindowStyles.WS_CHILD) != 0) return false;
-        if ((f.ExStyle & WindowStyles.WS_EX_TOOLWINDOW) != 0 && (f.ExStyle & WindowStyles.WS_EX_APPWINDOW) == 0) return false;
-        if ((f.ExStyle & WindowStyles.WS_EX_NOACTIVATE) != 0) return false;
-        if (f.HasOwner && (f.ExStyle & WindowStyles.WS_EX_APPWINDOW) == 0) return false; // boîtes de dialogue
-        if (ShellClasses.Contains(f.ClassName)) return false;
-        if (ignoredProcesses.Any(p => string.Equals(p, f.ProcessName, StringComparison.OrdinalIgnoreCase))) return false;
+        if ((style & WS_CHILD) != 0) return false;
+        if ((exStyle & WS_EX_TOOLWINDOW) != 0 && (exStyle & WS_EX_APPWINDOW) == 0) return false;
+        if ((exStyle & WS_EX_NOACTIVATE) != 0) return false;
+        if (hasOwner && (exStyle & WS_EX_APPWINDOW) == 0) return false; // boîtes de dialogue
+        if (ShellClasses.Contains(className)) return false;
         // Superpositions transparentes aux clics (Discord, pilotes graphiques…) : jamais.
-        if ((f.ExStyle & WindowStyles.WS_EX_TRANSPARENT) != 0) return false;
+        if ((exStyle & WS_EX_TRANSPARENT) != 0) return false;
         // Fenêtre désactivée (boîte modale en cours dans l'application) : ne pas la bouger.
-        if ((f.Style & WindowStyles.WS_DISABLED) != 0) return false;
-        return true;
+        return (style & WS_DISABLED) == 0;
     }
+}
+
+public static class WindowFilter
+{
+    /// <summary>Fenêtre d'application de premier niveau que SplitScreen peut placer.</summary>
+    public static bool IsManageable(WindowFacts f, IReadOnlyCollection<string> ignoredProcesses) =>
+        !f.IsOwnProcess && f.IsVisible && f.IsAppWindow
+        && !ignoredProcesses.Any(p => string.Equals(p, f.ProcessName, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Plein écran sans bordure : non agrandie, sans barre de titre, couvrant exactement le moniteur.</summary>
     /// <remarks>Tolérance de 2 px : Chrome se place parfois 1 px plus court que l'écran en plein écran.</remarks>
-    public static bool IsBorderlessFullscreen(RectI windowRect, RectI monitorRect, uint style, bool maximized) =>
-        !maximized && (style & WindowStyles.WS_CAPTION) != WindowStyles.WS_CAPTION && windowRect.NearlyEquals(monitorRect, 2);
+    public static bool IsBorderlessFullscreen(RectI windowRect, RectI monitorRect, bool hasCaption, bool maximized) =>
+        !maximized && !hasCaption && windowRect.NearlyEquals(monitorRect, 2);
 }
 
 public static class PlacementMath

@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## Non publié
+
+### Interne (aucun changement visible)
+- Moteur et commandes extraits dans `SplitScreen.Engine`, sans dépendance à Windows, derrière l'interface
+  `IPlatform` : première étape vers macOS et Linux. `WindowsPlatform` en est l'implémentation actuelle.
+- Le moteur accepte des déplacements de fenêtres différés (X11, Wayland) ; ils restent immédiats sous Windows.
+- `scripts/test-vm.ps1` : tests sur bureau réel dans une VM invisible (Bac à sable Windows ouvert sur un bureau caché),
+  avec de vraies frappes et le glisser avec Maj. `build.ps1 -Smoke` l'utilise.
+- `scripts/smoke-test.ps1 -Silent` : raccourcis envoyés par message, sans frappe, souris ni changement de fenêtre
+  active ; tout est vérifié sauf le glisser avec Maj.
+- Suffixe `.exe` des règles et raccourcis réservés : selon le système.
+- Tests du moteur sur un bureau simulé (`tests/SplitScreen.Engine.Tests`) et intégration continue GitHub Actions.
+
 ## 1.4.1 — 2026-12-14
 
 ### Changements

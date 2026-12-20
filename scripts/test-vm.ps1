@@ -1,0 +1,118 @@
+﻿<#
+.SYNOPSIS
+  Lance les tests sur bureau réel dans le Bac à sable Windows (VM jetable), sans rien afficher ni gêner l'utilisateur.
+.DESCRIPTION
+  La fenêtre du bac à sable est ouverte sur un bureau Windows caché : ni fenêtre, ni focus, ni clavier, ni souris sur le
+  PC. Dans la VM, smoke-test.ps1 tourne en entier (frappes réelles et glisser avec Maj compris), puis app-test.ps1 avec
+  les applications présentes : Explorateur, Notepad et Edge. Absents de la VM : Calculatrice, Terminal, Brave, Chrome.
+  Prérequis : fonctionnalité Windows « Bac à sable Windows » activée, aucun bac à sable déjà ouvert.
+.PARAMETER Exe
+  SplitScreen.exe autonome (la VM n'a pas .NET), tel que publié par build.ps1.
+.PARAMETER Out
+  Dossier des résultats (par défaut : un dossier temporaire).
+#>
+param(
+    [string]$Exe = (Join-Path $PSScriptRoot '..\publish\SplitScreen.exe'),
+    [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) ('splitscreen-vm-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))),
+    [int]$TimeoutSec = 240,
+    [switch]$Hidden # interne : le script se relance lui-même sur le bureau caché
+)
+$ErrorActionPreference = 'Stop'
+$log = Join-Path $Out 'vm.log'
+
+if ($Hidden) {
+    # Tout passe par ce seul processus : si le serveur du bac à sable perd ses clients, il abandonne la VM sans l'arrêter.
+    function Write-Log($text) { "{0:HH:mm:ss} {1}" -f (Get-Date), $text | Add-Content $log -Encoding UTF8 }
+    function Invoke-Wsb { $ErrorActionPreference = 'Continue'; $r = (& $wsb @args 2>&1 | Out-String).Trim(); Write-Log "wsb $($args[0]) → $LASTEXITCODE $r"; $r }
+    $wsb = Join-Path (Get-AppxPackage MicrosoftWindows.WindowsSandbox).InstallLocation 'wsb.exe'
+    $id = $null
+    try {
+        $config = (Get-Content (Join-Path $Out 'config.xml') -Encoding UTF8 | ForEach-Object Trim) -join ''
+        $id = [regex]::Match((Invoke-Wsb start --raw --config $config), '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}').Value
+        if (-not $id) { throw 'VM non démarrée' }
+        $id | Set-Content (Join-Path $Out 'vm.id')
+        # Sans redirection : « connect » ouvre la session et ne rendrait la main qu'à sa fermeture.
+        Start-Process $wsb -ArgumentList "connect --id $id"
+        foreach ($i in 1..30) { [void](Invoke-Wsb exec --id $id -r ExistingLogin -c 'cmd.exe /c exit 0'); if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 1 }
+        Start-Sleep -Seconds 5 # laisser le bureau de la VM finir de s'ouvrir
+        foreach ($t in 'smoke-test', 'app-test') {
+            [void](Invoke-Wsb exec --id $id -r ExistingLogin -c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\out\$t.ps1")
+        }
+    }
+    catch { Write-Log "ERREUR $_" }
+    finally { if ($id) { [void](Invoke-Wsb stop --id $id) } }
+    exit
+}
+
+if (-not (Get-AppxPackage MicrosoftWindows.WindowsSandbox)) { throw 'Bac à sable Windows absent : activez-le dans « Fonctionnalités de Windows », puis ouvrez-le une fois.' }
+# Le serveur est partagé : ne pas perturber un bac à sable ouvert par l'utilisateur ou par un autre outil.
+if (Get-Process 'WindowsSandbox*', 'vmmemWindowsSandbox' -ErrorAction SilentlyContinue) { throw 'Un bac à sable est déjà ouvert : attendez sa fermeture.' }
+if (-not (Test-Path $Exe)) { throw "Exécutable introuvable : $Exe (lancez d'abord scripts\build.ps1)" }
+$Exe = (Resolve-Path $Exe).Path
+New-Item -ItemType Directory -Force $Out | Out-Null
+$Out = (Resolve-Path $Out).Path
+
+Add-Type -TypeDefinition @'
+using System; using System.ComponentModel; using System.Runtime.InteropServices;
+public static class HiddenDesktop {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct STARTUPINFO {
+        public int cb; public string reserved, desktop, title; public int x, y, w, h, cw, ch, fill, flags; public short show, cb2; public IntPtr r2, i, o, e; }
+    [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr process, thread; public int pid, tid; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr mode, int flags, uint access, IntPtr sa);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateProcess(string app, System.Text.StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    public static int Start(string name, string commandLine) {
+        if (CreateDesktop(name, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero) == IntPtr.Zero) throw new Win32Exception();
+        var si = new STARTUPINFO(); si.cb = Marshal.SizeOf(typeof(STARTUPINFO)); si.desktop = "WinSta0\\" + name;
+        PROCESS_INFORMATION pi;
+        if (!CreateProcess(null, new System.Text.StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref si, out pi)) throw new Win32Exception();
+        CloseHandle(pi.process); CloseHandle(pi.thread); return pi.pid;
+    }
+}
+'@
+
+# Scripts exécutés dans la VM
+$guest = @{
+    'smoke-test' = '& C:\scripts\smoke-test.ps1 -Exe C:\app\SplitScreen.exe'
+    'app-test'   = '& C:\scripts\app-test.ps1 -Exe C:\app\SplitScreen.exe -Apps explorer.exe, notepad.exe -Browsers msedge'
+}
+foreach ($t in $guest.Keys) {
+    "$($guest[$t]) *>&1 | Out-String -Width 260 | Set-Content C:\out\$t.txt -Encoding UTF8`r`n`$LASTEXITCODE | Set-Content C:\out\$t.code" |
+        Set-Content (Join-Path $Out "$t.ps1") -Encoding UTF8
+}
+function Get-Folder([string]$path, [string]$guestPath, [string]$readOnly) {
+    "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape($path))</HostFolder><SandboxFolder>$guestPath</SandboxFolder><ReadOnly>$readOnly</ReadOnly></MappedFolder>"
+}
+@"
+<Configuration>
+<VGpu>Disable</VGpu>
+<Networking>Disable</Networking>
+<ClipboardRedirection>Disable</ClipboardRedirection>
+<AudioInput>Disable</AudioInput>
+<MappedFolders>
+$(Get-Folder (Split-Path $Exe) 'C:\app' 'true')
+$(Get-Folder $PSScriptRoot 'C:\scripts' 'true')
+$(Get-Folder $Out 'C:\out' 'false')
+</MappedFolders>
+</Configuration>
+"@ | Set-Content (Join-Path $Out 'config.xml') -Encoding UTF8
+
+$sw = [Diagnostics.Stopwatch]::StartNew()
+$runner = Get-Process -Id ([HiddenDesktop]::Start('SplitScreenTests', "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Hidden -Out `"$Out`""))
+if (-not $runner.WaitForExit($TimeoutSec * 1000)) {
+    Write-Warning "Interrompu après $TimeoutSec s"
+    # Arrêter la VM de ce test, et elle seule.
+    $id = Get-Content (Join-Path $Out 'vm.id') -ErrorAction SilentlyContinue
+    if ($id) { & (Join-Path (Get-AppxPackage MicrosoftWindows.WindowsSandbox).InstallLocation 'wsb.exe') stop --id $id }
+    Stop-Process -Id $runner.Id -Force -ErrorAction SilentlyContinue
+}
+$ok = $true
+foreach ($t in 'smoke-test', 'app-test') {
+    $code = Get-Content (Join-Path $Out "$t.code") -ErrorAction SilentlyContinue
+    if ($code -ne '0') { $ok = $false }
+    Write-Host "== $t : $(if ($null -eq $code) { 'aucun résultat' } else { "code $code" })"
+    Get-Content (Join-Path $Out "$t.txt") -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_.Trim() } | Write-Host
+}
+if (-not $ok) { Get-Content $log -Encoding UTF8 -ErrorAction SilentlyContinue | Write-Host }
+Write-Host ("VM : {0:N0} s ; résultats : {1}" -f $sw.Elapsed.TotalSeconds, $Out)
+if (-not $ok) { exit 1 }

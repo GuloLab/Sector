@@ -91,7 +91,7 @@ public class WindowLogicTests
 {
     private static WindowFacts Facts(uint style = WindowStyles.WS_CAPTION | WindowStyles.WS_THICKFRAME, uint ex = 0,
         string cls = "Notepad", string proc = "notepad.exe", bool owner = false, bool visible = true, bool cloaked = false, bool own = false) =>
-        new(cls, "Sans titre", proc, style, ex, owner, visible, cloaked, own);
+        WindowStyles.ToFacts(cls, "Sans titre", proc, style, ex, owner, visible, cloaked, own);
 
     [Fact]
     public void Normal_app_window_is_manageable()
@@ -123,11 +123,11 @@ public class WindowLogicTests
     public void Borderless_fullscreen_detection()
     {
         var mon = new RectI(0, 0, 1920, 1080);
-        Assert.True(WindowFilter.IsBorderlessFullscreen(mon, mon, WindowStyles.WS_POPUP, false));
-        Assert.False(WindowFilter.IsBorderlessFullscreen(mon, mon, WindowStyles.WS_CAPTION, false));
-        Assert.False(WindowFilter.IsBorderlessFullscreen(mon, mon, WindowStyles.WS_POPUP, true));
-        Assert.False(WindowFilter.IsBorderlessFullscreen(new RectI(0, 0, 1920, 1040), mon, WindowStyles.WS_POPUP, false));
-        Assert.True(WindowFilter.IsBorderlessFullscreen(RectI.FromXYWH(0, 0, 1920, 1079), mon, WindowStyles.WS_POPUP, false));
+        Assert.True(WindowFilter.IsBorderlessFullscreen(mon, mon, Facts(style: WindowStyles.WS_POPUP).HasCaption, false));
+        Assert.False(WindowFilter.IsBorderlessFullscreen(mon, mon, Facts(style: WindowStyles.WS_CAPTION).HasCaption, false));
+        Assert.False(WindowFilter.IsBorderlessFullscreen(mon, mon, Facts(style: WindowStyles.WS_POPUP).HasCaption, true));
+        Assert.False(WindowFilter.IsBorderlessFullscreen(new RectI(0, 0, 1920, 1040), mon, Facts(style: WindowStyles.WS_POPUP).HasCaption, false));
+        Assert.True(WindowFilter.IsBorderlessFullscreen(RectI.FromXYWH(0, 0, 1920, 1079), mon, Facts(style: WindowStyles.WS_POPUP).HasCaption, false));
     }
 
     [Fact]

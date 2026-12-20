@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace SplitScreen.App;
+namespace SplitScreen.Engine;
 
 /// <summary>Journal de diagnostic tournant (1 Mo × 3 fichiers).</summary>
 internal static class Log
