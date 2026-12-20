@@ -4,7 +4,8 @@
 .DESCRIPTION
   La fenêtre du bac à sable est ouverte sur un bureau Windows caché : ni fenêtre, ni focus, ni clavier, ni souris sur le
   PC. Dans la VM, smoke-test.ps1 tourne en entier (frappes réelles et glisser avec Maj compris), puis app-test.ps1 avec
-  les applications présentes : Explorateur et Edge. Absents de la VM : Notepad, Calculatrice, Terminal, Brave, Chrome.
+  les applications présentes : Explorateur et Edge (absents de la VM : Notepad, Calculatrice, Terminal, Brave, Chrome),
+  enfin update-test.ps1 : la mise à jour réelle, sans réseau.
   Prérequis : fonctionnalité Windows « Bac à sable Windows » activée, aucun bac à sable déjà ouvert.
 .PARAMETER Exe
   SplitScreen.exe autonome (la VM n'a pas .NET), tel que publié par build.ps1.
@@ -35,7 +36,7 @@ if ($Hidden) {
         Start-Process $wsb -ArgumentList "connect --id $id"
         foreach ($i in 1..30) { [void](Invoke-Wsb exec --id $id -r ExistingLogin -c 'cmd.exe /c exit 0'); if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 1 }
         Start-Sleep -Seconds 5 # laisser le bureau de la VM finir de s'ouvrir
-        foreach ($t in 'smoke-test', 'app-test') {
+        foreach ($t in 'smoke-test', 'app-test', 'update-test') {
             [void](Invoke-Wsb exec --id $id -r ExistingLogin -c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\out\$t.ps1")
         }
     }
@@ -75,6 +76,7 @@ public static class HiddenDesktop {
 $guest = @{
     'smoke-test' = '& C:\scripts\smoke-test.ps1 -Exe C:\app\SplitScreen.exe'
     'app-test'   = '& C:\scripts\app-test.ps1 -Exe C:\app\SplitScreen.exe -Apps explorer.exe -Browsers msedge'
+    'update-test' = '& C:\scripts\update-test.ps1 -Exe C:\app\SplitScreen.exe'
 }
 foreach ($t in $guest.Keys) {
     "$($guest[$t]) *>&1 | Out-String -Width 260 | Set-Content C:\out\$t.txt -Encoding UTF8`r`n`$LASTEXITCODE | Set-Content C:\out\$t.code" |
@@ -107,7 +109,7 @@ if (-not $runner.WaitForExit($TimeoutSec * 1000)) {
     Stop-Process -Id $runner.Id -Force -ErrorAction SilentlyContinue
 }
 $ok = $true
-foreach ($t in 'smoke-test', 'app-test') {
+foreach ($t in 'smoke-test', 'app-test', 'update-test') {
     $code = Get-Content (Join-Path $Out "$t.code") -ErrorAction SilentlyContinue
     if ($code -ne '0') { $ok = $false }
     Write-Host "== $t : $(if ($null -eq $code) { 'aucun résultat' } else { "code $code" })"

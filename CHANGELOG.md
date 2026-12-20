@@ -32,6 +32,8 @@
   avec de vraies frappes et le glisser avec Maj. `build.ps1 -Smoke` l'utilise.
 - `scripts/smoke-test.ps1 -Silent` : raccourcis envoyés par message, sans frappe, souris ni changement de fenêtre
   active ; tout est vérifié sauf le glisser avec Maj.
+- `scripts/update-test.ps1`, lancé par `test-vm.ps1` : la mise à jour réelle dans la VM, sans réseau (échange réussi,
+  échange impossible, nouvelle version qui ne démarre pas).
 - Suffixe `.exe` des règles et raccourcis réservés : selon le système.
 - Tests du moteur sur un bureau simulé (`tests/SplitScreen.Engine.Tests`) et intégration continue GitHub Actions.
 
