@@ -80,6 +80,11 @@ You can change them in the SplitScreen window, *Shortcuts* page.
 - **Window too big for its zone** (minimum size set by the app): it is centered in the zone.
 - **The "Maximize in zone" button hides an icon** in some apps (Discord, Steam, VS Code…): right-click the button
   → *Don't show this button for this app*.
+- **Updates**: *Options* → *Check for a new version*. Nothing is downloaded or installed without your click;
+  SplitScreen checks the file, replaces itself and reopens with your settings. It can also check once a day at
+  startup: this is off until you turn it on. Version 1.4.1 and older do not have this button: download the next
+  version by hand.
+- **Privacy**: no account, no statistics. SplitScreen only connects to GitHub, for these updates.
 - **Your settings** are in `%APPDATA%\SplitScreen`. To uninstall: turn off starting with Windows (and as
   administrator), quit SplitScreen, then delete the zip folder, `%APPDATA%\SplitScreen` and
   `%LOCALAPPDATA%\SplitScreen`.

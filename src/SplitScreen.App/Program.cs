@@ -10,11 +10,16 @@ internal static class Program
     /// <summary>Relancer SplitScreen après l'arrêt (changement de langue).</summary>
     internal static bool RestartRequested;
 
+    /// <summary>Arguments à garder quand SplitScreen se relance.</summary>
+    internal static string[] Relaunch = [];
+
     [STAThread]
     private static int Main(string[] args)
     {
-        string? configPath = null, logDir = null, testWindow = null;
+        string? configPath = null, logDir = null, testWindow = null, applyTo = null;
         bool verbose = false, noActivate = false, exit = false, editor = false, ui = false;
+        bool? updated = null;
+        int waitFor = 0;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i].ToLowerInvariant())
@@ -26,14 +31,25 @@ internal static class Program
                 case "--editor": editor = true; break;
                 case "--ui": ui = true; break;
                 case "--test-window" when i + 1 < args.Length: testWindow = args[++i]; break;
+                // Mise à jour (voir Updater) : réservés à SplitScreen lui-même.
+                case "--apply-update" when i + 1 < args.Length: applyTo = args[++i]; break;
+                case "--wait" when i + 1 < args.Length: int.TryParse(args[++i], out waitFor); break;
+                case "--updated": updated = true; break;
+                case "--update-failed": updated = false; break;
                 case "--no-activate": noActivate = true; break; // avec --test-window
             }
         }
         if (exit) return MessageWindow.PostExit() ? 0 : 1;
         if (testWindow is not null) return TestWindow.Run(testWindow, noActivate);
         bool customConfig = configPath is not null;
+        Relaunch = [.. customConfig ? ["--config", Path.GetFullPath(configPath!)] : Array.Empty<string>(), .. logDir is not null ? ["--log-dir", Path.GetFullPath(logDir)] : Array.Empty<string>()];
         configPath ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SplitScreen", "config.json");
         logDir ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SplitScreen", "logs");
+        if (applyTo is not null)
+        {
+            Log.Init(logDir);
+            return Updater.Apply(applyTo, waitFor, Relaunch);
+        }
         // Langue fixée avant tout texte affiché (y compris les noms des dispositions, lus au chargement de la config).
         L.Init(ConfigStore.PeekLanguage(configPath));
 
@@ -71,16 +87,14 @@ internal static class Program
         using var context = new SplitScreenContext(configPath);
         if (editor) context.OpenEditor();
         if (ui) context.OpenMainWindow(null);
+        if (updated is { } ok) context.AfterUpdate(ok);
         Application.Run(context);
         Log.Info("Arrêt.");
         if (RestartRequested && Environment.ProcessPath is { } exe)
         {
             // Libérer l'instance unique avant de relancer, sinon la nouvelle instance se contenterait d'ouvrir celle-ci.
             mutex.ReleaseMutex();
-            var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
-            if (customConfig) { psi.ArgumentList.Add("--config"); psi.ArgumentList.Add(configPath); }
-            psi.ArgumentList.Add("--ui");
-            System.Diagnostics.Process.Start(psi);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, [.. Relaunch, "--ui"]) { UseShellExecute = false });
         }
         return 0;
     }
@@ -97,6 +111,7 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
     private readonly TrayController _tray;
     private readonly AppCommands _commands;
     private MainForm? _main;
+    private readonly System.Windows.Forms.Timer _updateCheck = new() { Interval = 20_000 }; // une fois Windows démarré
     private bool _disposed;
 
     public AppConfig Config => _engine.Config;
@@ -137,6 +152,32 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
                 L.F("{0}+Espace : voir les zones · +PgSuiv : changer de disposition · clic droit sur l'icône : menu.", DefaultHotkeys.Mod),
                 ToolTipIcon.Info);
         if (loaded.Warnings.Count > 0) _tray.Balloon(L.T("Configuration"), string.Join("\n", loaded.Warnings.Take(3)), ToolTipIcon.Warning);
+        _updateCheck.Tick += (_, _) => LookForUpdate();
+        _updateCheck.Start();
+    }
+
+    /// <summary>Si l'utilisateur l'a activé, cherche une nouvelle version et l'annonce.</summary>
+    private async void LookForUpdate()
+    {
+        _updateCheck.Stop();
+        var newer = await Updates.AtStartAsync(() => Config, SaveConfig, Updater.Current, DateOnly.FromDateTime(DateTime.Today));
+        if (newer is null || _disposed) return;
+        _engine.RaiseStateChanged();
+        _tray.Balloon(L.F("SplitScreen {0} est disponible.", newer), L.T("Cliquez ici pour l'installer depuis les options."), ToolTipIcon.Info, () => OpenMainWindow("options"));
+    }
+
+    /// <summary>Premier lancement après une mise à jour, réussie ou non.</summary>
+    public void AfterUpdate(bool ok)
+    {
+        if (ok) _tray.Balloon("SplitScreen", L.F("SplitScreen {0} est installé.", Updater.Current), ToolTipIcon.Info);
+        else _tray.Balloon("SplitScreen", L.T("La nouvelle version n'a pas pu être installée. L'ancienne est toujours en place."), ToolTipIcon.Warning);
+        Application.Idle += Answer; // la boucle des messages tourne : SplitScreen répond
+        void Answer(object? sender, EventArgs e)
+        {
+            Application.Idle -= Answer;
+            if (ok) Updater.Started();
+            Updater.CleanUp();
+        }
     }
 
     private void OnHotkey(int id)
@@ -243,6 +284,7 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
         if (disposing && !_disposed)
         {
             _disposed = true;
+            _updateCheck.Dispose();
             _main?.Dispose();
             _hotkeys.Dispose();
             _engine.Dispose();

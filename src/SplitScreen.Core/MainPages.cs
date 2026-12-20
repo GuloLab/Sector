@@ -62,6 +62,7 @@ public static class MainPages
                 new(L.T("Réafficher le bouton Agrandir dans la zone"), "options", L.T("Réafficher le bouton")),
                 new(L.T("Plein écran (F11, vidéo) limité à la zone"), "options"),
                 new(L.T("Démarrer avec Windows"), "options", L.T("Démarrer SplitScreen avec Windows")),
+                new(L.T("Chercher une nouvelle version"), "options"),
                 new(L.T("Démarrer en administrateur"), "options", L.T("Fenêtres lancées en administrateur")),
             ]);
         else list.Add(new(L.T("Démarrer SplitScreen à l'ouverture de session"), "options"));

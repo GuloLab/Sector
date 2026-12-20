@@ -81,6 +81,11 @@ Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
 - **Fenêtre trop grande pour sa zone** (taille minimale imposée par l'application) : elle est centrée dans la zone.
 - **Le bouton « Agrandir dans la zone » cache une icône** dans certaines applications (Discord, Steam, VS Code…) :
   clic droit sur le bouton → *Ne plus afficher ce bouton pour cette application*.
+- **Mises à jour** : *Options* → *Chercher une nouvelle version*. Rien n'est téléchargé ni installé sans votre clic ;
+  SplitScreen contrôle le fichier, se remplace, puis se rouvre avec vos réglages. Il peut aussi vérifier une fois par
+  jour, au démarrage : c'est désactivé tant que vous ne l'activez pas. Les versions 1.4.1 et antérieures n'ont pas ce
+  bouton : téléchargez la suivante à la main.
+- **Confidentialité** : ni compte, ni statistiques. SplitScreen ne se connecte qu'à GitHub, pour ces mises à jour.
 - **Vos réglages** sont dans `%APPDATA%\SplitScreen`. Pour désinstaller : désactivez le démarrage avec Windows (et
   en administrateur), quittez SplitScreen, puis supprimez le dossier du zip, `%APPDATA%\SplitScreen` et
   `%LOCALAPPDATA%\SplitScreen`.

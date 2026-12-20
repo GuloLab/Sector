@@ -47,6 +47,15 @@ public sealed class AppConfig
     /// <summary>Après un changement d'écrans, replacer les fenêtres dans leurs zones.</summary>
     public bool ResnapOnDisplayChange { get; set; } = true;
 
+    /// <summary>Chercher une nouvelle version au démarrage : jamais sans que l'utilisateur l'ait demandé.</summary>
+    public bool CheckUpdates { get; set; }
+
+    /// <summary>Jour de la dernière réponse de GitHub à la vérification du démarrage.</summary>
+    public DateOnly? UpdateChecked { get; set; }
+
+    /// <summary>Dernière version trouvée.</summary>
+    public string? UpdateFound { get; set; }
+
     /// <summary>Touche à maintenir pendant un glisser pour afficher les zones (« Shift »).</summary>
     public string DragModifier { get; set; } = "Shift";
 

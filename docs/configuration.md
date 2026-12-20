@@ -23,7 +23,7 @@ SplitScreen : seul *Quitter* l'arrête. Sa taille, sa position et la dernière p
 | *Raccourcis* | Voir et changer chaque raccourci : cliquez dans le champ, puis appuyez sur la combinaison. Les conflits (avec Windows, une autre action ou une autre application) sont refusés. Choisir la touche du glisser. |
 | *Règles par application* | Toujours ouvrir une application dans une zone donnée (écran, zones, agrandie ou non), ou ne jamais la gérer. Ajout depuis une fenêtre ouverte ou à la main, test des fenêtres concernées. |
 | *Espaces de travail* | Enregistrer la place de toutes les fenêtres ouvertes, la restaurer (double-clic), la remplacer, la renommer, lui donner un raccourci. |
-| *Options* | Effet du bouton Agrandir, applications sans le bouton « Agrandir dans la zone », plein écran dans la zone, replacement après un changement d'écrans, démarrage avec Windows et en administrateur, configuration, journaux, aide, version. |
+| *Options* | Effet du bouton Agrandir, applications sans le bouton « Agrandir dans la zone », plein écran dans la zone, replacement après un changement d'écrans, démarrage avec Windows et en administrateur, mises à jour, configuration, journaux, aide, version. |
 
 ## Le menu de l'icône
 
@@ -100,6 +100,8 @@ Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possib
 | `captionButtonHiddenFor` | Exécutables sans bouton « Agrandir dans la zone », ex. `["Discord.exe"]` | vide |
 | `fullscreenInZone` | Plein écran sans bordure (`F11`, vidéo) limité à la zone | `true` |
 | `resnapOnDisplayChange` | Replacer les fenêtres dans leurs zones après le branchement ou le débranchement d'un écran | `true` |
+| `checkUpdates` | Chercher une nouvelle version au démarrage, une fois par jour au plus | `false` |
+| `updateChecked`, `updateFound` | Jour de la dernière vérification et version trouvée, écrits par SplitScreen | vide |
 | `dragModifier` | Touche du glisser : `Shift`, `Ctrl` ou `Alt` | `Shift` |
 | `hotkeys` | Action → combinaison (`"Ctrl+Alt+Win+Enter"`) ; chaîne vide = désactivé | voir le README |
 | `monitorSets` | Disposition de chaque écran, mémorisée par configuration d'écrans (avec ou sans station d'accueil) | |
@@ -118,6 +120,22 @@ Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possib
 | `--config <fichier>` | Utilise un autre fichier de configuration. |
 | `--log-dir <dossier>` | Écrit les journaux ailleurs. |
 | `--verbose` | Journal détaillé. |
+
+## Mises à jour
+
+*Options* → *Mises à jour* cherche la dernière version publiée sur GitHub, puis l'installe si vous le demandez :
+
+1. Le zip est téléchargé et comparé à l'empreinte SHA-256 donnée par GitHub.
+2. La nouvelle version est posée à côté, sous le nom `SplitScreen.update.exe`, et lancée pour vérifier qu'elle démarre.
+3. SplitScreen se ferme. L'ancienne version devient `SplitScreen.previous.exe`, la nouvelle prend sa place et s'ouvre.
+4. Si elle ne s'ouvre pas, l'ancienne revient. Sinon, ces deux fichiers sont effacés. Rien d'autre n'est touché dans
+   le dossier ; vos réglages et le démarrage avec Windows restent valables.
+
+Dans un dossier protégé, comme `Program Files`, SplitScreen ne peut pas se remplacer : il ouvre la page GitHub. Lancé en
+administrateur, il copie l'adresse de cette page au lieu de l'ouvrir. La version Linux ne cherche pas de mise à jour.
+
+**Limite** : l'empreinte vient de GitHub, comme le fichier. Elle détecte un fichier abîmé ou remplacé en route, pas un
+compte GitHub piraté. Seule une signature des programmes y répondrait.
 
 ## Linux
 
