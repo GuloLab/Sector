@@ -109,4 +109,4 @@ temps. `scripts\app-test.ps1` n'envoie que des messages aux fenêtres de test.
 
 ## Licence
 
-[GNU GPL v3](LICENSE) © 2026 GuloLab.
+[GNU GPL v3](LICENSE) © 2026 GuloLab ([gulolab@gulolab.fr](mailto:gulolab@gulolab.fr)).

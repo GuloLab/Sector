@@ -112,4 +112,4 @@ that every text of the app is translated in every language.
 
 ## License
 
-[GNU GPL v3](LICENSE) © 2026 GuloLab.
+[GNU GPL v3](LICENSE) © 2026 GuloLab ([gulolab@gulolab.fr](mailto:gulolab@gulolab.fr)).
