@@ -612,6 +612,8 @@ finally:
             with open(os.path.join(shots or tempfile.gettempdir(), f"splitscreen-kwin-{part}-{name}.log"), "w") as f:
                 f.write(text)
             print("journal :", f.name)
+            if failures:  # intégration continue : seule la sortie reste visible
+                print("".join(f"    | {line}\n" for line in text.splitlines()[-25:]))
     for p in reversed(started):
         if p.poll() is None:
             p.terminate()
