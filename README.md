@@ -113,7 +113,7 @@ dotnet publish src/SplitScreen.Desktop -c Release -r linux-x64 --self-contained 
 ./publish/linux/SplitScreen
 ```
 
-`python3 scripts/x11-test.py publish/linux openbox` tests that version in an invisible X server (packages `xvfb`,
+`python3 scripts/x11-test.py publish/linux openbox` tests that version in an invisible X server (packages `xvfb`, `dbus`,
 `openbox`, `python3-xlib` and `x11-xserver-utils`).
 
 Translations live in `src/SplitScreen.Core/i18n/<language>.json` (French text → translation); a unit test checks

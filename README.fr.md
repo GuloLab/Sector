@@ -113,7 +113,7 @@ dotnet publish src/SplitScreen.Desktop -c Release -r linux-x64 --self-contained 
 ./publish/linux/SplitScreen
 ```
 
-`python3 scripts/x11-test.py publish/linux openbox` teste cette version dans un serveur X invisible (paquets `xvfb`,
+`python3 scripts/x11-test.py publish/linux openbox` teste cette version dans un serveur X invisible (paquets `xvfb`, `dbus`,
 `openbox`, `python3-xlib` et `x11-xserver-utils`).
 
 `scripts\test-vm.ps1` lance les tests sur bureau réel dans une machine virtuelle invisible (Bac à sable Windows, à

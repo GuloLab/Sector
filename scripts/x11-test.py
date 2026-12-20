@@ -3,7 +3,7 @@
 
     scripts/x11-test.py <dossier ou exécutable SplitScreen> [openbox|xfwm4|metacity|marco] [--shots DOSSIER]
 
-Paquets : xvfb, python3-xlib, x11-xserver-utils et le gestionnaire de fenêtres (openbox par défaut). Aucun effet sur le
+Paquets : xvfb, dbus, python3-xlib, x11-xserver-utils et le gestionnaire de fenêtres (openbox par défaut). Aucun effet sur le
 bureau : serveur X, configuration et dossiers personnels sont temporaires. Code de sortie : nombre d'échecs.
 """
 import json, os, shutil, signal, subprocess, sys, tempfile, time
@@ -45,6 +45,13 @@ for _ in range(50):
         break
     except Exception:
         pass
+# Bus D-Bus privé : xfwm4 ne démarre pas sans lui.
+os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={home}/bus"
+spawn("dbus-daemon", "--session", "--nofork", "--address=" + os.environ["DBUS_SESSION_BUS_ADDRESS"])
+for _ in range(50):
+    if os.path.exists(home + "/bus"):
+        break
+    time.sleep(0.1)
 spawn(wm_name)
 root = d.screen().root
 
@@ -214,7 +221,9 @@ def memory(p):
 
 
 def main():
-    wait(lambda: prop(root, "_NET_SUPPORTING_WM_CHECK"), 10)
+    ok, _ = wait(lambda: prop(root, "_NET_SUPPORTING_WM_CHECK"), 10)
+    if not ok:
+        return check("gestionnaire de fenêtres démarré", False)
     time.sleep(0.5)
     Z = zones()
     write_config()
