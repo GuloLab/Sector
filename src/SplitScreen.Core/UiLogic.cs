@@ -40,11 +40,15 @@ public static class HotkeyLabels
         _ => Groups[1],
     };
 
+    /// <summary>Combinaison enregistrée (« Ctrl+Alt+Win+Z ») avec le nom de touche du système (« Ctrl+Alt+Super+Z »).</summary>
+    public static string Display(string? combo, HostOs? os = null) =>
+        string.Join('+', (combo ?? "").Split('+').Select(p => p == "Win" ? Host.WinKey(os) : p));
+
     /// <summary>
     /// Touches à dessiner pour une combinaison : « Ctrl+Alt+Win+Left » → [Mod, ←]. Vide = aucune touche.
     /// Le préfixe commun <see cref="DefaultHotkeys.Mod"/> est abrégé en « Mod ».
     /// </summary>
-    public static IReadOnlyList<string> KeyCaps(string? combo)
+    public static IReadOnlyList<string> KeyCaps(string? combo, HostOs? os = null)
     {
         if (string.IsNullOrWhiteSpace(combo)) return [];
         var parts = combo.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
@@ -57,7 +61,8 @@ public static class HotkeyLabels
         result.AddRange(parts.Select(p => p switch
         {
             "Left" => "←", "Right" => "→", "Up" => "↑", "Down" => "↓", "Enter" => L.T("Entrée"), "Space" => L.T("Espace"),
-            "PageDown" => "Pg↓", "PageUp" => "Pg↑", "Shift" => L.T("Maj"), "Escape" => L.T("Échap"), "Delete" => L.T("Suppr"), _ => p,
+            "PageDown" => "Pg↓", "PageUp" => "Pg↑", "Shift" => L.T("Maj"), "Escape" => L.T("Échap"), "Delete" => L.T("Suppr"),
+            "Win" => Host.WinKey(os), _ => p,
         }));
         return result;
     }
@@ -141,7 +146,7 @@ public static class HotkeyCapture
             return new(CaptureState.Invalid, null, prefix, L.T("Touche non prise en charge : utilisez une lettre, un chiffre, F1–F24, une flèche, Entrée, Espace, Tab, PgPréc/PgSuiv…"));
         if ((mods & ~KeyModifiers.Shift) == KeyModifiers.None)
             return new(CaptureState.Invalid, null, prefix.Length > 0 ? prefix + "+…" : "",
-                L.T("Ajoutez Ctrl, Alt ou Win : une touche seule (ou avec Maj) empêcherait de taper du texte."));
+                L.F("Ajoutez Ctrl, Alt ou {0} : une touche seule (ou avec Maj) empêcherait de taper du texte.", Host.WinKey()));
         var hk = new Hotkey(mods, vk);
         return new(CaptureState.Complete, hk, hk.ToString());
     }
@@ -157,14 +162,14 @@ public static class HotkeyConflicts
         var list = new List<string>();
         if (ReservedShortcuts.Contains(hk, os))
             list.Add((os ?? Host.Current) == HostOs.Windows
-                ? L.F("« {0} » est un raccourci réservé par Windows.", hk)
-                : L.F("« {0} » est un raccourci réservé par le système.", hk));
+                ? L.F("« {0} » est un raccourci réservé par Windows.", hk.Label(os))
+                : L.F("« {0} » est un raccourci réservé par le système.", hk.Label(os)));
         foreach (var (action, text) in cfg.Hotkeys.OrderBy(k => k.Key))
             if (action != forAction && Hotkey.Parse(text) == hk)
-                list.Add(L.F("« {0} » est déjà utilisé par « {1} ».", hk, HotkeyLabels.For(action)));
+                list.Add(L.F("« {0} » est déjà utilisé par « {1} ».", hk.Label(os), HotkeyLabels.For(action)));
         foreach (var s in cfg.Snapshots)
             if (!ReferenceEquals(s, forSnapshot) && Hotkey.Parse(s.Hotkey) == hk)
-                list.Add(L.F("« {0} » est déjà utilisé par l'espace de travail « {1} ».", hk, s.Name));
+                list.Add(L.F("« {0} » est déjà utilisé par l'espace de travail « {1} ».", hk.Label(os), s.Name));
         return list;
     }
 }
@@ -175,7 +180,7 @@ public static class RuleLogic
     public static IReadOnlyList<string> Validate(WindowRule r)
     {
         var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(r.Process)) errors.Add(L.T("Indiquez le nom de l'exécutable (ex. outlook.exe)."));
+        if (string.IsNullOrWhiteSpace(r.Process)) errors.Add(L.F("Indiquez le nom de l'exécutable (ex. {0}).", ExampleProcess()));
         else if (r.Process.IndexOfAny(['\\', '/', ':']) >= 0) errors.Add(L.T("Indiquez le nom de l'exécutable seul, sans chemin."));
         if (r.Action == RuleAction.Zone)
         {
@@ -185,6 +190,9 @@ public static class RuleLogic
         }
         return errors;
     }
+
+    /// <summary>Nom d'exécutable donné en exemple.</summary>
+    public static string ExampleProcess(HostOs? os = null) => (os ?? Host.Current) == HostOs.Windows ? "outlook.exe" : "firefox";
 
     public static string Describe(WindowRule r)
     {

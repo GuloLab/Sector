@@ -33,3 +33,16 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet test tests/SplitScreen.Core.Tests -c Release
       - run: dotnet test tests/SplitScreen.Engine.Tests -c Release
+
+  # L'application Linux réelle, dans un serveur X invisible.
+  x11:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/SplitScreen.Desktop -c Release -r linux-x64 --self-contained false -o out
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb openbox xfwm4 python3-xlib x11-xserver-utils libice6 libsm6 libxi6 libxcursor1 libfontconfig1 fonts-dejavu-core
+      - run: /usr/bin/python3 scripts/x11-test.py out openbox
+      - run: /usr/bin/python3 scripts/x11-test.py out xfwm4

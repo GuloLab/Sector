@@ -1,0 +1,70 @@
+namespace SplitScreen.Core;
+
+/// <summary>Pages et réglages cherchables de la fenêtre principale, communs aux interfaces WinForms et Avalonia.</summary>
+public static class MainPages
+{
+    public static readonly string[] Order = ["home", "screens", "hotkeys", "rules", "workspaces", "options"];
+
+    public static string Title(string key) => key switch
+    {
+        "home" => L.T("Accueil"), "screens" => L.T("Écrans et dispositions"), "hotkeys" => L.T("Raccourcis"),
+        "rules" => L.T("Règles par application"), "workspaces" => L.T("Espaces de travail"), _ => L.T("Options"),
+    };
+
+    /// <summary>Choix de langue : « auto », puis chaque langue sous son propre nom (jamais traduit).</summary>
+    public static (string Code, string Name)[] Languages() =>
+    [
+        ("auto", Host.Current == HostOs.Windows ? L.T("Automatique (langue de Windows)") : L.T("Automatique (langue du système)")),
+        ("fr", "Français"), ("en", "English"), ("de", "Deutsch"), ("es", "Español"), ("pt", "Português"), ("it", "Italiano"),
+        ("ru", "Русский"), ("ar", "العربية"), ("hi", "हिन्दी"), ("zh", "中文"),
+    ];
+
+    /// <summary>Réglages proposés par la recherche (texte affiché, page, texte du contrôle à atteindre).</summary>
+    public static IReadOnlyList<SettingsSearch.Entry> SearchEntries(HostOs? os = null)
+    {
+        bool windows = (os ?? Host.Current) == HostOs.Windows;
+        List<SettingsSearch.Entry> list =
+        [
+            new(L.T("Mettre en pause ou reprendre"), "home", L.T("Mettre en pause")),
+            new(L.T("Afficher les zones"), "home"),
+            new(L.T("Suspendre les zones d'un écran"), "home", L.T("Suspendre les zones")),
+            new(L.T("Choisir la disposition d'un écran"), "screens", L.T("Carte des écrans")),
+            new(L.T("Nouvelle disposition"), "screens"),
+            new(L.T("Modifier la disposition actuelle"), "screens"),
+            new(L.T("Dupliquer une disposition"), "screens", L.T("Dupliquer")),
+            new(L.T("Renommer une disposition"), "screens", L.T("Renommer")),
+            new(L.T("Supprimer une disposition"), "screens", L.T("Supprimer")),
+            new(L.T("Marge entre zones"), "screens"),
+            new(L.T("Disposition des nouveaux écrans"), "screens", L.T("Disposition des écrans jamais vus")),
+            new(L.T("Modifier un raccourci"), "hotkeys", L.T("Nouvelle combinaison")),
+            new(L.T("Désactiver un raccourci"), "hotkeys", L.T("Désactiver")),
+            new(L.T("Réinitialiser les raccourcis"), "hotkeys", L.T("Tout réinitialiser")),
+            new(L.T("Touche du glisser (Maj, Ctrl, Alt)"), "hotkeys", L.T("Touche du glisser")),
+            new(L.T("Ajouter une règle depuis une fenêtre"), "rules", L.T("Ajouter depuis une fenêtre ouverte")),
+            new(L.T("Ajouter une règle à la main"), "rules", L.T("Ajouter à la main")),
+            new(L.T("Ne jamais gérer une application"), "rules", L.T("Ne jamais gérer")),
+            new(L.T("Tester une règle"), "rules", L.T("Tester")),
+            new(L.T("Applications ignorées"), "rules"),
+            new(L.T("Enregistrer l'espace actuel"), "workspaces"),
+            new(L.T("Restaurer un espace de travail"), "workspaces", L.T("Restaurer")),
+            new(L.T("Raccourci d'un espace de travail"), "workspaces", L.T("Raccourci de l'espace")),
+            new(L.T("Fenêtres mémorisées"), "workspaces"),
+            new(L.T("Bouton Agrandir des fenêtres"), "options"),
+            new(L.T("Replacer les fenêtres après un changement d'écrans"), "options"),
+            new(L.T("Ouvrir config.json"), "options"),
+            new(L.T("Recharger la configuration"), "options"),
+            new(L.T("Ouvrir les journaux"), "options"),
+            new(L.T("Aide — raccourcis"), "options", L.T("Aide des raccourcis")),
+            new(L.T("Quitter SplitScreen"), "options"),
+        ];
+        if (windows)
+            list.AddRange([
+                new(L.T("Réafficher le bouton Agrandir dans la zone"), "options", L.T("Réafficher le bouton")),
+                new(L.T("Plein écran (F11, vidéo) limité à la zone"), "options"),
+                new(L.T("Démarrer avec Windows"), "options", L.T("Démarrer SplitScreen avec Windows")),
+                new(L.T("Démarrer en administrateur"), "options", L.T("Fenêtres lancées en administrateur")),
+            ]);
+        else list.Add(new(L.T("Démarrer SplitScreen à l'ouverture de session"), "options"));
+        return list;
+    }
+}

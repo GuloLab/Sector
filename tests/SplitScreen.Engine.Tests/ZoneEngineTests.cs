@@ -50,6 +50,23 @@ public class ZoneEngineTests
         Assert.Equal(Floating, w.Rect);
     }
 
+    /// <summary>X11 : une fenêtre agrandie ignore tout placement ; elle passe dans sa zone à l'état normal, puis revient.</summary>
+    [Fact]
+    public void Native_maximize_without_movable_maximized_windows_goes_straight_to_the_zone()
+    {
+        var p = new FakePlatform(40) { Features = PlatformFeatures.NativeMaximizeInZone };
+        var e = new ZoneEngine(new AppConfig { Gap = 0, MaximizeMode = MaximizeMode.Native }, p);
+        e.Start();
+        var w = p.Open(Floating);
+        w.RefusesWhenMaximized = true;
+        p.UserMaximize(w);
+        Assert.False(w.Maximized);
+        Assert.Equal(Zone1, p.Visible(w));
+        Assert.Equal(1, p.Moves);
+        Press(p, e, HotkeyAction.MaximizeInZone);
+        Assert.Equal(Floating, w.Rect);
+    }
+
     [Theory, InlineData(0), InlineData(40)]
     public void Native_maximize_fills_the_zone_in_one_move(int latency)
     {
@@ -274,6 +291,20 @@ public class ZoneEngineTests
         e.RestoreSnapshot(snap);
         p.Advance(1000);
         Assert.Equal(Zone1, p.Visible(w));
+    }
+
+    /// <summary>X11 : le gestionnaire de fenêtres bouscule les fenêtres quand un écran disparaît ; ce n'est pas un choix de l'utilisateur.</summary>
+    [Fact]
+    public void Window_pushed_away_by_a_display_change_returns_to_its_zone()
+    {
+        var (p, e) = Start(40);
+        var w = p.Open(Floating);
+        Press(p, e, HotkeyAction.SendToZone2);
+        p.ChangeDisplays();
+        w.Rect = w.Normal = Floating;
+        p.Raise(WindowEvent.GeometryChanged, w);
+        p.Advance(2000);
+        Assert.Equal(Zone2, p.Visible(w));
     }
 
     [Fact]

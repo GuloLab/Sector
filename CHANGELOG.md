@@ -2,7 +2,16 @@
 
 ## Non publié
 
+### Ajouts
+- Première version pour Linux, sessions X11 (XFCE, Cinnamon, MATE, openbox…), à construire depuis les sources : zones,
+  raccourcis, glisser avec Maj, plusieurs écrans, règles, espaces de travail, éditeur, icône de notification et fenêtre
+  principale. La configuration a le même format que sous Windows. Sans équivalent sous X11 : le bouton ajouté dans la
+  barre de titre, le plein écran limité à la zone et les coins droits à marge 0. Wayland n'est pas pris en charge.
+
 ### Interne (aucun changement visible)
+- Nouveau projet `SplitScreen.Desktop` (Avalonia, adaptateur X11) ; éditeur, pages et recherche partagent leur logique
+  avec l'application Windows, dans Core.
+- `scripts/x11-test.py` : l'application Linux réelle dans un serveur X invisible, aussi en intégration continue.
 - Moteur et commandes extraits dans `SplitScreen.Engine`, sans dépendance à Windows, derrière l'interface
   `IPlatform` : première étape vers macOS et Linux. `WindowsPlatform` en est l'implémentation actuelle.
 - Le moteur accepte des déplacements de fenêtres différés (X11, Wayland) ; ils restent immédiats sous Windows.

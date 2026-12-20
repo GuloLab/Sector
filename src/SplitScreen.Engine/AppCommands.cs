@@ -29,6 +29,7 @@ internal sealed class AppCommands
     }
 
     private AppConfig Config => _engine.Config;
+    private bool Has(PlatformFeatures feature) => _platform.Features.HasFlag(feature);
 
     /// <summary>Enregistre la configuration et prévient l'interface.</summary>
     private void Commit()
@@ -56,13 +57,20 @@ internal sealed class AppCommands
         Commit();
     }
 
-    /// <summary>Libellés des modes, pour la page Options et le menu de l'icône.</summary>
-    public static IReadOnlyList<(MaximizeMode Mode, string Text)> MaximizeModes { get; } =
-    [
-        (MaximizeMode.Button, L.T("Agrandir = écran entier ; bouton « Agrandir dans la zone » ajouté à côté")),
-        (MaximizeMode.Native, L.T("Agrandir = dans la zone (sans bouton supplémentaire)")),
-        (MaximizeMode.Off, L.T("Agrandir = écran entier (sans bouton supplémentaire)")),
-    ];
+    /// <summary>Libellés des modes, pour la page Options et le menu de l'icône. Sans bouton ajouté, « Button » et « Off » se valent.</summary>
+    public IReadOnlyList<(MaximizeMode Mode, string Text)> MaximizeModes => Has(PlatformFeatures.CaptionButton)
+        ?
+        [
+            (MaximizeMode.Button, L.T("Agrandir = écran entier ; bouton « Agrandir dans la zone » ajouté à côté")),
+            (MaximizeMode.Native, L.T("Agrandir = dans la zone (sans bouton supplémentaire)")),
+            (MaximizeMode.Off, L.T("Agrandir = écran entier (sans bouton supplémentaire)")),
+        ]
+        : [(MaximizeMode.Button, L.T("Agrandir = écran entier")), (MaximizeMode.Native, L.T("Agrandir = dans la zone"))];
+
+    /// <summary>Mode de <see cref="MaximizeModes"/> en vigueur.</summary>
+    public bool IsMaximizeMode(MaximizeMode mode) => Config.MaximizeMode == mode
+        || (mode == MaximizeMode.Button && Config.MaximizeMode == MaximizeMode.Off && !Has(PlatformFeatures.CaptionButton));
+
     public void SetFullscreenInZone(bool on) { Config.FullscreenInZone = on; Commit(); }
     public void SetResnapOnDisplayChange(bool on) { Config.ResnapOnDisplayChange = on; Commit(); }
     public void SetLanguage(string code) { Config.Language = code; Commit(); }
@@ -118,6 +126,24 @@ internal sealed class AppCommands
         return true;
     }
 
+    /// <summary>
+    /// Enregistre la disposition de l'éditeur et l'applique à l'écran. Renvoie ses erreurs (rien n'est alors enregistré) ou
+    /// son identifiant.
+    /// </summary>
+    /// <param name="id">Disposition personnalisée modifiée, null pour en créer une.</param>
+    public (IReadOnlyList<string> Errors, string Id) SaveLayout(MonitorState ms, string? id, string name, IEnumerable<NormRect> zones)
+    {
+        id ??= LayoutOps.NewId(Config);
+        var layout = new LayoutDefinition(id, name, zones.ToList());
+        var errors = layout.Validate();
+        if (errors.Count > 0) return (errors, id);
+        int existing = Config.CustomLayouts.FindIndex(l => l.Id == id);
+        if (existing >= 0) Config.CustomLayouts[existing] = layout;
+        else Config.CustomLayouts.Add(layout);
+        _engine.SetLayout(Monitor(ms.Id) ?? ms, id); // enregistre la configuration
+        return (errors, id);
+    }
+
     public void DeleteLayout(string id)
     {
         LayoutOps.Remove(Config, id);
@@ -149,7 +175,7 @@ internal sealed class AppCommands
         bool unchanged = action is { } a ? Hotkey.Parse(Config.Hotkeys.GetValueOrDefault(a)) == hk
                        : snapshot is not null && Hotkey.Parse(snapshot.Hotkey) == hk;
         if (list.Count == 0 && !unchanged && !_hotkeys.IsAvailable(hk))
-            list.Add(L.F("« {0} » est déjà utilisé par une autre application.", hk));
+            list.Add(L.F("« {0} » est déjà utilisé par une autre application.", hk.Label()));
         return list;
     }
 
@@ -322,7 +348,7 @@ internal sealed class AppCommands
     /// <summary>Texte d'aide des raccourcis (menu « Aide » et page Options).</summary>
     public string HelpText()
     {
-        string K(HotkeyAction a) => KeyText(a) is { Length: > 0 } k ? k : L.T("(désactivé)");
+        string K(HotkeyAction a) => KeyText(a) is { Length: > 0 } k ? HotkeyLabels.Display(k) : L.T("(désactivé)");
         return
             L.F("{0}\tfenêtre active : écran entier ↔ sa zone\n", K(HotkeyAction.ZoomWindow)) +
             L.F("{0}\técran entier ↔ zones (tout l'écran)\n", K(HotkeyAction.ToggleZones)) +
@@ -337,10 +363,11 @@ internal sealed class AppCommands
             L.F("{0}+Ctrl pendant le glisser : étendre sur plusieurs zones\n", Config.DragModifier) +
             (Config.MaximizeMode switch
             {
-                MaximizeMode.Button => L.T("Bouton à gauche de Réduire : agrandir dans la zone ; Agrandir (bouton, double-clic, Win+↑) : écran entier.\n"),
+                MaximizeMode.Native when !Has(PlatformFeatures.CaptionButton) => L.T("Agrandir (bouton, double-clic) : la fenêtre remplit seulement sa zone.\n"),
+                MaximizeMode.Button when Has(PlatformFeatures.CaptionButton) => L.T("Bouton à gauche de Réduire : agrandir dans la zone ; Agrandir (bouton, double-clic, Win+↑) : écran entier.\n"),
                 MaximizeMode.Native => L.T("Agrandir (bouton, double-clic, Win+↑) : la fenêtre remplit seulement sa zone.\n"),
                 _ => "",
             }) +
-            (Config.FullscreenInZone ? L.T("F11 (plein écran) : la fenêtre remplit seulement sa zone.") : "");
+            (Config.FullscreenInZone && Has(PlatformFeatures.FullscreenInZone) ? L.T("F11 (plein écran) : la fenêtre remplit seulement sa zone.") : "");
     }
 }

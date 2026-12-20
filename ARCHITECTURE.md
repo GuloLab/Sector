@@ -7,6 +7,7 @@
 | `src/SplitScreen.Core` | Cœur pur : géométrie, dispositions, calcul des zones en pixels, voisinage directionnel, affectation fenêtre→zone, état de bascule/zoom, raccourcis (analyse), configuration JSON + migration. | aucune (net10.0) |
 | `src/SplitScreen.Engine` | Moteur (`ZoneEngine`), raccourcis (`HotkeyManager`), commandes (`AppCommands`), journal, contrats `IPlatform` et `IAppHost`. | Core (net10.0) |
 | `src/SplitScreen.App` | Adaptateur Windows (`Native/WindowsPlatform`, P/Invoke `DllImport` écrits à la main), superpositions, icône de notification, éditeur, fenêtre principale. | Core, Engine, WinForms |
+| `src/SplitScreen.Desktop` | Application Linux : adaptateur X11 (`X11/X11Platform`, P/Invoke écrits à la main), icône, superpositions, éditeur et fenêtre principale en Avalonia. | Core, Engine, Avalonia 12 |
 | `tests/SplitScreen.Core.Tests` | Tests unitaires xUnit du cœur. | Core |
 | `tests/SplitScreen.Engine.Tests` | Scénarios du moteur sur un bureau simulé (`FakePlatform`), déplacements immédiats et différés. | Engine |
 
@@ -16,15 +17,35 @@
   superpositions, raccourcis, minuteurs, démarrage automatique. Les identifiants de fenêtres et d'écrans sont des `nint`
   opaques. `IAppHost` couvre ce que les commandes demandent à l'application (fenêtres, configuration, arrêt).
 - **`Features`** annonce ce que la plateforme sait faire. Sans `NativeMaximizeInZone`, le mode « Native » se comporte
-  comme « Button » ; sans `CaptionButton`, `Seamless` ou `FullscreenInZone`, la fonction est inactive.
+  comme « Button » ; sans `CaptionButton`, `Seamless` ou `FullscreenInZone`, la fonction est inactive. `MoveMaximized`
+  (Windows) dit si une fenêtre agrandie accepte d'être déplacée ; sinon, « dans la zone » passe toujours par la fenêtre
+  normale à la taille de la zone (`PseudoMaximized`).
 - **`SettleDelayMs`** : 0 sous Windows, où `SetWindowPos` est synchrone et où le résultat est vérifié aussitôt. Ailleurs,
   le placement est une demande : `ZoneEngine.Settle` attend que la cible soit atteinte, ou l'échéance, avant de
   conclure à un refus. D'ici là, les positions intermédiaires ne déclenchent aucune correction et ne consomment pas le
   limiteur.
 - **Unités** : celles de la plateforme. `Dpi` vaut 96 là où elle travaille déjà en unités logiques, sinon la marge serait
   mise à l'échelle deux fois.
-- L'instance unique (`FindWindow`, `PostMessage`) reste dans l'adaptateur Windows (`MessageWindow`) : le moteur n'en a
-  pas besoin.
+- L'instance unique reste dans chaque application, le moteur n'en a pas besoin : `FindWindow` et `PostMessage` sous
+  Windows (`MessageWindow`), fichier verrouillé et canal nommé .NET sous Linux (`SingleInstance`), une instance par écran X.
+
+## Adaptateur X11 (`SplitScreen.Desktop`)
+
+- **Une connexion, aucun sondage** : le descripteur de la connexion X réveille l'application. Les événements viennent de la
+  racine (`_NET_CLIENT_LIST_STACKING`, `_NET_ACTIVE_WINDOW`, XRandR, zone de travail) et de chaque fenêtre gérée.
+- **Placement** : `_NET_MOVERESIZE_WINDOW`, cadre (`_NET_FRAME_EXTENTS`) et ombre dessinée par l'application
+  (`_GTK_FRAME_EXTENTS`) compris. Le gestionnaire de fenêtres applique l'ordre en 1 à 35 ms ; `SettleDelayMs` vaut 150.
+- **Fenêtre agrandie** : openbox, xfwm4 et metacity ignorent un déplacement ; d'où `PseudoMaximized`. Une fenêtre en plein
+  écran ne peut pas non plus être limitée à une zone : `FullscreenInZone` est absent.
+- **Glisser** : X11 ne le signale pas. `DragDetector` (Engine) le déduit du bouton de souris enfoncé (XInput2, événements
+  bruts), du pointeur qui bouge et de la fenêtre qui change de place ou de taille.
+- **Raccourcis** : `XGrabKey` sur quatre variantes (Verr Num, Verr Maj). `config.json` garde la forme `Ctrl+Alt+Win` ; seul
+  l'affichage dit « Super » (`Host.WinKey`).
+- **Écran débranché** : le gestionnaire déplace les fenêtres avant que SplitScreen connaisse les nouveaux écrans.
+  `ZoneEngine.IsDisplaced` évite de prendre ce déplacement pour un geste de l'utilisateur ; la fenêtre garde sa zone.
+- **Superpositions** : fenêtres Avalonia hors gestionnaire (*override-redirect*), transparentes aux clics (XShape), sans focus.
+- **Arrêt brutal** : rien à réparer, une fenêtre placée par SplitScreen est une fenêtre normale.
+- **Wayland** : l'application le dit et s'arrête (lots KDE et GNOME de `PROMPT-MULTIPLATEFORME.md`).
 
 ## Flux d'événements
 
@@ -74,8 +95,11 @@ ZoneEngine.StateChanged ──► TrayController (icône pause) + MainForm ─(m
   (`AllowSetForegroundWindow` pour qu'elle puisse passer au premier plan).
 - **Capture de raccourci** (`HotkeyBox`) : les touches sont prises avant la navigation (`PreProcessMessage`),
   les raccourcis de SplitScreen sont désenregistrés pendant la capture puis réenregistrés.
-- **Logique pure dans Core** (`UiLogic.cs`) : libellés, capture, conflits, validation des règles, opérations sur
-  les dispositions et espaces, mise à l'échelle des aperçus, état de la fenêtre.
+- **Logique pure dans Core** (`UiLogic.cs`, `MainPages.cs`, `ScreenLogic.cs`, `LayoutDraft.cs`) : libellés, capture,
+  conflits, validation des règles, opérations sur les dispositions et espaces, mise à l'échelle des aperçus, état de la
+  fenêtre, pages et entrées de recherche, opérations de l'éditeur. Partagée par les deux interfaces.
+- **Version Avalonia** (`SplitScreen.Desktop/UI`) : mêmes pages, mêmes textes, mêmes `AppCommands`. Rendu logiciel, car
+  l'interface est statique et les pilotes OpenGL coûteraient des dizaines de Mo.
 - **Thème** (`UI/Widgets.cs`) : `Application.SetColorMode(System)` (`SPLITSCREEN_THEME=light|dark` l'impose pour
   les tests). `Theme` est le système de design : jetons de couleur clair/sombre, accent Windows (`AccentPalette`,
   repli bleu si contraste < 4,5:1), polices Segoe UI Variable / Segoe Fluent Icons, rayons. Contrôles dessinés
@@ -126,7 +150,7 @@ StateChanged (pause, disposition, configuration) ──────────�
 - `L` (`SplitScreen.Core/Localization.cs`), façon gettext : le texte français est la clé. `L.T("…")` traduit,
   `L.F("… {0}", args)` traduit puis formate. Repli : langue courante → anglais → français.
 - Traductions : `SplitScreen.Core/i18n/<langue>.json` (français → traduction), intégrées comme ressources.
-- La langue est choisie une fois au démarrage (`Program.PeekLanguage` lit `language` avant tout le reste, pour
+- La langue est choisie une fois au démarrage (`ConfigStore.PeekLanguage` lit `language` avant tout le reste, pour
   que les noms statiques des modèles soient traduits) ; un changement demande un redémarrage.
 - Les clés doivent être des littéraux simples (ni `$"…"` ni concaténation) : `LocalizationTests` extrait
   toutes les clés du code source et vérifie que chaque langue les traduit avec les mêmes `{n}`.
@@ -138,6 +162,8 @@ StateChanged (pause, disposition, configuration) ──────────�
   (comme Win32) — superpositions exactes sans conversion DIP ; `NotifyIcon` natif ; démarrage plus léger.
 - **P/Invoke manuel (`DllImport`) plutôt que CsWin32** : ~55 fonctions, signatures explicites, structures à
   chaînes (`MONITORINFOEX`, `DISPLAY_DEVICE`) marshalées sans code non sûr ni surface générée.
+- **Avalonia hors Windows, WinForms conservé sous Windows** : remplacer l'interface existante mettrait en risque la version
+  qui a des utilisateurs. Avalonia est la seule dépendance NuGet de l'application, et seulement dans `SplitScreen.Desktop`.
 - Écartés : pilote IddCx (noyau, hors périmètre), injection de DLL (risques antitriche/stabilité),
   `SPI_SETWORKAREA` (une seule zone de travail par moniteur, incompatible 2×2).
 
@@ -152,4 +178,5 @@ StateChanged (pause, disposition, configuration) ──────────�
 | Bouton de légende qui recouvre une icône (barres de titre personnalisées : Discord, Steam, VS Code) | masquage par application (clic droit), position mesurée et testée à ±2 px |
 | Fenêtres élevées (UIPI) | échec `SetWindowPos` détecté → notification unique + démarrage élevé optionnel |
 | F2 (cœur) non prouvé | `scripts/smoke-test.ps1` (fenêtre de test : F2/F3/F4, glisser) et `scripts/app-test.ps1` (Explorateur, Calculatrice UWP, Notepad, Terminal) |
+| Gestionnaires de fenêtres X11 au comportement différent | `scripts/x11-test.py` : 32 vérifications sous Xvfb, en intégration continue avec openbox et xfwm4 |
 | Raccourci accepté par `RegisterHotKey` mais intercepté par le shell (`Ctrl+Alt+Win+Tab`) | liste de combinaisons réservées dans Core, vérifiée au démarrage |

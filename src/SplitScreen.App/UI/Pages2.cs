@@ -198,7 +198,7 @@ internal sealed class RulesPage : Page
         _editor.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         _editor.SuspendLayout(); // repris par Mount
-        _process = Field(L.T("Exécutable"), L.T("Exécutable, par exemple outlook.exe"));
+        _process = Field(L.T("Exécutable"), L.F("Exécutable, par exemple {0}", RuleLogic.ExampleProcess()));
         _class = Field(L.T("Classe de fenêtre (facultatif)"), L.T("Classe de fenêtre, facultatif"));
         _title = Field(L.T("Titre contient (facultatif)"), L.T("Le titre contient, facultatif"));
         _zone = new RadioButton { Text = L.T("Placer dans une zone"), AutoSize = true, Margin = new Padding(0, 3, 16, 3) };
@@ -400,7 +400,7 @@ internal sealed class RulesPage : Page
 
     private void AddIgnored(string text)
     {
-        if (!Cmd.AddIgnoredProcess(text)) { ShowMessage(_msg, L.T("Nom d'exécutable invalide (ex. obs64.exe, sans chemin)."), true); return; }
+        if (!Cmd.AddIgnoredProcess(text)) { ShowMessage(_msg, L.F("Nom d'exécutable invalide (ex. {0}, sans chemin).", "obs64.exe"), true); return; }
         _ignoredText.Text = "";
         ShowMessage(_msg, L.F("{0} ajouté aux applications ignorées.", RuleLogic.NormalizeProcess(text)), false);
     }

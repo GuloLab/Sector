@@ -152,10 +152,20 @@ internal sealed class ZoneEngine : IDisposable
             Log.Debug($"{m.Label} id={m.Id} travail={m.Info.WorkArea} ppp={m.Info.Dpi} disposition={m.Layout.Id}");
     }
 
-    public void OnDisplayChanged() { _displayDebounce.Stop(); _displayDebounce.Start(); }
+    public void OnDisplayChanged() { _displayChanging = true; _displayDebounce.Stop(); _displayDebounce.Start(); }
+
+    /// <summary>Écrans en cours de changement : le système déplace des fenêtres de lui-même.</summary>
+    private bool _displayChanging;
+
+    /// <summary>
+    /// Fenêtre chassée de sa zone par un changement d'écrans, et non par l'utilisateur : son affectation resservira au
+    /// rebranchement. Sous Windows, le système remet lui-même les fenêtres en place.
+    /// </summary>
+    private bool IsDisplaced(ZoneAssignment a) => _platform.SettleDelayMs > 0 && (_displayChanging || Find(a.MonitorId) is null);
 
     private void OnDisplayChangedNow()
     {
+        _displayChanging = false;
         RefreshMonitors();
         Log.Info($"Changement d'écrans : {_monitors.Count} écran(s), configuration « {_setKey} ».");
         _store.Prune(_platform.Exists);
@@ -355,7 +365,7 @@ internal sealed class ZoneEngine : IDisposable
             rec.LastNormalRect = rect;
             // Fenêtre flottante sortie de sa zone (restaurée ailleurs, déplacée au clavier ou par l'application) :
             // l'affectation est périmée, le prochain agrandissement suivra sa position réelle.
-            if (rec.Assignment is { } a && !rec.PseudoMaximized && HasZones(ms) && _platform.VisibleRect(hwnd) is { } vis
+            if (rec.Assignment is { } a && !rec.PseudoMaximized && HasZones(ms) && !IsDisplaced(a) && _platform.VisibleRect(hwnd) is { } vis
                 && (a.MonitorId != ms.Id || !a.Zones.Contains(ZoneNavigator.MajorityZone(ms.Zones, vis))))
             {
                 rec.Assignment = null;
@@ -385,6 +395,12 @@ internal sealed class ZoneEngine : IDisposable
     private void MaximizeIntoZone(nint hwnd, WindowRecord rec, MonitorState ms, ZoneAssignment asg, RectI current)
     {
         var zone = ZoneUnion(ms, asg);
+        if (!Has(PlatformFeatures.MoveMaximized))
+        {
+            // Limiteur : un gestionnaire de fenêtres qui refuserait de restaurer la fenêtre ferait boucler les réévaluations.
+            if (rec.Limiter.TryRegister(DateTime.UtcNow)) PseudoMaximize(hwnd, rec, zone);
+            return;
+        }
         if (rec.RefusesMaximizedMove) { PseudoMaximize(hwnd, rec, zone); return; }
         Apply(hwnd, rec, current, zone.Inflate(MaxInset(hwnd, rec, ms)), result =>
         {
@@ -773,6 +789,9 @@ internal sealed class ZoneEngine : IDisposable
     private void ReapplyWindow(nint hwnd, WindowRecord rec, MonitorState ms)
     {
         if (rec.Assignment is not { } a) return;
+        // Là où le plein écran ne tient pas dans une zone, une vidéo ne doit pas en sortir parce qu'un réglage a changé.
+        if (!Has(PlatformFeatures.FullscreenInZone) && _platform.WindowRect(hwnd) is { } full
+            && WindowFilter.IsBorderlessFullscreen(full, ms.Info.Bounds, _platform.Facts(hwnd).HasCaption, false)) return;
         if (!HasZones(ms))
         {
             if (_platform.IsMaximized(hwnd)) Evaluate(hwnd); // redevient agrandie plein écran
@@ -907,7 +926,7 @@ internal sealed class ZoneEngine : IDisposable
         if (Paused) return;
         Safe(() =>
         {
-            Log.Debug($"Raccourci {action}");
+            Log.Debug($"Raccourci {action} (fenêtre active {Describe(TargetWindow())})");
             switch (action)
             {
                 case HotkeyAction.ZoomWindow: Zoom(); break;

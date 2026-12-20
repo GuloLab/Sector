@@ -667,13 +667,7 @@ internal sealed class OptionsPage : Page
     private readonly ComboBox _language;
     private readonly FluentButton _restart;
 
-    /// <summary>Choix de langue : « auto », puis chaque langue sous son propre nom (jamais traduit).</summary>
-    private static readonly (string Code, string Name)[] Languages =
-    [
-        ("auto", L.T("Automatique (langue de Windows)")), ("fr", "Français"), ("en", "English"), ("de", "Deutsch"),
-        ("es", "Español"), ("pt", "Português"), ("it", "Italiano"), ("ru", "Русский"), ("ar", "العربية"),
-        ("hi", "हिन्दी"), ("zh", "中文"),
-    ];
+    private static readonly (string Code, string Name)[] Languages = MainPages.Languages();
 
     public OptionsPage(SplitScreenContext ctx) : base(ctx)
     {
@@ -683,7 +677,7 @@ internal sealed class OptionsPage : Page
 
         var max = Card(L.T("Bouton Agrandir des fenêtres"), L.T("Ce que fait le bouton ajouté à côté de Réduire, Agrandir et Fermer."));
         var modes = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 0, 0, 8), AccessibleName = L.T("Bouton Agrandir") };
-        foreach (var (mode, text) in AppCommands.MaximizeModes)
+        foreach (var (mode, text) in Cmd.MaximizeModes)
         {
             var r = new RadioButton { Text = text, AutoSize = true, Margin = new Padding(0, 3, 0, 3) };
             r.CheckedChanged += (_, _) => { if (!Loading && r.Checked) Cmd.SetMaximizeMode(mode); };
@@ -792,7 +786,7 @@ internal sealed class OptionsPage : Page
     protected override void OnReload()
     {
         var cfg = Ctx.Config;
-        foreach (var (mode, radio) in _modes) radio.Checked = cfg.MaximizeMode == mode;
+        foreach (var (mode, radio) in _modes) radio.Checked = Cmd.IsMaximizeMode(mode);
         _hidden.Items.Clear();
         foreach (var p in cfg.CaptionButtonHiddenFor) _hidden.Items.Add(p);
         _showAgain.Enabled = _hidden.SelectedItem is string;

@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/SplitScreen.App/SplitScreen.App.csproj" />
     <Project Path="src/SplitScreen.Core/SplitScreen.Core.csproj" />
+    <Project Path="src/SplitScreen.Desktop/SplitScreen.Desktop.csproj" />
     <Project Path="src/SplitScreen.Engine/SplitScreen.Engine.csproj" />
   </Folder>
   <Folder Name="/tests/">

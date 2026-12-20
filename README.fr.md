@@ -3,7 +3,7 @@
 <h1 align="center">SplitScreen</h1>
 
 <p align="center"><b>Votre grand écran devient plusieurs écrans : chaque fenêtre agrandie reste dans sa case.</b><br>
-Pour Windows 11. Gratuit, portable, rien à installer.<br>
+Pour Windows 11 (Linux X11 : <a href="docs/configuration.md#linux-x11">aperçu</a>). Gratuit, portable, rien à installer.<br>
 <a href="README.md">English</a> · <b>Français</b></p>
 
 <p align="center"><a href="https://github.com/GuloLab/SplitScreen/releases/latest"><b>Télécharger la dernière version</b></a></p>
@@ -101,9 +101,20 @@ Prérequis : Windows 11 x64 et le SDK .NET 10. Double-cliquez sur `build.bat` : 
 src/SplitScreen.Core          logique pure (zones, dispositions, configuration), testée
 src/SplitScreen.Engine        moteur et commandes, sans dépendance à Windows
 src/SplitScreen.App           adaptateur Windows, fenêtres et interface (WinForms)
+src/SplitScreen.Desktop       adaptateur Linux X11 et interface (Avalonia)
 tests/                        tests unitaires de Core et du moteur (bureau simulé)
-scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1
+scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1, x11-test.py
 ```
+
+Sous Linux, avec le SDK .NET 10 :
+
+```
+dotnet publish src/SplitScreen.Desktop -c Release -r linux-x64 --self-contained -o publish/linux
+./publish/linux/SplitScreen
+```
+
+`python3 scripts/x11-test.py publish/linux openbox` teste cette version dans un serveur X invisible (paquets `xvfb`,
+`openbox`, `python3-xlib` et `x11-xserver-utils`).
 
 `scripts\test-vm.ps1` lance les tests sur bureau réel dans une machine virtuelle invisible (Bac à sable Windows, à
 activer dans les fonctionnalités de Windows) : vous pouvez continuer à travailler. Lancé directement,

@@ -13,7 +13,7 @@ namespace SplitScreen.App.UI;
 /// </summary>
 internal sealed class MainForm : Form
 {
-    private static readonly string[] Order = ["home", "screens", "hotkeys", "rules", "workspaces", "options"];
+    private static readonly string[] Order = MainPages.Order;
     private const int NavWidth = 268, NavItemHeight = 40, NavSeparator = 17;
 
     private readonly SplitScreenContext _ctx;
@@ -26,45 +26,7 @@ internal sealed class MainForm : Form
     private Page? _current;
     private int _hoverIndex = -1;
 
-    /// <summary>Réglages proposés par la recherche (texte affiché, page, texte du contrôle à atteindre).</summary>
-    private static readonly SettingsSearch.Entry[] SearchEntries =
-    [
-        new(L.T("Mettre en pause ou reprendre"), "home", L.T("Mettre en pause")),
-        new(L.T("Afficher les zones"), "home"),
-        new(L.T("Suspendre les zones d'un écran"), "home", L.T("Suspendre les zones")),
-        new(L.T("Choisir la disposition d'un écran"), "screens", L.T("Carte des écrans")),
-        new(L.T("Nouvelle disposition"), "screens"),
-        new(L.T("Modifier la disposition actuelle"), "screens"),
-        new(L.T("Dupliquer une disposition"), "screens", L.T("Dupliquer")),
-        new(L.T("Renommer une disposition"), "screens", L.T("Renommer")),
-        new(L.T("Supprimer une disposition"), "screens", L.T("Supprimer")),
-        new(L.T("Marge entre zones"), "screens"),
-        new(L.T("Disposition des nouveaux écrans"), "screens", L.T("Disposition des écrans jamais vus")),
-        new(L.T("Modifier un raccourci"), "hotkeys", L.T("Nouvelle combinaison")),
-        new(L.T("Désactiver un raccourci"), "hotkeys", L.T("Désactiver")),
-        new(L.T("Réinitialiser les raccourcis"), "hotkeys", L.T("Tout réinitialiser")),
-        new(L.T("Touche du glisser (Maj, Ctrl, Alt)"), "hotkeys", L.T("Touche du glisser")),
-        new(L.T("Ajouter une règle depuis une fenêtre"), "rules", L.T("Ajouter depuis une fenêtre ouverte")),
-        new(L.T("Ajouter une règle à la main"), "rules", L.T("Ajouter à la main")),
-        new(L.T("Ne jamais gérer une application"), "rules", L.T("Ne jamais gérer")),
-        new(L.T("Tester une règle"), "rules", L.T("Tester")),
-        new(L.T("Applications ignorées"), "rules"),
-        new(L.T("Enregistrer l'espace actuel"), "workspaces"),
-        new(L.T("Restaurer un espace de travail"), "workspaces", L.T("Restaurer")),
-        new(L.T("Raccourci d'un espace de travail"), "workspaces", L.T("Raccourci de l'espace")),
-        new(L.T("Fenêtres mémorisées"), "workspaces"),
-        new(L.T("Bouton Agrandir des fenêtres"), "options"),
-        new(L.T("Réafficher le bouton Agrandir dans la zone"), "options", L.T("Réafficher le bouton")),
-        new(L.T("Plein écran (F11, vidéo) limité à la zone"), "options"),
-        new(L.T("Replacer les fenêtres après un changement d'écrans"), "options"),
-        new(L.T("Démarrer avec Windows"), "options", L.T("Démarrer SplitScreen avec Windows")),
-        new(L.T("Démarrer en administrateur"), "options", L.T("Fenêtres lancées en administrateur")),
-        new(L.T("Ouvrir config.json"), "options"),
-        new(L.T("Recharger la configuration"), "options"),
-        new(L.T("Ouvrir les journaux"), "options"),
-        new(L.T("Aide — raccourcis"), "options", L.T("Aide des raccourcis")),
-        new(L.T("Quitter SplitScreen"), "options"),
-    ];
+    private static readonly IReadOnlyList<SettingsSearch.Entry> SearchEntries = MainPages.SearchEntries();
 
     private static readonly Dictionary<string, string> Glyphs = new()
     {
@@ -128,7 +90,7 @@ internal sealed class MainForm : Form
         _host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Content };
         Controls.Add(_host);
         Controls.Add(_left);
-        foreach (var key in Order) _nav.Items.Add(PageTitle(key));
+        foreach (var key in Order) _nav.Items.Add(MainPages.Title(key));
         ResumeLayout(false);
 
         var state = UiState.Parse(TryRead(_statePath));
@@ -153,12 +115,6 @@ internal sealed class MainForm : Form
         try { return File.Exists(path) ? File.ReadAllText(path) : null; }
         catch (IOException) { return null; }
     }
-
-    private static string PageTitle(string key) => key switch
-    {
-        "home" => L.T("Accueil"), "screens" => L.T("Écrans et dispositions"), "hotkeys" => L.T("Raccourcis"),
-        "rules" => L.T("Règles par application"), "workspaces" => L.T("Espaces de travail"), _ => L.T("Options"),
-    };
 
     private void OnStateChanged()
     {
@@ -275,7 +231,7 @@ internal sealed class MainForm : Form
             var top = new Rectangle(e.Bounds.Left + pad, e.Bounds.Top + LogicalToDeviceUnits(4), e.Bounds.Width - 2 * pad, e.Bounds.Height / 2);
             TextRenderer.DrawText(g, entry.Text, Theme.Body, top, Theme.Text, TextFormatFlags.Left | TextFormatFlags.Bottom | TextFormatFlags.EndEllipsis);
             var bottom = new Rectangle(top.Left, top.Bottom, top.Width, e.Bounds.Height / 2 - LogicalToDeviceUnits(4));
-            TextRenderer.DrawText(g, PageTitle(entry.Page), Theme.Small, bottom, Theme.Muted, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, MainPages.Title(entry.Page), Theme.Small, bottom, Theme.Muted, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.EndEllipsis);
         }
         else
             TextRenderer.DrawText(g, _results.Items[e.Index].ToString(), Theme.Small, Rectangle.Inflate(e.Bounds, -pad, 0), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
@@ -330,7 +286,7 @@ internal sealed class MainForm : Form
         var iconRect = new Rectangle(item.Left + LogicalToDeviceUnits(14), item.Top, LogicalToDeviceUnits(20), item.Height);
         TextRenderer.DrawText(g, Glyphs[key], Theme.Icons, iconRect, Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
         var textRect = new Rectangle(iconRect.Right + LogicalToDeviceUnits(14), item.Top, item.Right - iconRect.Right - LogicalToDeviceUnits(18), item.Height);
-        TextRenderer.DrawText(g, PageTitle(key), selected ? Theme.Bold : Theme.Body, textRect, Theme.Text,
+        TextRenderer.DrawText(g, MainPages.Title(key), selected ? Theme.Bold : Theme.Body, textRect, Theme.Text,
             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
         if ((e.State & DrawItemState.Focus) != 0 && _nav.Focused && (e.State & DrawItemState.NoFocusRect) == 0)
         {
@@ -349,7 +305,7 @@ internal sealed class MainForm : Form
         int sel = _nav.SelectedIndex;
         _nav.BeginUpdate();
         _nav.Items.Clear();
-        foreach (var key in Order) _nav.Items.Add(PageTitle(key));
+        foreach (var key in Order) _nav.Items.Add(MainPages.Title(key));
         _nav.SelectedIndex = sel;
         _nav.EndUpdate();
     }

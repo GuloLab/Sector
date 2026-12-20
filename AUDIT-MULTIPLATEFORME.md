@@ -35,6 +35,11 @@ Tous ces chiffres : **[code]**, avant le lot L0.
 > blocage 4 reste entier, sauf le démarrage automatique, désormais derrière `IPlatform`. Les numéros de ligne cités se
 > rapportent au code d'avant L0.
 
+> **Mise à jour après le lot L1 (2026-12-20).** Les blocages 1, 3 et 5 sont levés ; le 4 l'est pour Linux, et le canal
+> nommé resservira sur macOS. L'intégration continue tourne sur Windows, Linux et macOS. Vérifié sous X11 (Xvfb, Ubuntu
+> 24.04 ; openbox, xfwm4, metacity) : une fenêtre agrandie ou en plein écran refuse d'être limitée à une zone. La première
+> se remplace par une fenêtre normale à la taille de la zone, la seconde non.
+
 ## Blocages dans le code
 
 ### 1. Le moteur suppose que les déplacements sont immédiats (le piège principal)
@@ -115,12 +120,12 @@ script ou l'extension évite cette limite.
 | Glisser avec Maj | oui | oui, glisser à déduire | oui | oui, glisser à déduire | oui |
 | Agrandir dans la zone (`Mod+M`) | oui | oui | oui | oui | oui |
 | Bouton Agrandir natif limité à la zone | oui | non | oui | oui | oui |
-| Plein écran limité à la zone | oui | non | à prouver | à prouver | à prouver |
+| Plein écran limité à la zone | oui | non | à prouver | non (vérifié) | à prouver |
 | Bouton ajouté dans la barre de titre | oui | plus tard | non | non | non |
 | Coins droits à marge 0 | oui | non | non | non | non |
 | Règles, espaces de travail, piles | oui | oui | oui | oui | oui |
 
-Hors Windows, ce tableau est la cible proposée, pas un résultat.
+Hors Windows, ce tableau est la cible proposée, pas un résultat, sauf la colonne X11, vérifiée au lot L1 sous Xvfb.
 
 ## Décisions recommandées
 

@@ -21,7 +21,11 @@ internal enum PlatformFeatures
     Seamless = 8,
     /// <summary>Une fenêtre réellement agrandie peut être ramenée à sa zone.</summary>
     NativeMaximizeInZone = 16,
-    All = Elevation | FullscreenInZone | CaptionButton | Seamless | NativeMaximizeInZone,
+    /// <summary>
+    /// Une fenêtre agrandie peut changer de taille en le restant. Sinon (X11) elle est ramenée à sa zone à l'état normal.
+    /// </summary>
+    MoveMaximized = 32,
+    All = Elevation | FullscreenInZone | CaptionButton | Seamless | NativeMaximizeInZone | MoveMaximized,
 }
 
 /// <summary>Moniteur physique observé.</summary>

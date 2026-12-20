@@ -10,7 +10,8 @@ public class DesignLogicTests
     {
         Assert.Equal(["Mod", "←"], HotkeyLabels.KeyCaps("Ctrl+Alt+Win+Left"));
         Assert.Equal(["Mod", "Entrée"], HotkeyLabels.KeyCaps("Ctrl+Alt+Win+Enter"));
-        Assert.Equal(["Alt", "Maj", "Win", "Pg↓"], HotkeyLabels.KeyCaps("Alt+Shift+Win+PageDown"));
+        Assert.Equal(["Alt", "Maj", "Win", "Pg↓"], HotkeyLabels.KeyCaps("Alt+Shift+Win+PageDown", HostOs.Windows));
+        Assert.Equal(["Alt", "Maj", "Super", "Pg↓"], HotkeyLabels.KeyCaps("Alt+Shift+Win+PageDown", HostOs.Linux));
         Assert.Empty(HotkeyLabels.KeyCaps(""));
         Assert.Empty(HotkeyLabels.KeyCaps(null));
     }

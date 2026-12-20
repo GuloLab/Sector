@@ -86,6 +86,9 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int VirtualKey)
         return string.Join('+', parts);
     }
 
+    /// <summary>Forme affichée : « Win » prend le nom de la touche sur ce système. La forme enregistrée reste <see cref="ToString"/>.</summary>
+    public string Label(HostOs? os = null) => HotkeyLabels.Display(ToString(), os);
+
     private static string KeyName(int vk) => vk switch
     {
         0x0D => "Enter", 0x09 => "Tab", 0x20 => "Space", 0x1B => "Escape",

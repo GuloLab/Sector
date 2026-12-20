@@ -7,6 +7,9 @@ public static class Host
 {
     public static HostOs Current { get; } =
         OperatingSystem.IsWindows() ? HostOs.Windows : OperatingSystem.IsMacOS() ? HostOs.MacOS : HostOs.Linux;
+
+    /// <summary>Nom affiché de la touche enregistrée sous le nom « Win ».</summary>
+    public static string WinKey(HostOs? os = null) => (os ?? Current) switch { HostOs.MacOS => "Cmd", HostOs.Linux => "Super", _ => "Win" };
 }
 
 /// <summary>

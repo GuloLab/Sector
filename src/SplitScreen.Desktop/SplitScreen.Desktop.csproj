@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>SplitScreen</AssemblyName>
+    <RootNamespace>SplitScreen.Desktop</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.4.1</Version>
+    <Product>SplitScreen</Product>
+    <Description>Écrans virtuels et zones (Linux, macOS)</Description>
+    <!-- Les P/Invoke utilisent le marshalling classique ; l'application ne se lance que sur le système de son adaptateur. -->
+    <NoWarn>$(NoWarn);SYSLIB1054;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Seule dépendance admise, et seulement ici (voir PROMPT-MULTIPLATEFORME.md). -->
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SplitScreen.Core\SplitScreen.Core.csproj" />
+    <ProjectReference Include="..\SplitScreen.Engine\SplitScreen.Engine.csproj" />
+  </ItemGroup>
+</Project>

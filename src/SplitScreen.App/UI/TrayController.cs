@@ -93,9 +93,9 @@ internal sealed class TrayController : IDisposable
         _menu.Items.Add(new ToolStripSeparator());
 
         var maxInZone = new ToolStripMenuItem(L.T("Bouton Agrandir"));
-        foreach (var (mode, text) in AppCommands.MaximizeModes)
+        foreach (var (mode, text) in Cmd.MaximizeModes)
         {
-            var item = new ToolStripMenuItem(text) { Checked = Config.MaximizeMode == mode };
+            var item = new ToolStripMenuItem(text) { Checked = Cmd.IsMaximizeMode(mode) };
             item.Click += (_, _) => Cmd.SetMaximizeMode(mode);
             maxInZone.DropDownItems.Add(item);
         }

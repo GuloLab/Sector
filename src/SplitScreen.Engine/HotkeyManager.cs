@@ -61,8 +61,8 @@ internal sealed class HotkeyManager : IDisposable
             if (ReservedShortcuts.Contains(hk))
             {
                 bool windows = Host.Current == HostOs.Windows;
-                problems.Add(windows ? L.F("{0} : « {1} » est un raccourci de Windows.", HotkeyLabels.For(action), hk)
-                    : L.F("{0} : « {1} » est un raccourci du système.", HotkeyLabels.For(action), hk));
+                problems.Add(windows ? L.F("{0} : « {1} » est un raccourci de Windows.", HotkeyLabels.For(action), hk.Label())
+                    : L.F("{0} : « {1} » est un raccourci du système.", HotkeyLabels.For(action), hk.Label()));
                 Problems[action] = windows ? L.T("réservé par Windows") : L.T("réservé par le système");
             }
             if (TryRegister(id, hk))
@@ -77,12 +77,12 @@ internal sealed class HotkeyManager : IDisposable
                 {
                     _actions[id] = action;
                     Effective[action] = fb.ToString();
-                    problems.Add(L.F("{0} : « {1} » déjà pris, remplacé par « {2} ».", HotkeyLabels.For(action), hk, fb));
-                    Problems[action] = L.F("déjà pris : remplacé par {0}", fb);
+                    problems.Add(L.F("{0} : « {1} » déjà pris, remplacé par « {2} ».", HotkeyLabels.For(action), hk.Label(), fb.Label()));
+                    Problems[action] = L.F("déjà pris : remplacé par {0}", fb.Label());
                 }
                 else
                 {
-                    problems.Add(L.F("{0} : « {1} » déjà pris par une autre application (désactivé).", HotkeyLabels.For(action), hk));
+                    problems.Add(L.F("{0} : « {1} » déjà pris par une autre application (désactivé).", HotkeyLabels.For(action), hk.Label()));
                     Problems[action] = L.T("déjà pris par une autre application");
                 }
             }
@@ -95,7 +95,7 @@ internal sealed class HotkeyManager : IDisposable
             if (TryRegister(sid, hk)) _snapshots[sid] = s;
             else
             {
-                problems.Add(L.F("Instantané « {0} » : « {1} » déjà pris.", s.Name, hk));
+                problems.Add(L.F("Instantané « {0} » : « {1} » déjà pris.", s.Name, hk.Label()));
                 SnapshotProblems[s.Name] = L.T("déjà pris par une autre application");
             }
             sid++;

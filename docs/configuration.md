@@ -119,6 +119,30 @@ Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possib
 | `--log-dir <dossier>` | Écrit les journaux ailleurs. |
 | `--verbose` | Journal détaillé. |
 
+## Linux (X11)
+
+Aperçu, à [construire depuis les sources](../README.fr.md#construire-depuis-les-sources). Il fonctionne dans une session
+X11 (XFCE, Cinnamon, MATE, openbox…), pas sous Wayland : SplitScreen l'indique et s'arrête.
+
+- **Raccourcis** : `Super` remplace `Windows`, par exemple `Ctrl+Alt+Super+M`. Dans `config.json`, la touche s'écrit
+  toujours `Win`.
+- **Icône** : un clic ouvre la fenêtre SplitScreen, un clic droit ouvre le menu. Si votre bureau n'affiche pas d'icône,
+  relancez SplitScreen : la fenêtre s'ouvre.
+- **Agrandir dans la zone** : `Ctrl+Alt+Super+M`, ou le bouton Agrandir de la fenêtre avec *Options* → *Agrandir = dans la
+  zone*.
+- **Sans équivalent sous X11** : le bouton ajouté dans la barre de titre, le plein écran (`F11`, vidéo) limité à la zone,
+  les coins droits à marge 0. Le plein écran occupe donc tout l'écran.
+- **Avec openbox** : appuyez sur `Maj` après avoir commencé le glisser ; openbox ignore un glisser commencé avec `Maj`.
+  Firefox y revient de `F11` décalé de la hauteur de sa barre de titre, même sans SplitScreen.
+- **Terminaux** : certains arrondissent leur taille à un nombre entier de caractères, donc un peu moins que la zone.
+- **Démarrage automatique** : *Options* → *Démarrer SplitScreen à l'ouverture de session* crée
+  `~/.config/autostart/splitscreen.desktop`.
+
+| Fichier | Rôle |
+|---|---|
+| `~/.config/SplitScreen/` | `config.json`, `config.json.bak` et `ui-state.json` |
+| `~/.local/share/SplitScreen/logs/splitscreen.log` | Journal |
+
 ## Limites et détails
 
 - **Jeux en plein écran exclusif** (DirectX, Vulkan) : impossibles à contraindre ; SplitScreen les ignore.

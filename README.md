@@ -3,7 +3,7 @@
 <h1 align="center">SplitScreen</h1>
 
 <p align="center"><b>Turn your big screen into several screens: every maximized window stays in its own zone.</b><br>
-For Windows 11. Free, portable, nothing to install.<br>
+For Windows 11 (Linux X11: <a href="docs/configuration.md#linux-x11">preview</a>). Free, portable, nothing to install.<br>
 <b>English</b> · <a href="README.fr.md">Français</a></p>
 
 <p align="center"><a href="https://github.com/GuloLab/SplitScreen/releases/latest"><b>Download the latest version</b></a></p>
@@ -101,9 +101,20 @@ restarting it.
 src/SplitScreen.Core          pure logic (zones, layouts, configuration, translations), tested
 src/SplitScreen.Engine        engine and commands, with no dependency on Windows
 src/SplitScreen.App           Windows adapter, windows and user interface (WinForms)
+src/SplitScreen.Desktop       Linux X11 adapter and user interface (Avalonia)
 tests/                        unit tests for Core and Engine (simulated desktop)
-scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1
+scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1, x11-test.py
 ```
+
+On Linux, with the .NET 10 SDK:
+
+```
+dotnet publish src/SplitScreen.Desktop -c Release -r linux-x64 --self-contained -o publish/linux
+./publish/linux/SplitScreen
+```
+
+`python3 scripts/x11-test.py publish/linux openbox` tests that version in an invisible X server (packages `xvfb`,
+`openbox`, `python3-xlib` and `x11-xserver-utils`).
 
 Translations live in `src/SplitScreen.Core/i18n/<language>.json` (French text → translation); a unit test checks
 that every text of the app is translated in every language.

@@ -10,19 +10,6 @@ internal static class Program
     /// <summary>Relancer SplitScreen après l'arrêt (changement de langue).</summary>
     internal static bool RestartRequested;
 
-    /// <summary>Clé « language » de config.json, lue sans charger la configuration (null si absente ou illisible).</summary>
-    private static string? PeekLanguage(string configPath)
-    {
-        try
-        {
-            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(configPath));
-            foreach (var p in doc.RootElement.EnumerateObject())
-                if (p.NameEquals("language") && p.Value.ValueKind == System.Text.Json.JsonValueKind.String) return p.Value.GetString();
-        }
-        catch (Exception) { }
-        return null;
-    }
-
     [STAThread]
     private static int Main(string[] args)
     {
@@ -48,7 +35,7 @@ internal static class Program
         configPath ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SplitScreen", "config.json");
         logDir ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SplitScreen", "logs");
         // Langue fixée avant tout texte affiché (y compris les noms des dispositions, lus au chargement de la config).
-        L.Init(PeekLanguage(configPath));
+        L.Init(ConfigStore.PeekLanguage(configPath));
 
         using var mutex = new Mutex(true, @"Local\SplitScreen.Instance", out bool first);
         if (!first && editor) return MessageWindow.PostEditor() ? 0 : 1;

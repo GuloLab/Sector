@@ -226,6 +226,17 @@ public static class ConfigStore
 
     public static LoadResult Load(string path) => Parse(File.Exists(path) ? File.ReadAllText(path) : null);
 
+    /// <summary>Clé « language » de config.json, lue avant le chargement de la configuration (null si absente ou illisible).</summary>
+    public static string? PeekLanguage(string path)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            return doc.RootElement.TryGetProperty("language", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        }
+        catch (Exception) { return null; }
+    }
+
     /// <summary>Écriture atomique (fichier temporaire puis remplacement) avec copie de secours.</summary>
     public static void Save(string path, AppConfig cfg)
     {
