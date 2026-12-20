@@ -4,7 +4,7 @@
 .DESCRIPTION
   La fenêtre du bac à sable est ouverte sur un bureau Windows caché : ni fenêtre, ni focus, ni clavier, ni souris sur le
   PC. Dans la VM, smoke-test.ps1 tourne en entier (frappes réelles et glisser avec Maj compris), puis app-test.ps1 avec
-  les applications présentes : Explorateur, Notepad et Edge. Absents de la VM : Calculatrice, Terminal, Brave, Chrome.
+  les applications présentes : Explorateur et Edge. Absents de la VM : Notepad, Calculatrice, Terminal, Brave, Chrome.
   Prérequis : fonctionnalité Windows « Bac à sable Windows » activée, aucun bac à sable déjà ouvert.
 .PARAMETER Exe
   SplitScreen.exe autonome (la VM n'a pas .NET), tel que publié par build.ps1.
@@ -46,7 +46,7 @@ if ($Hidden) {
 
 if (-not (Get-AppxPackage MicrosoftWindows.WindowsSandbox)) { throw 'Bac à sable Windows absent : activez-le dans « Fonctionnalités de Windows », puis ouvrez-le une fois.' }
 # Le serveur est partagé : ne pas perturber un bac à sable ouvert par l'utilisateur ou par un autre outil.
-if (Get-Process 'WindowsSandbox*', 'vmmemWindowsSandbox' -ErrorAction SilentlyContinue) { throw 'Un bac à sable est déjà ouvert : attendez sa fermeture.' }
+if (Get-Process 'WindowsSandboxRemoteSession', 'vmmemWindowsSandbox' -ErrorAction SilentlyContinue) { throw 'Un bac à sable est déjà ouvert : attendez sa fermeture.' }
 if (-not (Test-Path $Exe)) { throw "Exécutable introuvable : $Exe (lancez d'abord scripts\build.ps1)" }
 $Exe = (Resolve-Path $Exe).Path
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -74,7 +74,7 @@ public static class HiddenDesktop {
 # Scripts exécutés dans la VM
 $guest = @{
     'smoke-test' = '& C:\scripts\smoke-test.ps1 -Exe C:\app\SplitScreen.exe'
-    'app-test'   = '& C:\scripts\app-test.ps1 -Exe C:\app\SplitScreen.exe -Apps explorer.exe, notepad.exe -Browsers msedge'
+    'app-test'   = '& C:\scripts\app-test.ps1 -Exe C:\app\SplitScreen.exe -Apps explorer.exe -Browsers msedge'
 }
 foreach ($t in $guest.Keys) {
     "$($guest[$t]) *>&1 | Out-String -Width 260 | Set-Content C:\out\$t.txt -Encoding UTF8`r`n`$LASTEXITCODE | Set-Content C:\out\$t.code" |
