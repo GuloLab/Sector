@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 1.5.0 — 2026-12-20
 
 ### Ajouts
 - Mise à jour depuis *Options* : SplitScreen cherche une nouvelle version sur GitHub, la télécharge, la contrôle, se
