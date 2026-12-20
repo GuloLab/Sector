@@ -20,6 +20,9 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="KWin\splitscreen.qml" LogicalName="splitscreen.qml" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\SplitScreen.Core\SplitScreen.Core.csproj" />
     <ProjectReference Include="..\SplitScreen.Engine\SplitScreen.Engine.csproj" />
   </ItemGroup>

@@ -7,7 +7,7 @@
 | `src/SplitScreen.Core` | Cœur pur : géométrie, dispositions, calcul des zones en pixels, voisinage directionnel, affectation fenêtre→zone, état de bascule/zoom, raccourcis (analyse), configuration JSON + migration. | aucune (net10.0) |
 | `src/SplitScreen.Engine` | Moteur (`ZoneEngine`), raccourcis (`HotkeyManager`), commandes (`AppCommands`), journal, contrats `IPlatform` et `IAppHost`. | Core (net10.0) |
 | `src/SplitScreen.App` | Adaptateur Windows (`Native/WindowsPlatform`, P/Invoke `DllImport` écrits à la main), superpositions, icône de notification, éditeur, fenêtre principale. | Core, Engine, WinForms |
-| `src/SplitScreen.Desktop` | Application Linux : adaptateur X11 (`X11/X11Platform`, P/Invoke écrits à la main), icône, superpositions, éditeur et fenêtre principale en Avalonia. | Core, Engine, Avalonia 12 |
+| `src/SplitScreen.Desktop` | Application Linux : adaptateurs X11 (`X11/X11Platform`, P/Invoke écrits à la main) et KDE (`KWin/KWinPlatform`), icône, superpositions, éditeur et fenêtre principale en Avalonia. | Core, Engine, Avalonia 12 |
 | `tests/SplitScreen.Core.Tests` | Tests unitaires xUnit du cœur. | Core |
 | `tests/SplitScreen.Engine.Tests` | Scénarios du moteur sur un bureau simulé (`FakePlatform`), déplacements immédiats et différés. | Engine |
 
@@ -45,7 +45,42 @@
   `ZoneEngine.IsDisplaced` évite de prendre ce déplacement pour un geste de l'utilisateur ; la fenêtre garde sa zone.
 - **Superpositions** : fenêtres Avalonia hors gestionnaire (*override-redirect*), transparentes aux clics (XShape), sans focus.
 - **Arrêt brutal** : rien à réparer, une fenêtre placée par SplitScreen est une fenêtre normale.
-- **Wayland** : l'application le dit et s'arrête (lots KDE et GNOME de `PROMPT-MULTIPLATEFORME.md`).
+
+## Adaptateur KWin (`SplitScreen.Desktop/KWin`, KDE Plasma 6 sous Wayland)
+
+Seul KWin peut lire et placer les fenêtres. `KWinPlatform` lui fait charger `splitscreen.qml`, un script sans règle de zone.
+
+```
+moteur ─ IPlatform ─ KWinPlatform ══ D-Bus de session ══ splitscreen.qml (dans KWin)
+                         │   ordres : réponse à « Next », qui attend (vide toutes les 20 s)
+                         │   état : appel « State », un lot après chaque changement
+                         ├─ GlobalShortcuts ── kglobalaccel (raccourcis)
+                         └─ WaylandKeys ────── keystate, disposition du clavier
+```
+
+- **Canal** : un script KWin sait appeler D-Bus, pas être appelé. Il appelle donc `Next`, et la réponse n'arrive que lorsqu'un
+  ordre existe : 1 à 8 ms jusqu'au placement, aucun réveil à vide hormis une réponse toutes les 20 s (D-Bus abandonne à 25 s).
+- **État** : le script envoie les fenêtres changées, l'ordre d'empilement, la fenêtre active, le curseur et les écrans. Le
+  moteur lit cette copie. Un raccourci passe par le script avant d'atteindre le moteur : l'état est alors exact.
+- **Cycle de vie** : le fichier QML, écrit dans `XDG_RUNTIME_DIR`, est supprimé dès sa lecture. À l'arrêt, les derniers ordres sont
+  exécutés puis le script confirme et se retire. Si l'application disparaît, l'appel `Next` échoue : le script rend l'écran entier
+  aux fenêtres agrandies ou en plein écran dans une zone, puis se retire.
+- **Sécurité** : le script ne connaît que le nom D-Bus unique de l'application, et l'application n'accepte que les appels du
+  processus qui possède `org.kde.KWin`. Aucun nom public à usurper.
+- **Raccourcis** : demandés à kglobalaccel par l'application et non par le script, car KDE mémorise la touche d'un script et
+  ignorerait ensuite celle choisie dans SplitScreen. KDE raisonne en caractères : sur un clavier AZERTY, `Mod+1` est donc
+  enregistré deux fois, avec `1` et `&`. La disposition du clavier vient de libxkbcommon.
+- **Glisser** : KWin annonce le début et la fin. Les touches viennent du protocole `org_kde_kwin_keystate` ; une touche compte encore
+  100 ms après son relâchement, car l'ordre d'arrivée entre Wayland et D-Bus n'est pas garanti.
+- **Tuiles de KWin** : elles utilisent aussi Maj+glisser, et s'appliquent parfois après l'ordre de SplitScreen. `put` sort la
+  fenêtre de la tuile et répète l'ordre ; l'aperçu de KWin est masqué pendant le glisser.
+- **Agrandi et plein écran** : KWin garde ces états quand la taille change, d'où `MoveMaximized` et `FullscreenInZone`.
+- **Unités** : KWin compte en unités logiques ; `Dpi` vaut 96.
+- **Superpositions** : fenêtres QML dessinées par le script, transparentes aux clics. Une fenêtre Avalonia passerait par
+  Xwayland, sans position fiable entre des écrans d'échelles différentes.
+- **Redémarrage de KWin** : Xwayland s'arrête avec lui, donc l'interface Avalonia et SplitScreen aussi.
+
+Une session Wayland sans KWin affiche un message et s'arrête (lot GNOME de `PROMPT-MULTIPLATEFORME.md`).
 
 ## Flux d'événements
 
@@ -179,4 +214,5 @@ StateChanged (pause, disposition, configuration) ──────────�
 | Fenêtres élevées (UIPI) | échec `SetWindowPos` détecté → notification unique + démarrage élevé optionnel |
 | F2 (cœur) non prouvé | `scripts/smoke-test.ps1` (fenêtre de test : F2/F3/F4, glisser) et `scripts/app-test.ps1` (Explorateur, Calculatrice UWP, Notepad, Terminal) |
 | Gestionnaires de fenêtres X11 au comportement différent | `scripts/x11-test.py` : 32 vérifications sous Xvfb, en intégration continue avec openbox et xfwm4 |
+| API des scripts KWin qui change entre deux versions de Plasma | `scripts/kwin-test.py` : vérifications dans un KWin virtuel, en intégration continue |
 | Raccourci accepté par `RegisterHotKey` mais intercepté par le shell (`Ctrl+Alt+Win+Tab`) | liste de combinaisons réservées dans Core, vérifiée au démarrage |

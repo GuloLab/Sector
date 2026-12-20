@@ -119,10 +119,11 @@ Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possib
 | `--log-dir <dossier>` | Écrit les journaux ailleurs. |
 | `--verbose` | Journal détaillé. |
 
-## Linux (X11)
+## Linux
 
 Aperçu, à [construire depuis les sources](../README.fr.md#construire-depuis-les-sources). Il fonctionne dans une session
-X11 (XFCE, Cinnamon, MATE, openbox…), pas sous Wayland : SplitScreen l'indique et s'arrête.
+X11 (XFCE, Cinnamon, MATE, openbox…) et sous KDE Plasma 6 (Wayland). Dans une autre session Wayland (GNOME, Sway…),
+SplitScreen l'indique et s'arrête.
 
 - **Raccourcis** : `Super` remplace `Windows`, par exemple `Ctrl+Alt+Super+M`. Dans `config.json`, la touche s'écrit
   toujours `Win`.
@@ -134,6 +135,13 @@ X11 (XFCE, Cinnamon, MATE, openbox…), pas sous Wayland : SplitScreen l'indique
   les coins droits à marge 0. Le plein écran occupe donc tout l'écran.
 - **Avec openbox** : appuyez sur `Maj` après avoir commencé le glisser ; openbox ignore un glisser commencé avec `Maj`.
   Firefox y revient de `F11` décalé de la hauteur de sa barre de titre, même sans SplitScreen.
+- **KDE Plasma 6 (Wayland)** : le plein écran (`F11`, vidéo) reste dans la zone, comme sous Windows. Seul le bouton ajouté
+  dans la barre de titre et les coins droits à marge 0 manquent.
+    - SplitScreen charge lui-même un petit script dans KWin et le retire à l'arrêt ; rien à installer.
+    - KWin range aussi les fenêtres avec `Maj`+glisser, dans ses propres tuiles. Tant que SplitScreen tourne, ses zones
+      l'emportent. Pour garder les deux, choisissez `Ctrl` ou `Alt` avec la clé `dragModifier`.
+    - Ses raccourcis apparaissent dans les réglages de KDE tant qu'il tourne. Changez-les dans SplitScreen, pas là.
+    - Si KWin redémarre, SplitScreen s'arrête avec lui : relancez-le.
 - **Terminaux** : certains arrondissent leur taille à un nombre entier de caractères, donc un peu moins que la zone.
 - **Démarrage automatique** : *Options* → *Démarrer SplitScreen à l'ouverture de session* crée
   `~/.config/autostart/splitscreen.desktop`.

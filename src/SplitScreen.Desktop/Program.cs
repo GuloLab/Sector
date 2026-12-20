@@ -7,7 +7,9 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using SplitScreen.Core;
+using SplitScreen.Desktop.KWin;
 using SplitScreen.Desktop.UI;
+using SplitScreen.Desktop.X11;
 using SplitScreen.Engine;
 
 namespace SplitScreen.Desktop;
@@ -180,13 +182,27 @@ internal sealed class App(Options options) : Application
             return;
         }
         Dispatcher.UIThread.UnhandledException += (_, e) => { Log.Error("Exception non gérée (UI)", e.Exception); e.Handled = true; };
-        if (Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") == "wayland")
+        if (await Connect() is { } platform) _host = new DesktopHost(options, lifetime, platform);
+        else lifetime.Shutdown(3);
+    }
+
+    /// <summary>Adaptateur du bureau en cours ; null s'il n'est pas pris en charge (l'utilisateur est prévenu).</summary>
+    private static async Task<IDesktopPlatform?> Connect()
+    {
+        if (Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") != "wayland") return new X11Platform();
+        string problem;
+        if ((Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Split(':').Contains("KDE"))
         {
-            Log.Warn("Session Wayland : non prise en charge.");
-            await Ui.Info(null, "SplitScreen", L.T("Cette session utilise Wayland, que SplitScreen ne gère pas encore. Ouvrez une session X11 (« Xorg ») pour l'utiliser."));
-            lifetime.Shutdown(3);
-            return;
+            try { return await KWinPlatform.ConnectAsync(); }
+            catch (InvalidOperationException ex) { Log.Error("Connexion à KWin", ex); }
+            problem = L.T("KWin n'a pas répondu à SplitScreen, qui demande KDE Plasma 6. Fermez puis rouvrez votre session, et réessayez.");
         }
-        _host = new DesktopHost(options, lifetime);
+        else
+        {
+            Log.Warn("Session Wayland sans KDE : non prise en charge.");
+            problem = L.T("Sous Wayland, SplitScreen ne gère que KDE Plasma 6. Ouvrez une session Plasma 6 ou une session X11 (« Xorg ») pour l'utiliser.");
+        }
+        await Ui.Info(null, "SplitScreen", problem);
+        return null;
     }
 }

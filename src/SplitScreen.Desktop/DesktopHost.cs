@@ -5,7 +5,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using SplitScreen.Core;
 using SplitScreen.Desktop.UI;
-using SplitScreen.Desktop.X11;
 using SplitScreen.Engine;
 
 namespace SplitScreen.Desktop;
@@ -14,8 +13,7 @@ namespace SplitScreen.Desktop;
 internal sealed class DesktopHost : IAppHost
 {
     private readonly IClassicDesktopStyleApplicationLifetime _lifetime;
-    private readonly Overlays _overlays = new();
-    private readonly X11Platform _platform;
+    private readonly IDesktopPlatform _platform;
     private readonly HotkeyManager _hotkeys;
     private readonly Tray _tray;
     private readonly PosixSignalRegistration[] _signals;
@@ -30,7 +28,7 @@ internal sealed class DesktopHost : IAppHost
     /// <summary>Fenêtre à laquelle s'appliquent les actions du menu de l'icône.</summary>
     public nint LastActiveWindow => _platform.LastActive;
 
-    public DesktopHost(Options options, IClassicDesktopStyleApplicationLifetime lifetime)
+    public DesktopHost(Options options, IClassicDesktopStyleApplicationLifetime lifetime, IDesktopPlatform platform)
     {
         _lifetime = lifetime;
         ConfigPath = options.ConfigPath;
@@ -38,7 +36,7 @@ internal sealed class DesktopHost : IAppHost
         var loaded = ConfigStore.Load(ConfigPath);
         foreach (var w in loaded.Warnings) Log.Warn("Configuration : " + w);
 
-        _platform = new X11Platform(_overlays);
+        _platform = platform;
         Engine = new ZoneEngine(loaded.Config, _platform);
         _hotkeys = new HotkeyManager(_platform);
         Engine.ConfigChanged += SaveConfig;
@@ -167,7 +165,6 @@ internal sealed class DesktopHost : IAppHost
         _tray.Dispose();
         _hotkeys.Dispose();
         Engine.Dispose();
-        _overlays.Dispose();
         _platform.Dispose();
         _lifetime.Shutdown();
     }

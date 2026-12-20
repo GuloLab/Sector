@@ -40,6 +40,12 @@ Tous ces chiffres : **[code]**, avant le lot L0.
 > 24.04 ; openbox, xfwm4, metacity) : une fenêtre agrandie ou en plein écran refuse d'être limitée à une zone. La première
 > se remplace par une fenêtre normale à la taille de la zone, la seconde non.
 
+> **Mise à jour après le lot L2 (2026-12-20).** Vérifié avec KWin 6.6.4 virtuel (Ubuntu 26.04), pas encore sur un bureau Plasma
+> physique. L'attente longue fonctionne : le script reçoit un ordre et l'applique en 1 à 8 ms, sans solution de repli. Une
+> fenêtre agrandie ou en plein écran peut être limitée à une zone et garde son état. La superposition QML fonctionne.
+> Trois hypothèses démenties : un raccourci enregistré par le script garde une ancienne touche (l'application les enregistre
+> elle-même), un script ne connaît pas les touches enfoncées (protocole « keystate »), et KWin utilise déjà Maj+glisser pour ses tuiles.
+
 ## Blocages dans le code
 
 ### 1. Le moteur suppose que les déplacements sont immédiats (le piège principal)
@@ -120,12 +126,13 @@ script ou l'extension évite cette limite.
 | Glisser avec Maj | oui | oui, glisser à déduire | oui | oui, glisser à déduire | oui |
 | Agrandir dans la zone (`Mod+M`) | oui | oui | oui | oui | oui |
 | Bouton Agrandir natif limité à la zone | oui | non | oui | oui | oui |
-| Plein écran limité à la zone | oui | non | à prouver | non (vérifié) | à prouver |
+| Plein écran limité à la zone | oui | non | oui (vérifié) | non (vérifié) | à prouver |
 | Bouton ajouté dans la barre de titre | oui | plus tard | non | non | non |
 | Coins droits à marge 0 | oui | non | non | non | non |
 | Règles, espaces de travail, piles | oui | oui | oui | oui | oui |
 
-Hors Windows, ce tableau est la cible proposée, pas un résultat, sauf la colonne X11, vérifiée au lot L1 sous Xvfb.
+Hors Windows, ce tableau est la cible proposée, pas un résultat, sauf les colonnes X11 (lot L1, sous Xvfb) et
+KDE (lot L2, dans un KWin virtuel).
 
 ## Décisions recommandées
 

@@ -14,7 +14,7 @@ namespace SplitScreen.Desktop.X11;
 /// <para>Le gestionnaire de fenêtres traite les ordres plus tard : <see cref="SettleDelayMs"/> borne son délai (2 à 10 ms
 /// mesurés) et <see cref="Flush"/> corrige le tir quand les bordures changent entre l'ordre et son effet.</para>
 /// </summary>
-internal sealed unsafe class X11Platform : IPlatform
+internal sealed unsafe class X11Platform : IDesktopPlatform
 {
     private sealed class Win
     {
@@ -41,7 +41,7 @@ internal sealed unsafe class X11Platform : IPlatform
 
     private readonly nint _display, _root;
     private readonly int _xi, _randr;
-    private readonly Overlays _overlays;
+    private readonly Overlays _overlays = new();
     private readonly Dictionary<string, nint> _atoms = new();
     private readonly Dictionary<nint, Win> _wins = new();
     private readonly Dictionary<nint, nint> _frames = new(); // cadre → fenêtre
@@ -58,13 +58,12 @@ internal sealed unsafe class X11Platform : IPlatform
     private volatile bool _disposed;
     private static bool _error;
 
-    public X11Platform(Overlays overlays)
+    public X11Platform()
     {
         // Avalonia a déjà posé son gestionnaire d'erreurs (celui de Xlib quitterait à la première fenêtre disparue).
         _display = XOpenDisplay(null);
         if (_display == 0) throw new InvalidOperationException("Serveur X11 injoignable (DISPLAY).");
         _root = XDefaultRootWindow(_display);
-        _overlays = overlays;
         _overlays.Pin = PinOverlay;
         _flush = CreateTimer(20, Flush);
 
@@ -242,7 +241,6 @@ internal sealed unsafe class X11Platform : IPlatform
         }
     }
 
-    /// <summary>Dernière fenêtre active d'une autre application : ouvrir le menu de l'icône peut prendre le focus.</summary>
     public nint LastActive { get; private set; }
 
     private void OnActivated()
@@ -479,16 +477,7 @@ internal sealed unsafe class X11Platform : IPlatform
         || Longs(_root, "_NET_CURRENT_DESKTOP") is not [var current, ..] || desktop == current;
 
     /// <summary>Exécutable du processus, sinon (Flatpak, autre utilisateur) le nom d'instance de WM_CLASS.</summary>
-    private string ProcessName(nint w, int pid)
-    {
-        try
-        {
-            if (pid > 0 && File.ResolveLinkTarget($"/proc/{pid}/exe", false) is { } exe)
-                return exe.Name.Replace(" (deleted)", ""); // application mise à jour pendant qu'elle tourne
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        return Text(w, "WM_CLASS").Split('\0')[0];
-    }
+    private string ProcessName(nint w, int pid) => DesktopServices.ProcessName(pid) ?? Text(w, "WM_CLASS").Split('\0')[0];
 
     public bool Exists(nint hwnd) => _wins.ContainsKey(hwnd);
     public bool IsVisible(nint hwnd) => Exists(hwnd) && OnCurrentDesktop(hwnd);
@@ -662,47 +651,15 @@ internal sealed unsafe class X11Platform : IPlatform
     [UnmanagedCallersOnly]
     private static int OnError(nint display, nint e) { _error = true; return 0; }
 
-    private static string AutoStartPath => Path.Combine(
-        Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } c ? c : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"),
-        "autostart", "splitscreen.desktop");
-
-    public bool AutoStart
-    {
-        get => File.Exists(AutoStartPath);
-        set
-        {
-            if (!value) { File.Delete(AutoStartPath); return; }
-            Directory.CreateDirectory(Path.GetDirectoryName(AutoStartPath)!);
-            // Chemin protégé selon la norme « Desktop Entry » (guillemets, puis échappement général).
-            string exe = string.Concat(Environment.ProcessPath!.Select(ch => ch switch
-            {
-                '"' or '`' or '$' => @"\\" + ch, '\\' => @"\\\\", '%' => "%%", _ => ch.ToString(),
-            }));
-            File.WriteAllText(AutoStartPath, $"[Desktop Entry]\nType=Application\nName=SplitScreen\nExec=\"{exe}\"\nTerminal=false\n");
-        }
-    }
+    public bool AutoStart { get => DesktopServices.AutoStart; set => DesktopServices.AutoStart = value; }
 
     public void Dispose()
     {
         if (_disposed) return;
         foreach (var id in _hotkeys.Keys.ToList()) UnregisterHotkey(id);
         _flush.Dispose();
+        _overlays.Dispose();
         XSync(_display, 0);
         _disposed = true; // la connexion se ferme avec le processus : le thread d'attente l'utilise encore
-    }
-
-    private sealed class UiTimer : IEngineTimer
-    {
-        private readonly DispatcherTimer _timer;
-
-        public UiTimer(int intervalMs, Action tick)
-        {
-            _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(intervalMs) };
-            _timer.Tick += (_, _) => tick();
-        }
-
-        public void Start() => _timer.Start();
-        public void Stop() => _timer.Stop();
-        public void Dispose() => _timer.Stop();
     }
 }
