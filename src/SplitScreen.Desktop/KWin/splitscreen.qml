@@ -2,7 +2,6 @@
 // Aucune règle de zone ici : toutes les décisions sont prises par le moteur.
 // Chargé au démarrage de SplitScreen, il se retire seul quand l'application s'arrête ou disparaît.
 import QtQuick
-import QtQuick.Window
 import org.kde.kwin as KWin
 
 Item {
