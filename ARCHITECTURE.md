@@ -226,6 +226,20 @@ StateChanged (pause, disposition, configuration) ──────────�
   toutes les clés du code source et vérifie que chaque langue les traduit avec les mêmes `{n}`.
 - Journaux, noms de tâche planifiée, fenêtres IPC et clés de configuration restent en français/anglais fixes.
 
+## Mise à jour
+
+- `Updates` (`SplitScreen.Core/Updates.cs`) : seul code réseau. HTTPS vers le dépôt GuloLab/SplitScreen, sur demande ou au
+  démarrage si `checkUpdates` est vrai. L'adresse du zip est construite ici, jamais reprise de la réponse ; numéro de
+  version de forme stricte, tailles bornées, empreinte SHA-256 contrôlée en mémoire avant toute écriture.
+- `ExeSwap` (même fichier) : pose `SplitScreen.update.exe`, échange, retour en arrière. Aucun nom du zip ne devient un
+  chemin : le zip doit contenir `SplitScreen.exe` et rien d'autre.
+- `Updater` (`SplitScreen.App/Updater.cs`) : l'échange est fait par la nouvelle version, lancée depuis
+  `SplitScreen.update.exe --apply-update <exe> --wait <pid>`. Un exécutable .NET d'un seul fichier est encore lu après
+  son démarrage : l'application ne peut pas se remplacer elle-même. Deux événements nommés : « prête » (l'ancienne peut
+  se fermer), puis « démarrée » (la boucle des messages tourne) ; sans le second en 60 s, l'ancienne version revient.
+- Publier un zip `SplitScreen-<version>-win-x64-portable.zip` sous l'étiquette `v<version>` : un autre nom, ou un fichier
+  de plus dans le zip, empêcherait la mise à jour.
+
 ## Décisions
 
 - **WinForms plutôt que WPF** : en *Per-Monitor V2*, WinForms travaille directement en pixels physiques

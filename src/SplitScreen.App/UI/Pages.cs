@@ -656,7 +656,7 @@ internal sealed class ScreensPage : Page
 
 // ───────────────────────────── Options ─────────────────────────────
 
-internal sealed class OptionsPage : Page
+internal sealed partial class OptionsPage : Page
 {
     private readonly ToggleSwitch _fs, _resnap, _autostart;
     private readonly List<(MaximizeMode Mode, RadioButton Radio)> _modes = new();
@@ -725,6 +725,13 @@ internal sealed class OptionsPage : Page
         Add(start, adminRow);
         Add(root, start);
 
+        _checkUpdates = Check(Cmd.SetCheckUpdates, L.T("Vérifier au démarrage"));
+        _install = Btn(L.T("Télécharger et installer"), InstallUpdate, primary: true);
+        _cancel = Btn(L.T("Annuler"), () => _download?.Cancel());
+        _look = Btn(L.T("Chercher une nouvelle version"), LookForUpdate, glyph: Glyphs.Refresh);
+        _releasePage = Btn(L.T("Voir sur GitHub"), OpenReleasePage);
+        Add(root, UpdateCard());
+
         var config = Card(L.T("Configuration"));
         var path = Hint(ctx.ConfigPath);
         path.Font = Theme.Small;
@@ -743,7 +750,7 @@ internal sealed class OptionsPage : Page
 
         var about = Card(L.T("À propos"));
         Add(about, new Label { Text = L.F("SplitScreen {0} — gestionnaire d'écrans virtuels pour Windows 11", Application.ProductVersion.Split('+')[0]), AutoSize = true, Margin = new Padding(0, 0, 0, 4) });
-        var support = Link(SupportAddress, WriteToSupport);
+        var support = Link(SupportAddress, () => OpenLink("mailto:" + SupportAddress, SupportAddress));
         support.Margin = new Padding(0, 7, 0, 0);
         Add(about, Row(Inline(L.T("Assistance :")), support));
         Add(about, Row(Btn(L.T("Quitter SplitScreen"), () => { if (Confirm(FindForm()!, L.T("Quitter SplitScreen ? Les fenêtres agrandies retrouveront tout l'écran."))) Cmd.Exit(); }, danger: true)));
@@ -754,22 +761,22 @@ internal sealed class OptionsPage : Page
     private const string SupportAddress = "splitscreen@gulolab.fr";
 
     /// <summary>
-    /// Ouvre un message dans la messagerie. Lancé en administrateur, SplitScreen n'utilise pas les associations
+    /// Ouvre la messagerie ou le navigateur. Lancé en administrateur, SplitScreen n'utilise pas les associations
     /// (voir WindowOps.OpenWithShell) : l'adresse est copiée, comme sur un PC sans messagerie.
     /// </summary>
-    private void WriteToSupport()
+    private void OpenLink(string link, string address)
     {
         if (!Native.WindowOps.IsProcessElevated())
         {
             try
             {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mailto:" + SupportAddress) { UseShellExecute = true })?.Dispose();
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link) { UseShellExecute = true })?.Dispose();
                 return;
             }
             catch (System.ComponentModel.Win32Exception) { }
         }
-        Clipboard.SetText(SupportAddress);
-        MessageBox.Show(FindForm(), L.F("Adresse copiée : {0}", SupportAddress), "SplitScreen", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        Clipboard.SetText(address);
+        MessageBox.Show(FindForm(), L.F("Adresse copiée : {0}", address), "SplitScreen", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     public override string Key => "options";
@@ -795,6 +802,8 @@ internal sealed class OptionsPage : Page
         int li = Array.FindIndex(Languages, l => l.Code == cfg.Language?.Trim().ToLowerInvariant());
         _language.SelectedIndex = li < 0 ? 0 : li;
         _autostart.Checked = Cmd.AutoStartEnabled;
+        _checkUpdates.Checked = cfg.CheckUpdates;
+        ShowUpdate();
         _adminState.Text = WindowOps.IsProcessElevated()
             ? L.T("SplitScreen est lancé en administrateur : il gère aussi ces fenêtres.")
             : L.T("Elles ne peuvent être gérées que si SplitScreen est lui aussi lancé en administrateur.");

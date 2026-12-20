@@ -1,8 +1,12 @@
 # Journal des modifications
 
-## Non publié
+## 1.5.0 — 2026-12-20
 
 ### Ajouts
+- Mise à jour depuis *Options* : SplitScreen cherche une nouvelle version sur GitHub, la télécharge, la contrôle, se
+  remplace et se rouvre avec les mêmes réglages. Si la nouvelle version ne démarre pas, l'ancienne revient. Vérification
+  au démarrage possible, une fois par jour au plus, désactivée au départ : sans votre demande, aucune connexion.
+- Adresse d'assistance, splitscreen@gulolab.fr, dans *Options* → *À propos*.
 - Première version pour Linux, sessions X11 (XFCE, Cinnamon, MATE, openbox…), à construire depuis les sources : zones,
   raccourcis, glisser avec Maj, plusieurs écrans, règles, espaces de travail, éditeur, icône de notification et fenêtre
   principale. La configuration a le même format que sous Windows. Sans équivalent sous X11 : le bouton ajouté dans la

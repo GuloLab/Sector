@@ -16,6 +16,7 @@ internal sealed class TrayController : IDisposable
     private readonly ContextMenuStrip _menu = new() { RightToLeft = L.RightToLeft ? RightToLeft.Yes : RightToLeft.No };
     private readonly Icon _active = DrawIcon(Color.FromArgb(0, 120, 215));
     private readonly Icon _paused = DrawIcon(Color.Gray);
+    private Action? _told; // clic sur la dernière bulle
     private readonly System.Windows.Forms.Timer _click = new() { Interval = SystemInformation.DoubleClickTime };
 
     public TrayController(SplitScreenContext ctx)
@@ -27,6 +28,7 @@ internal sealed class TrayController : IDisposable
         _click.Tick += (_, _) => { _click.Stop(); Engine.OnHotkey(HotkeyAction.ShowZones); };
         _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) { _click.Stop(); _click.Start(); } };
         _icon.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) { _click.Stop(); Cmd.OpenMainWindow(); } };
+        _icon.BalloonTipClicked += (_, _) => _told?.Invoke();
         _menu.Items.Add("…"); // le menu doit contenir un élément pour que Opening soit déclenché
         ctx.Engine.StateChanged += UpdateIcon;
     }
@@ -191,8 +193,9 @@ internal sealed class TrayController : IDisposable
         else Balloon(L.T("Règle ajoutée"), done, ToolTipIcon.Info);
     }
 
-    public void Balloon(string title, string text, ToolTipIcon icon)
+    public void Balloon(string title, string text, ToolTipIcon icon, Action? clicked = null)
     {
+        _told = clicked;
         try { _icon.ShowBalloonTip(5000, title, text, icon); }
         catch (Exception ex) { Log.Warn("Bulle : " + ex.Message); }
     }
