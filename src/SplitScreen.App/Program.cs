@@ -36,6 +36,7 @@ internal static class Program
                 case "--wait" when i + 1 < args.Length: int.TryParse(args[++i], out waitFor); break;
                 case "--updated": updated = true; break;
                 case "--update-failed": updated = false; break;
+                case AutoStart.InstallArgument: return AutoStart.RegisterAsAdmin(); // réservé à SplitScreen lui-même
                 case "--no-activate": noActivate = true; break; // avec --test-window
             }
         }
@@ -153,6 +154,7 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
                 ToolTipIcon.Info);
         if (loaded.Warnings.Count > 0) _tray.Balloon(L.T("Configuration"), string.Join("\n", loaded.Warnings.Take(3)), ToolTipIcon.Warning);
         _updateCheck.Tick += (_, _) => LookForUpdate();
+        _updateCheck.Tick += (_, _) => CheckElevatedTask();
         _updateCheck.Start();
     }
 
@@ -262,16 +264,33 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
         if (WindowOps.IsProcessElevated() && AutoStart.IsElevatedTaskInstalled())
         {
             if (MessageBox.Show(owner, L.T("Supprimer le démarrage automatique en administrateur ?"), "SplitScreen", MessageBoxButtons.YesNo) == DialogResult.Yes)
-                AutoStart.SetElevatedTask(false);
+                AutoStart.RemoveElevatedTask();
             _engine.RaiseStateChanged();
+            return;
+        }
+        if (!AutoStart.IsExeProtected)
+        {
+            MessageBox.Show(owner,
+                L.F("Pour démarrer en administrateur, SplitScreen doit être dans un dossier protégé. Sinon, n'importe quel programme pourrait prendre sa place et obtenir les droits d'administrateur.\n\nQuittez SplitScreen, déplacez SplitScreen.exe dans « {0} », relancez-le, puis recommencez. Vos réglages sont conservés.",
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "SplitScreen")),
+                "SplitScreen", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         var answer = MessageBox.Show(owner,
             L.T("Windows empêche une application normale de déplacer les fenêtres lancées en administrateur.\n\nSplitScreen peut créer une tâche planifiée qui le lance en administrateur à chaque ouverture de session (une confirmation Windows va s'afficher). Relancez ensuite votre session ou démarrez la tâche.\n\nContinuer ?"),
             "SplitScreen", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-        if (answer == DialogResult.Yes && AutoStart.SetElevatedTask(true))
+        if (answer == DialogResult.Yes && AutoStart.InstallElevatedTask())
             Balloon("SplitScreen", L.T("Tâche créée : SplitScreen démarrera en administrateur à la prochaine session."), ToolTipIcon.Info);
         _engine.RaiseStateChanged();
+    }
+
+    /// <summary>Tâche créée par une version antérieure, qui acceptait tous les dossiers.</summary>
+    private void CheckElevatedTask()
+    {
+        if (AutoStart.CheckElevatedTask())
+            _tray.Balloon(L.T("Démarrage en administrateur"),
+                L.F("SplitScreen.exe est dans un dossier que tout programme peut modifier. Par sécurité, déplacez-le dans « {0} », puis activez de nouveau ce démarrage.",
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "SplitScreen")), ToolTipIcon.Warning);
     }
 
     /// <summary>Quitte puis relance SplitScreen (nouvelle langue) ; la fenêtre principale se rouvre.</summary>

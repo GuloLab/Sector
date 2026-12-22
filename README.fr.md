@@ -77,7 +77,7 @@ Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
 
 - **Jeux en plein écran** : SplitScreen ne peut pas les contenir et les laisse tranquilles.
 - **Applications lancées en administrateur** : Windows interdit de les déplacer. Activez *Options* → *Démarrer en
-  administrateur* si vous en utilisez souvent.
+  administrateur* si vous en utilisez souvent ; `SplitScreen.exe` doit alors être dans `C:\Program Files\SplitScreen`.
 - **Fenêtre trop grande pour sa zone** (taille minimale imposée par l'application) : elle est centrée dans la zone.
 - **Le bouton « Agrandir dans la zone » cache une icône** dans certaines applications (Discord, Steam, VS Code…) :
   clic droit sur le bouton → *Ne plus afficher ce bouton pour cette application*.

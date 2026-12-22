@@ -76,7 +76,7 @@ You can change them in the SplitScreen window, *Shortcuts* page.
 
 - **Full-screen games**: SplitScreen cannot contain them and leaves them alone.
 - **Apps run as administrator**: Windows does not allow moving them. Turn on *Options* → *Start as
-  administrator* if you use them often.
+  administrator* if you use them often; `SplitScreen.exe` must then be in `C:\Program Files\SplitScreen`.
 - **Window too big for its zone** (minimum size set by the app): it is centered in the zone.
 - **The "Maximize in zone" button hides an icon** in some apps (Discord, Steam, VS Code…): right-click the button
   → *Don't show this button for this app*.

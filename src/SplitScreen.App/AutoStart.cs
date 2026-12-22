@@ -1,5 +1,10 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
 using Microsoft.Win32;
+using SplitScreen.App.Native;
+using SplitScreen.Core;
 using SplitScreen.Engine;
 
 namespace SplitScreen.App;
@@ -10,6 +15,7 @@ internal static class AutoStart
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string Name = "SplitScreen";
     private const string TaskName = "SplitScreen (administrateur)";
+    public const string InstallArgument = "--install-admin-task";
 
     private static string ExePath => Environment.ProcessPath ?? Application.ExecutablePath;
 
@@ -26,37 +32,86 @@ internal static class AutoStart
         else k.DeleteValue(Name, throwOnMissingValue: false);
     }
 
-    public static bool IsElevatedTaskInstalled()
+    // ── Tâche planifiée ──
+    // Par l'interface COM du Planificateur et non par schtasks.exe : la définition ne passe pas par un fichier, qu'un autre
+    // programme pourrait remplacer avant sa lecture en administrateur.
+
+    /// <summary>Faux si un programme sans droits peut remplacer SplitScreen.exe (voir <see cref="AdminTask.IsProtected"/>).</summary>
+    public static bool IsExeProtected => AdminTask.IsProtected(Path.GetFullPath(ExePath),
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));
+
+    private static dynamic TaskFolder()
     {
-        try
-        {
-            using var p = Process.Start(new ProcessStartInfo("schtasks.exe", $"/Query /TN \"{TaskName}\"")
-            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true });
-            p!.WaitForExit(5000);
-            return p.ExitCode == 0;
-        }
-        catch { return false; }
+        dynamic service = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("0F87369F-A4E5-4CFC-BD3E-73E6154572DD"), throwOnError: true)!)!;
+        service.Connect();
+        return service.GetFolder("\\");
     }
 
-    /// <summary>Crée ou supprime la tâche planifiée « au démarrage de session, privilèges élevés » (demande UAC).</summary>
-    public static bool SetElevatedTask(bool install)
+    public static bool IsElevatedTaskInstalled()
     {
-        string args = install
-            ? $"/Create /F /TN \"{TaskName}\" /SC ONLOGON /RL HIGHEST /TR \"\\\"{ExePath}\\\"\""
-            : $"/Delete /F /TN \"{TaskName}\"";
+        try { TaskFolder().GetTask(TaskName); return true; }
+        catch (Exception e) when (e is IOException or COMException or UnauthorizedAccessException) { return false; } // absente, le plus souvent
+    }
+
+    /// <summary>Crée la tâche ; appelé en administrateur.</summary>
+    private static void Register()
+    {
+        const int createOrUpdate = 6, interactiveToken = 3;
+        using var id = WindowsIdentity.GetCurrent();
+        TaskFolder().RegisterTask(TaskName, AdminTask.Xml(Path.GetFullPath(ExePath), id.Name), createOrUpdate, null, null, interactiveToken, null);
+    }
+
+    /// <summary>Lancé en administrateur par <see cref="InstallElevatedTask"/> (--install-admin-task).</summary>
+    /// <returns>Code de sortie : 0, ou le code de l'erreur.</returns>
+    public static int RegisterAsAdmin()
+    {
+        const int accessDenied = 5;
+        if (!IsExeProtected || !WindowOps.IsProcessElevated()) return accessDenied;
+        try { Register(); return 0; }
+        catch (Exception e) { return e.HResult; }
+    }
+
+    /// <summary>Crée la tâche « à l'ouverture de session, en administrateur » ; demande la confirmation de Windows si besoin.</summary>
+    public static bool InstallElevatedTask()
+    {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo("schtasks.exe", args) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
-            p!.WaitForExit(15000);
-            bool ok = p.ExitCode == 0;
-            Log.Info($"Tâche planifiée administrateur {(install ? "créée" : "supprimée")} : {(ok ? "OK" : "échec " + p.ExitCode)}");
-            if (ok && install) Set(false); // éviter deux lancements
-            return ok;
+            int code;
+            if (WindowOps.IsProcessElevated()) code = RegisterAsAdmin();
+            else
+            {
+                using var p = Process.Start(new ProcessStartInfo(ExePath, InstallArgument) { UseShellExecute = true, Verb = "runas" })!;
+                code = p.WaitForExit(15000) ? p.ExitCode : -1;
+            }
+            Log.Info($"Tâche planifiée administrateur : {(code == 0 ? "créée" : $"échec 0x{code:X8}")}");
+            if (code == 0) Set(false); // éviter deux lancements
+            return code == 0;
         }
-        catch (Exception ex)
+        catch (Win32Exception e) { Log.Warn($"Tâche planifiée administrateur : {e.Message}"); return false; } // confirmation refusée
+    }
+
+    /// <summary>Supprime la tâche ; SplitScreen doit être lancé en administrateur.</summary>
+    public static void RemoveElevatedTask()
+    {
+        try { TaskFolder().DeleteTask(TaskName, 0); Log.Info("Tâche planifiée administrateur supprimée."); }
+        catch (Exception e) when (e is IOException or COMException or UnauthorizedAccessException) { Log.Warn($"Tâche planifiée administrateur : {e.Message}"); }
+    }
+
+    /// <summary>
+    /// Tâche créée par une version antérieure : lui donne les réglages actuels (batterie, durée).
+    /// </summary>
+    /// <returns>Vrai si elle lance un exécutable que n'importe quel programme peut remplacer.</returns>
+    public static bool CheckElevatedTask()
+    {
+        if (!WindowOps.IsProcessElevated()) return false;
+        try
         {
-            Log.Warn($"Tâche planifiée administrateur : {ex.Message}");
-            return false;
+            dynamic task = TaskFolder().GetTask(TaskName).Definition;
+            string exe = task.Actions.Item(1).Path;
+            if (!exe.Trim('"').Equals(Path.GetFullPath(ExePath), StringComparison.OrdinalIgnoreCase)) return false;
+            if (task.Settings.StopIfGoingOnBatteries) { Register(); Log.Info("Tâche planifiée administrateur mise à jour."); }
+            return !IsExeProtected;
         }
+        catch (Exception e) when (e is IOException or COMException or UnauthorizedAccessException) { return false; } // pas de tâche
     }
 }

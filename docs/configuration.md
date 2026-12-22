@@ -86,7 +86,7 @@ l'icône → *Écran N* → *Créer / modifier une disposition…*, ou `SplitScr
 | `%LOCALAPPDATA%\SplitScreen\logs\splitscreen.log` | Journal (3 fichiers de 1 Mo au plus). `--verbose` ajoute le détail. |
 
 Le démarrage avec Windows utilise la clé `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Le démarrage en
-administrateur crée la tâche planifiée « SplitScreen (administrateur) ».
+administrateur crée la tâche planifiée « SplitScreen (administrateur) », qui lance `SplitScreen.exe` là où il se trouve.
 
 ## Clés de `config.json`
 
@@ -182,7 +182,9 @@ Wayland (Sway…), SplitScreen l'indique et s'arrête.
 
 - **Jeux en plein écran exclusif** (DirectX, Vulkan) : impossibles à contraindre ; SplitScreen les ignore.
 - **Fenêtres lancées en administrateur** : Windows interdit à une application normale de les déplacer. SplitScreen
-  le signale une fois ; *Démarrer en administrateur* règle le problème (confirmation UAC). Lancé ainsi, SplitScreen
+  le signale une fois ; *Démarrer en administrateur* règle le problème (confirmation UAC). `SplitScreen.exe` doit être
+  dans `C:\Program Files` (par exemple `C:\Program Files\SplitScreen`) : ailleurs, n'importe quel programme pourrait le
+  remplacer et obtenir les droits d'administrateur. Lancé ainsi, SplitScreen
   ouvre `config.json` dans le Bloc-notes et les journaux dans l'Explorateur.
 - **Taille minimale** : une fenêtre plus grande que sa zone est centrée dans la zone, avec un message.
 - **Applications qui imposent leur taille** : après 6 corrections en 2 secondes, SplitScreen les laisse

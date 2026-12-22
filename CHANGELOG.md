@@ -12,6 +12,13 @@
 - Une application ajoutée aux applications ignorées n'est plus déplacée, même si elle était déjà dans une zone.
 - Suspendre les zones ne fait plus réapparaître une fenêtre réduite ou cachée, agrandie dans sa zone.
 - Changer de disposition pendant la suspension remet dans leur zone les fenêtres qui y étaient agrandies.
+- Démarrage en administrateur : SplitScreen démarre aussi sur batterie, et Windows ne l'arrête plus au débranchement du
+  secteur ni après 72 heures. Un démarrage déjà activé est corrigé au prochain lancement en administrateur.
+
+### Sécurité
+- *Démarrer en administrateur* exige que `SplitScreen.exe` soit dans `Program Files`. Ailleurs, n'importe quel programme
+  pouvait le remplacer et obtenir les droits d'administrateur à l'ouverture de session. Si ce démarrage est déjà activé
+  depuis un autre dossier, il continue de fonctionner, mais SplitScreen demande de déplacer le fichier.
 
 ## 1.5.0 — 2026-12-20
 
