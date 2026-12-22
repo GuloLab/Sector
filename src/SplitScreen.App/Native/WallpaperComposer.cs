@@ -222,17 +222,56 @@ internal static class WallpaperComposer
         g.FillRectangle(brush, g.VisibleClipBounds);
     }
 
-    /// <summary>Copie réduite : agrandie, elle est floue. Bien plus rapide que filtrer l'image entière.</summary>
+    /// <summary>Copie réduite et lissée : agrandie, elle est floue. Bien plus rapide que filtrer l'image entière.</summary>
     private static Bitmap Shrink(SourceImage source, int width)
     {
+        width = Math.Min(Math.Max(width, Math.Min(2 * width, 2560)), source.Bitmap.Width); // plus fine que le flou voulu : Soften fait le reste ; bornée, car il coûte cher en grand
         var small = new Bitmap(width, Math.Max(1, (int)Math.Round((double)width * source.Height / source.Width)), PixelFormat.Format32bppPArgb);
-        using var g = Graphics.FromImage(small);
-        using var edges = new ImageAttributes();
-        edges.SetWrapMode(WrapMode.TileFlipXY);
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-        DrawImage(g, source.Bitmap, new(0, 0, small.Width, small.Height), edges);
+        using (var g = Graphics.FromImage(small))
+        {
+            using var edges = new ImageAttributes();
+            edges.SetWrapMode(WrapMode.TileFlipXY);
+            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            DrawImage(g, source.Bitmap, new(0, 0, small.Width, small.Height), edges);
+        }
+        Soften(small);
         return small;
+    }
+
+    /// <summary>Lissage 1-2-1, deux fois dans chaque sens. Sans lui, l'agrandissement borde les contours d'un liseré et les crante.</summary>
+    private static void Soften(Bitmap b)
+    {
+        int w = b.Width, h = b.Height;
+        int[] from = new int[w * h], to = new int[w * h];
+        var data = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppPArgb);
+        try
+        {
+            Marshal.Copy(data.Scan0, from, 0, from.Length);
+            foreach (bool across in new[] { true, true, false, false })
+            {
+                var (source, target) = (from, to);
+                Parallel.For(0, h, y =>
+                {
+                    for (int x = 0, i = y * w; x < w; x++, i++)
+                        target[i] = across
+                            ? Mix(source[x == 0 ? i : i - 1], source[i], source[x == w - 1 ? i : i + 1])
+                            : Mix(source[y == 0 ? i : i - w], source[i], source[y == h - 1 ? i : i + w]);
+                });
+                (from, to) = (to, from);
+            }
+            Marshal.Copy(from, 0, data.Scan0, from.Length);
+        }
+        finally { b.UnlockBits(data); }
+
+        // (a + 2b + c) / 4 arrondi, deux composantes à la fois.
+        static int Mix(int a, int b, int c)
+        {
+            const int two = 0x00FF00FF;
+            int low = ((a & two) + 2 * (b & two) + (c & two) + 0x00020002) >> 2 & two;
+            int high = ((a >> 8 & two) + 2 * (b >> 8 & two) + (c >> 8 & two) + 0x00020002) >> 2 & two;
+            return high << 8 | low;
+        }
     }
 
     private static void DrawImage(Graphics g, Bitmap image, RectD to, ImageAttributes attributes)

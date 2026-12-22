@@ -167,6 +167,20 @@ public sealed class WallpaperComposerTests : IDisposable
         using (var b = Compose(s, B)["B"]) Pixel(Color.FromArgb(0x33, 0x66, 0x99), b, 10, 10);
     }
 
+    [Theory]
+    [InlineData(10), InlineData(40), InlineData(80)]
+    public void Flou_sans_lisere_autour_des_contours(int blur)
+    {
+        var file = TwoColors(1000, 600, more: b =>
+        {
+            using var g = Graphics.FromImage(b); using var pen = new Pen(Color.White, 12);
+            g.Clear(Color.FromArgb(100, 100, 100)); g.DrawLine(pen, 0, 0, 1000, 600);
+        });
+        using var r = Compose(new() { File = file, Adjust = new() { Blur = blur }, Framing = new() { Zoom = 150, Rotate = 20 } }, B)["B"];
+        int darkest = Enumerable.Range(0, 500 * 300).Min(i => (int)r.GetPixel(i % 500, i / 500).R);
+        Assert.InRange(darkest, 97, 100);
+    }
+
     [Fact]
     public void Une_image_par_zone_marge_comprise()
     {

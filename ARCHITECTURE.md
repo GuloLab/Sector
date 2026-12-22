@@ -264,8 +264,10 @@ Mesures (Windows 11, bac à sable, un écran ; composition sur PC, trois écrans
 - Au repos, diaporama armé : 0 ms de processeur en 5 s, et autant de mémoire que fonction désactivée (56 Mo).
 
 Vérifié dans le bac à sable par `wallpaper-test.ps1` : activation, retouches, diaporama, image par zone, changement
-extérieur, retour au fond d'origine. Non vérifié : plusieurs écrans réels ; Windows à la une (pas de réseau dans le bac à
-sable), reconnu par la valeur `EnabledState` du registre ; verrouillage, batterie et changement de thème réels.
+extérieur, retour au fond d'origine. Vérifié sur trois écrans réels (2560, 3440 et 2560 px de large) : activation sans
+changement visible, une image par écran, image étendue, effets, diaporama à la minute, retour au fond d'origine. Non
+vérifié : Windows à la une (pas de réseau dans le bac à sable), reconnu par la valeur `EnabledState` du registre ;
+verrouillage, batterie et changement de thème réels ; écrans d'échelles (DPI) différentes.
 
 ## Modèle de données
 
