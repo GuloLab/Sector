@@ -566,6 +566,7 @@ def dialog(text, keys):
 
 def installation():
     """Extension absente, installée sur proposition, active à la session suivante ; puis désactivée, et réactivée."""
+    def state(): return try_ev(f"return Main.extensionManager.lookup('{UUID}')?.state")
     settings(["observer@splitscreen.test"])
     shell = start_shell()
     write_config()
@@ -584,7 +585,7 @@ def installation():
     shell.terminate()
     shell.wait(10)
     shell = start_shell()
-    check("session suivante : extension active", try_ev(f"return Main.extensionManager.lookup('{UUID}')?.state") == 1)
+    check("session suivante : extension active", wait(lambda: state() == 1, 5)[0])  # chargée après celle du test
     app, ok, ms = start_app()
     check("session suivante : démarrage", ok, f"{ms:.0f} ms")
     a = opened("gnome-text-editor")
@@ -614,7 +615,7 @@ def installation():
     shell.terminate()
     shell.wait(10)
     shell = start_shell()
-    check("extension abîmée : en erreur", try_ev(f"return Main.extensionManager.lookup('{UUID}')?.state") == 3)
+    check("extension abîmée : en erreur", wait(lambda: state() == 3, 5)[0])
     app = run()
     dialog("proposer la mise à jour", [(SHIFT, KEYS["Tab"]), (KEYS["Return"],)])
     check("extension abîmée : remplacée", wait(same, 5)[0])
