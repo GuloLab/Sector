@@ -260,7 +260,8 @@ def start_app(*extra):
 def opened(*cmd, **kw):
     before = {w["id"] for w in windows()}
     spawn(*cmd, **kw)
-    new, _ = wait(lambda: next((w["id"] for w in windows() if w["id"] not in before), None), 20)
+    # Une fenêtre pas encore affichée mesure 0 × 0 et ne peut pas devenir active.
+    new, _ = wait(lambda: next((w["id"] for w in windows() if w["id"] not in before and w["r"][2] > w["r"][0]), None), 20)
     time.sleep(0.6)
     return new
 
@@ -573,8 +574,9 @@ def installation():
     want = {n: open(os.path.join(source, n)).read() for n in ("extension.js", "metadata.json")}
     def same(): return all(os.path.exists(f := os.path.join(extensions, UUID, n)) and open(f).read() == t for n, t in want.items())
     check("installée dans les extensions de l'utilisateur", wait(same, 5)[0])
-    listed = subprocess.run(["gsettings", "get", "org.gnome.shell", "enabled-extensions"], capture_output=True, text=True).stdout
-    check("inscrite parmi les extensions activées", UUID in listed and "observer@splitscreen.test" in listed, listed.strip())
+    def listed(): return subprocess.run(["gsettings", "get", "org.gnome.shell", "enabled-extensions"], capture_output=True, text=True).stdout.strip()
+    wait(lambda: UUID in listed(), 5)  # inscrite juste après la copie des fichiers
+    check("inscrite parmi les extensions activées", UUID in listed() and "observer@splitscreen.test" in listed(), listed())
     dialog("fermer et rouvrir la session", [(KEYS["Return"],)])
     check("SplitScreen attend la session suivante", app.wait(10) == 3, f"code {app.returncode}")
 
