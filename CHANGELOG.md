@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 1.6.0 — 2026-12-22
 
 ### Ajouts
 - Page *Fonds d'écran* (Windows) : une image par écran, par zone, ou une seule étendue sur plusieurs écrans, avec un aperçu
@@ -43,6 +43,10 @@
 ### Interne (aucun changement visible)
 - `WallpaperService` dans le moteur, projet de tests `SplitScreen.App.Tests`, et `scripts/wallpaper-test.ps1`, lancé par
   `test-vm.ps1`.
+- `scripts/test-vm.ps1` désactive Smart App Control dans la VM jetable seulement : il y bloquait l'exe non signé.
+- `scripts/test-linux.ps1` : les tests X11, KDE et GNOME de l'intégration continue, dans WSL. `gnome-test.py` signale enfin
+  ses échecs par son code de sortie.
+- `scripts/build.ps1 -Release` et skill `release` : préparation et procédure de publication.
 
 ## 1.5.0 — 2026-12-20
 
