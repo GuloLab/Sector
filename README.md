@@ -27,11 +27,13 @@ follows the Windows display language; you can change it in *Options*.
 
 1. [Download the zip](https://github.com/GuloLab/SplitScreen/releases/latest), unzip it anywhere, then run
    `SplitScreen.exe`.
-2. An icon appears near the clock (under the ^ arrow if it is hidden). Each screen is now split into **4 zones**.
+2. The SplitScreen window opens, and an icon appears near the clock (under the ^ arrow if it is hidden). Each screen is
+   now split into **4 zones**. Closing the window does not stop SplitScreen.
 3. Drag a window while holding `Shift`: the zones appear. Drop it on a zone: the window moves there.
-4. Double-click the icon to open the SplitScreen window, pick another layout and adjust everything.
+4. Use the SplitScreen window to pick another layout and adjust everything; double-click the icon to open it again.
 
-To start it every time: SplitScreen window → *Options* → *Start SplitScreen with Windows*.
+To start it every time: SplitScreen window → *Options* → *Start SplitScreen with Windows*. It then stays near the
+clock; to have it open its window too, turn off *Start minimized to the notification area*.
 
 ## Everyday use
 
@@ -111,7 +113,7 @@ src/SplitScreen.Engine        engine and commands, with no dependency on Windows
 src/SplitScreen.App           Windows adapter, windows and user interface (WinForms)
 src/SplitScreen.Desktop       Linux adapters (X11, KWin, GNOME Shell) and user interface (Avalonia)
 tests/                        unit tests for Core, Engine (simulated desktop) and wallpaper composition
-scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
+scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, startup-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
 
 On Linux, with the .NET 10 SDK:

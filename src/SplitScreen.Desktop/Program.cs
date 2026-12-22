@@ -16,12 +16,12 @@ using SplitScreen.Engine;
 namespace SplitScreen.Desktop;
 
 /// <summary>Arguments de lancement, les mêmes que sous Windows.</summary>
-internal sealed record Options(string ConfigPath, bool CustomConfig, string LogDir, bool Verbose, bool Exit, bool Editor, bool Ui, string? TestWindow)
+internal sealed record Options(string ConfigPath, bool CustomConfig, string LogDir, bool Verbose, bool Exit, bool Editor, bool Ui, bool Startup, string? TestWindow)
 {
     public static Options Parse(string[] args)
     {
         string? config = null, logs = null, test = null;
-        bool verbose = false, exit = false, editor = false, ui = false;
+        bool verbose = false, exit = false, editor = false, ui = false, startup = false;
         for (int i = 0; i < args.Length; i++)
             switch (args[i].ToLowerInvariant())
             {
@@ -32,10 +32,11 @@ internal sealed record Options(string ConfigPath, bool CustomConfig, string LogD
                 case "--exit": exit = true; break;
                 case "--editor": editor = true; break;
                 case "--ui": ui = true; break;
+                case Core.Startup.Argument: startup = true; break;
             }
         return new(config ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SplitScreen", "config.json"), config is not null,
             logs ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SplitScreen", "logs"),
-            verbose, exit, editor, ui, test);
+            verbose, exit, editor, ui, startup, test);
     }
 }
 
@@ -53,6 +54,7 @@ internal static class Program
 
         if (options.TestWindow is null && !SingleInstance.Acquire())
         {
+            if (options.Startup) return 0; // déjà lancé : rien à montrer
             // Relancer l'application ouvre la fenêtre de l'instance existante (une configuration de test reste silencieuse).
             if (options.CustomConfig && !options.Ui && !options.Editor) return 2;
             return SingleInstance.Send(options.Editor ? "editor" : "open") ? 0 : 1;

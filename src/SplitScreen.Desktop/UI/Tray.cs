@@ -81,6 +81,7 @@ internal sealed class Tray : IDisposable
                 Sub(L.T("Marge entre zones"), new[] { 0, 4, 8, 12, 16, 24 }.Select(g => Item($"{g} px", () => Cmd.SetGap(g), Config.Gap == g))),
                 Line(),
                 Item(L.T("Démarrer SplitScreen à l'ouverture de session"), () => Cmd.SetAutoStart(!Cmd.AutoStartEnabled), Cmd.AutoStartEnabled),
+                Item(L.T("Démarrer réduit dans la zone de notification"), () => Cmd.SetStartMinimized(!Config.StartMinimized), Config.StartMinimized),
                 Line(),
                 Sub(L.T("Configuration"),
                     Item(L.T("Ouvrir config.json"), Cmd.OpenConfigFile),

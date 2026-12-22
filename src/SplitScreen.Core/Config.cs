@@ -49,6 +49,9 @@ public sealed class AppConfig
     /// <summary>Après un changement d'écrans, replacer les fenêtres dans leurs zones.</summary>
     public bool ResnapOnDisplayChange { get; set; } = true;
 
+    /// <summary>Lancé à l'ouverture de session, SplitScreen reste dans la zone de notification.</summary>
+    public bool StartMinimized { get; set; } = true;
+
     /// <summary>Chercher une nouvelle version au démarrage : jamais sans que l'utilisateur l'ait demandé.</summary>
     public bool CheckUpdates { get; set; }
 

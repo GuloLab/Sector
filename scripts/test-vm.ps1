@@ -5,8 +5,8 @@
   La fenêtre du bac à sable est ouverte sur un bureau Windows caché : ni fenêtre, ni focus, ni clavier, ni souris sur le
   PC. Dans la VM, smoke-test.ps1 tourne en entier (frappes réelles et glisser avec Maj compris), puis app-test.ps1 avec
   les applications présentes : Explorateur et Edge (absents de la VM : Notepad, Calculatrice, Terminal, Brave, Chrome),
-  update-test.ps1 : la mise à jour réelle, sans réseau, wallpaper-test.ps1 : les fonds d'écran, enfin junction-test.ps1 :
-  un dossier piégé, SplitScreen étant en administrateur.
+  update-test.ps1 : la mise à jour réelle, sans réseau, wallpaper-test.ps1 : les fonds d'écran, junction-test.ps1 : un
+  dossier piégé, SplitScreen étant en administrateur, enfin startup-test.ps1 : l'ouverture de la fenêtre au lancement.
   Prérequis : fonctionnalité Windows « Bac à sable Windows » activée, aucun bac à sable déjà ouvert.
 .PARAMETER Exe
   SplitScreen.exe autonome (la VM n'a pas .NET), tel que publié par build.ps1.
@@ -19,12 +19,12 @@ param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\publish\SplitScreen.exe'),
     [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) ('splitscreen-vm-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))),
     [string]$Only,
-    [int]$TimeoutSec = 480,
+    [int]$TimeoutSec = 540,
     [switch]$Hidden # interne : le script se relance lui-même sur le bureau caché
 )
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $Out 'vm.log'
-$tests = 'smoke-test', 'app-test', 'update-test', 'wallpaper-test', 'junction-test' | Where-Object { -not $Only -or $_ -eq $Only }
+$tests = 'smoke-test', 'app-test', 'update-test', 'wallpaper-test', 'junction-test', 'startup-test' | Where-Object { -not $Only -or $_ -eq $Only }
 if (-not $tests) { throw "Test inconnu : $Only" }
 
 if ($Hidden) {
@@ -87,6 +87,7 @@ $guest = @{
     'update-test' = '& C:\scripts\update-test.ps1 -Exe C:\app\SplitScreen.exe'
     'wallpaper-test' = '& C:\scripts\wallpaper-test.ps1 -Exe C:\app\SplitScreen.exe'
     'junction-test' = '& C:\scripts\junction-test.ps1 -Exe C:\app\SplitScreen.exe'
+    'startup-test' = '& C:\scripts\startup-test.ps1 -Exe C:\app\SplitScreen.exe'
 }
 foreach ($t in $guest.Keys) {
     "$($guest[$t]) *>&1 | Out-String -Width 260 | Set-Content C:\out\$t.txt -Encoding UTF8`r`n`$LASTEXITCODE | Set-Content C:\out\$t.code" |

@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using SplitScreen.Core;
 using SplitScreen.Engine;
 
 namespace SplitScreen.Desktop;
@@ -36,13 +37,25 @@ internal static class DesktopServices
         {
             if (!value) { File.Delete(AutoStartPath); return; }
             Directory.CreateDirectory(Path.GetDirectoryName(AutoStartPath)!);
-            // Chemin protégé selon la norme « Desktop Entry » (guillemets, puis échappement général).
-            string exe = string.Concat(Environment.ProcessPath!.Select(ch => ch switch
-            {
-                '"' or '`' or '$' => @"\\" + ch, '\\' => @"\\\\", '%' => "%%", _ => ch.ToString(),
-            }));
-            File.WriteAllText(AutoStartPath, $"[Desktop Entry]\nType=Application\nName=SplitScreen\nExec=\"{exe}\"\nTerminal=false\n");
+            File.WriteAllText(AutoStartPath, AutoStartEntry(" " + Startup.Argument));
         }
+    }
+
+    private static string AutoStartEntry(string arguments)
+    {
+        // Chemin protégé selon la norme « Desktop Entry » (guillemets, puis échappement général).
+        string exe = string.Concat(Environment.ProcessPath!.Select(ch => ch switch
+        {
+            '"' or '`' or '$' => @"\\" + ch, '\\' => @"\\\\", '%' => "%%", _ => ch.ToString(),
+        }));
+        return $"[Desktop Entry]\nType=Application\nName=SplitScreen\nExec=\"{exe}\"{arguments}\nTerminal=false\n";
+    }
+
+    /// <summary>Fichier d'une version antérieure, sans argument : la fenêtre s'ouvrirait à chaque ouverture de session.</summary>
+    public static void RefreshAutoStart()
+    {
+        try { if (AutoStart && File.ReadAllText(AutoStartPath) == AutoStartEntry("")) AutoStart = true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("Démarrage automatique : " + ex.Message); }
     }
 }
 

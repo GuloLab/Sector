@@ -25,13 +25,15 @@ la sienne.
 
 1. [Téléchargez le zip](https://github.com/GuloLab/SplitScreen/releases/latest), décompressez-le où vous
    voulez, puis lancez `SplitScreen.exe`.
-2. Une icône apparaît près de l'horloge (dans la flèche ^ si elle est masquée). Chaque écran est maintenant
-   découpé en **4 zones**.
+2. La fenêtre SplitScreen s'ouvre, et une icône apparaît près de l'horloge (dans la flèche ^ si elle est masquée).
+   Chaque écran est maintenant découpé en **4 zones**. Fermer la fenêtre n'arrête pas SplitScreen.
 3. Faites glisser une fenêtre en maintenant `Maj` : les zones s'affichent. Relâchez sur une zone : la fenêtre s'y
    place.
-4. Double-cliquez sur l'icône pour ouvrir la fenêtre SplitScreen, choisir un autre découpage et tout régler.
+4. La fenêtre SplitScreen permet de choisir un autre découpage et de tout régler ; double-cliquez sur l'icône pour la
+   rouvrir.
 
-Pour le lancer à chaque démarrage : fenêtre SplitScreen → *Options* → *Démarrer SplitScreen avec Windows*.
+Pour le lancer à chaque démarrage : fenêtre SplitScreen → *Options* → *Démarrer SplitScreen avec Windows*. Il reste alors
+près de l'horloge ; pour qu'il ouvre aussi sa fenêtre, désactivez *Démarrer réduit dans la zone de notification*.
 
 ## Au quotidien
 
@@ -111,7 +113,7 @@ src/SplitScreen.Engine        moteur et commandes, sans dépendance à Windows
 src/SplitScreen.App           adaptateur Windows, fenêtres et interface (WinForms)
 src/SplitScreen.Desktop       adaptateurs Linux (X11, KWin, GNOME Shell) et interface (Avalonia)
 tests/                        tests unitaires de Core, du moteur (bureau simulé) et de la composition des fonds
-scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
+scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, startup-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
 
 Sous Linux, avec le SDK .NET 10 :

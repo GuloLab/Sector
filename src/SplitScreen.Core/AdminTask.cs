@@ -29,7 +29,7 @@ public static class AdminTask
             <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
             <Priority>5</Priority>
           </Settings>
-          <Actions Context="Author"><Exec><Command>{SecurityElement.Escape(exe)}</Command></Exec></Actions>
+          <Actions Context="Author"><Exec><Command>{SecurityElement.Escape(exe)}</Command><Arguments>{Startup.Argument}</Arguments></Exec></Actions>
         </Task>
         """;
 }

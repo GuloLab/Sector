@@ -6,8 +6,8 @@ configuration à la main.
 
 ## La fenêtre SplitScreen
 
-Pour l'ouvrir : double-cliquez sur l'icône de SplitScreen dans la zone de notification, choisissez *Ouvrir
-SplitScreen* dans son menu, ou relancez simplement `SplitScreen.exe` s'il tourne déjà. La fermer ne quitte pas
+Elle s'ouvre quand vous lancez `SplitScreen.exe`, même s'il tourne déjà. Sinon, double-cliquez sur l'icône de SplitScreen
+dans la zone de notification, ou choisissez *Ouvrir SplitScreen* dans son menu. La fermer ne quitte pas
 SplitScreen : seul *Quitter* l'arrête. Sa taille, sa position et la dernière page ouverte sont mémorisées.
 
 - `Ctrl+1` à `Ctrl+7` (ou `Ctrl+Tab`) changent de page.
@@ -127,6 +127,7 @@ Un administrateur peut interdire de changer le fond : la page le dit.
 
 Le démarrage avec Windows utilise la clé `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Le démarrage en
 administrateur crée la tâche planifiée « SplitScreen (administrateur) », qui lance `SplitScreen.exe` là où il se trouve.
+Tous deux ajoutent l'argument `--startup`, qui laisse la fenêtre fermée tant que `startMinimized` vaut `true`.
 
 ## Clés de `config.json`
 
@@ -141,6 +142,7 @@ Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possib
 | `captionButtonHiddenFor` | Exécutables sans bouton « Agrandir dans la zone », ex. `["Discord.exe"]` | vide |
 | `fullscreenInZone` | Plein écran sans bordure (`F11`, vidéo) limité à la zone | `true` |
 | `resnapOnDisplayChange` | Replacer les fenêtres dans leurs zones après le branchement ou le débranchement d'un écran | `true` |
+| `startMinimized` | À l'ouverture de session, rester dans la zone de notification sans ouvrir la fenêtre | `true` |
 | `checkUpdates` | Chercher une nouvelle version au démarrage, une fois par jour au plus | `false` |
 | `updateChecked`, `updateFound` | Jour de la dernière vérification et version trouvée, écrits par SplitScreen | vide |
 | `dragModifier` | Touche du glisser : `Shift`, `Ctrl` ou `Alt` | `Shift` |
