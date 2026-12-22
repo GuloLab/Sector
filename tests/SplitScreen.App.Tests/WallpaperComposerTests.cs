@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using SplitScreen.App.Native;
 using SplitScreen.Core;
 
@@ -125,8 +126,11 @@ public sealed class WallpaperComposerTests : IDisposable
     {
         var file = Path.Combine(_dir, "un.webp"); // 1 × 1, sans perte
         File.WriteAllBytes(file, Convert.FromBase64String("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=="));
-        using var source = WallpaperComposer.Load(file);
-        Assert.Equal((1, 1), (source.Width, source.Height));
+        SourceImage source;
+        try { source = WallpaperComposer.Load(file); }
+        // Windows Server (intégration continue) n'a pas l'extension WebP : le refus propre suffit.
+        catch (InvalidDataException e) when (e.InnerException is COMException { HResult: unchecked((int)0x88982F8B) }) { return; }
+        using (source) Assert.Equal((1, 1), (source.Width, source.Height));
         Assert.Equal((1, 1), WallpaperComposer.Size(file));
     }
 

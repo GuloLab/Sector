@@ -213,7 +213,13 @@ def check(name, ok, detail=""):
         failures.append(name)
 
 
+# Les machines de GitHub sont lentes et partagées : seuils plus larges là-bas, stricts dans test-linux.ps1.
+CI = os.environ.get("CI") == "true"
+IDLE = 1.0 if CI else 0.5
+
+
 def check_rect(name, win, want, limit=100.0, tol=2):
+    limit *= 3 if CI else 1
     ok, ms = wait(lambda: near(rect(win), want, tol), 1.5)
     time.sleep(0.3)  # la position doit aussi tenir
     now = rect(win)
@@ -488,7 +494,7 @@ def repos(shell, app, a, b, W, Z, Y):
     activate(a)
     activate(b)
     base, = idle_cpu(shell)
-    check("repos : moins de 0,5 % de processeur", cpu < 0.5 and scpu - base < 0.5,
+    check(f"repos : moins de {IDLE} % de processeur", cpu < IDLE and scpu - base < IDLE,
           f"{cpu:.2f} %, GNOME Shell {scpu:.2f} % ({base:.2f} % sans SplitScreen), mémoire {rss} Mo dont {private} Mo privés")
 
 
