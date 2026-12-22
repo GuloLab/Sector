@@ -13,6 +13,7 @@ namespace Sector.App;
 internal static class Updater
 {
     private const string ReadyName = @"Local\Sector.UpdateReady", StartedName = @"Local\Sector.UpdateStarted";
+    private const string FormerReadyName = @"Local\SplitScreen.UpdateReady"; // attendu par les versions 1.5.0 à 1.7.0
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60); // l'antivirus peut retenir un premier lancement
 
     public static string Current { get; } = Application.ProductVersion.Split('+')[0];
@@ -79,6 +80,7 @@ internal static class Updater
         {
             _ = old.Handle; // ouvert avant le signal : ce numéro pourrait ensuite servir à un autre programme
             Signal(ReadyName);
+            Signal(FormerReadyName);
             if (!old.WaitForExit(Patience)) { Log.Warn("Mise à jour : Sector ne s'est pas fermé."); return 1; }
         }
         if (!Retry(() => ExeSwap.Apply(exe))) { Start(exe, ["--update-failed", "--ui", .. relaunch]).Dispose(); return 1; }

@@ -1,10 +1,12 @@
 ﻿<#
 .SYNOPSIS
-  Mise à jour réelle de Sector, sans réseau : échange réussi, échange impossible, nouvelle version qui ne démarre pas.
+  Mise à jour réelle de Sector, sans réseau : échange réussi, échange impossible, nouvelle version qui ne démarre pas, et
+  passage de SplitScreen 1.7.0 à Sector.
 .DESCRIPTION
   Le téléchargement est remplacé par une copie de l'exe en Sector.update.exe ; tout le reste est le vrai code
   (Updater.Apply, AfterUpdate, CleanUp). Écrit dans le registre de la machine et arrête tous les Sector : refuse de
-  tourner ailleurs que dans le bac à sable de test-vm.ps1. Durée ≈ 30 s.
+  tourner ailleurs que dans le bac à sable de test-vm.ps1. Durée ≈ 1 min 30.
+  Le passage à Sector n'est testé que si le SplitScreen.exe publié en 1.7.0 est posé à côté de l'exe.
 .PARAMETER Exe
   Sector.exe autonome, version 1.5.0 ou plus.
 #>
@@ -91,6 +93,40 @@ Test-Ok ((Test-Path "$d\Sector.exe") -and -not (Test-Path "$d\Sector.previous.ex
 Test-Ok (Select-String "$d\sector.log" -Pattern "retour à l'ancienne" -Encoding UTF8 -Quiet) 'C : retour en arrière consigné dans le journal'
 Show-Log $d
 Get-Process Sector* -ErrorAction SilentlyContinue | Stop-Process -Force
+
+# D : de SplitScreen 1.7.0 à Sector, avec les réglages par défaut, le démarrage avec Windows, la tâche et un fond posé
+$former = Join-Path (Split-Path $Exe) 'SplitScreen.exe'
+if (Test-Path $former) {
+    $d = "$env:ProgramFiles\SplitScreen"; $app = "$d\SplitScreen.exe"; $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    New-Item -ItemType Directory -Force $d, "$env:APPDATA\SplitScreen" | Out-Null
+    Copy-Item $former $app
+    Remove-Item "$env:APPDATA\Sector", "$env:LOCALAPPDATA\Sector" -Recurse -Force -ErrorAction SilentlyContinue
+    [IO.File]::WriteAllText("$env:APPDATA\SplitScreen\config.json", '{"version":2,"language":"fr","gap":12,"wallpaper":{"enabled":true,"activeProfile":"x","profiles":[{"name":"x","surfaces":[{"source":"Color"}]}]}}')
+    $before = "$env:LOCALAPPDATA\SplitScreen\logs\splitscreen.log"; $log = "$env:LOCALAPPDATA\Sector\logs\sector.log"
+    New-Item $run -Force -ErrorAction SilentlyContinue | Out-Null
+    Set-ItemProperty $run SplitScreen "`"$app`""
+    $p = Start-Process $app '--install-admin-task' -PassThru -Wait
+    $old = Start-Process $app -PassThru
+    Test-Ok ($p.ExitCode -eq 0 -and (Wait-Until { (Test-Path $before) -and (Select-String $before -Pattern "Fond d'écran : 1 écran" -Encoding UTF8 -Quiet) } 40)) 'D : SplitScreen 1.7.0 tourne, tâche créée et fond posé'
+
+    Copy-Item $Exe "$d\SplitScreen.update.exe"
+    $ready = New-Object Threading.EventWaitHandle($false, 'ManualReset', 'Local\SplitScreen.UpdateReady') # comme PrepareAsync en 1.7.0
+    $u = Start-Process "$d\SplitScreen.update.exe" "--apply-update `"$app`" --wait $($old.Id)" -PassThru
+    Test-Ok $ready.WaitOne(30000) "D : Sector répond au signal qu'attend SplitScreen"
+    $ready.Dispose()
+    Start-Process $app '--exit' -Wait
+    Test-Ok ($u.WaitForExit(90000) -and $u.ExitCode -eq 0) "D : l'échange se termine sans erreur [code $($u.ExitCode)]"
+    Test-Ok ((Get-Item $app).VersionInfo.ProductName -eq 'Sector' -and (Get-Process SplitScreen -ErrorAction SilentlyContinue)) 'D : Sector tourne à la place de SplitScreen'
+    Test-Ok (Wait-Until { -not (Test-Path "$d\SplitScreen.update.exe") -and -not (Test-Path "$d\SplitScreen.previous.exe") } 35) "D : fichiers de l'échange effacés"
+    Test-Ok ((Get-Content "$env:APPDATA\Sector\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).gap -eq 12) 'D : réglages repris'
+    $k = Get-ItemProperty $run
+    Test-Ok ($k.Sector -eq "`"$app`" --startup" -and -not $k.SplitScreen) "D : démarrage avec Windows repris [$($k.Sector)]"
+    Test-Ok (Wait-Until { (Get-ScheduledTask 'Sector (administrateur)' -ErrorAction SilentlyContinue) -and -not (Get-ScheduledTask 'SplitScreen (administrateur)' -ErrorAction SilentlyContinue) } 40) 'D : tâche administrateur reprise sous le nouveau nom'
+    Test-Ok ((Select-String $log -Pattern "Fond d'écran : 1 écran" -Encoding UTF8 -Quiet) -and -not (Select-String $log -Pattern 'changé hors de' -Encoding UTF8 -Quiet)) 'D : Sector continue de gérer le fond posé par SplitScreen'
+    if ($script:fails) { Get-Content $log -Encoding UTF8 -Tail 25 -ErrorAction SilentlyContinue }
+    Get-Process SplitScreen*, Sector* -ErrorAction SilentlyContinue | Stop-Process -Force
+}
+else { "IGNORÉ D : passage de SplitScreen à Sector, $former absent" }
 
 "mise à jour : $script:fails échec(s)"
 exit [int]($script:fails -gt 0)

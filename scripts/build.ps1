@@ -7,7 +7,7 @@
   Lancer aussi les tests sur bureau réel dans une VM invisible (Bac à sable Windows, ~1 min 30) : rien ne gêne le PC.
 .PARAMETER Release
   Préparer une version à publier dans ce dossier, sans toucher à .\publish : le zip au nom attendu par la mise à jour
-  automatique, et son empreinte. Refusé si la version, le journal ou le dépôt ne sont pas prêts.
+  automatique, le même au nom qu'attendent les versions 1.5.0 à 1.7.0 (SplitScreen), et leurs empreintes. Refusé si la version, le journal ou le dépôt ne sont pas prêts.
 .EXAMPLE
   .\scripts\build.ps1            # tests + publication dans .\publish\Sector.exe
 #>
@@ -42,9 +42,15 @@ try {
     $exe = Join-Path $out 'Sector.exe'
     Write-Host ("Publié : {0} ({1:N1} Mo)" -f $exe, ((Get-Item $exe).Length / 1MB))
     if ($Release) {
-        $zip = Join-Path $Release "Sector-$versions-win-x64-portable.zip" # nom exigé par Updates.PackageOf
-        Compress-Archive -Path $exe -DestinationPath $zip -Force
-        Write-Host ("Zip : {0}`nVersion : {1}`nSHA256 : {2}" -f $zip, (Get-Item $exe).VersionInfo.ProductVersion, (Get-FileHash $zip -Algorithm SHA256).Hash)
+        Write-Host "Version : $((Get-Item $exe).VersionInfo.ProductVersion)"
+        # Noms du zip et du fichier exigés par Updates.PackageOf et ExeSwap.Extract ; jusqu'à la 1.7.0, c'était SplitScreen.
+        foreach ($name in 'Sector', 'SplitScreen') {
+            $file = Join-Path (New-Item -ItemType Directory -Force (Join-Path $Release "zip-$name")) "$name.exe"
+            Copy-Item $exe $file
+            $zip = Join-Path $Release "$name-$versions-win-x64-portable.zip"
+            Compress-Archive -Path $file -DestinationPath $zip -Force
+            Write-Host ("Zip : {0}`nSHA256 : {1}" -f $zip, (Get-FileHash $zip -Algorithm SHA256).Hash)
+        }
     }
     if ($Smoke) {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'test-vm.ps1') -Exe $exe

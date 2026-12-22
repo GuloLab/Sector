@@ -214,6 +214,8 @@ Tout se règle depuis la fenêtre Sector ; l'édition manuelle reste possible.
 4. Si elle ne s'ouvre pas, l'ancienne revient. Sinon, ces deux fichiers sont effacés. Rien d'autre n'est touché dans
    le dossier ; vos réglages et le démarrage avec Windows restent valables.
 
+Depuis SplitScreen (1.5.0 à 1.7.0), l'exécutable mis à jour garde le nom `SplitScreen.exe` : vos raccourcis restent valables.
+
 Dans un dossier protégé, comme `Program Files`, Sector ne peut pas se remplacer : il ouvre la page GitHub. Lancé en
 administrateur, il copie l'adresse de cette page au lieu de l'ouvrir. La version Linux ne cherche pas de mise à jour.
 

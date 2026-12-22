@@ -5,6 +5,8 @@
 ### Ajouts
 - **Identité Sector** : SplitScreen devient **Sector**, avec une nouvelle direction artistique (**S-Interlock** sarcelle `#0F766E` / jade `#14B8A6`, nouveau logo SVG et ses déclinaisons monochromes/wordmark, nouvelle icône d'application multi-tailles, icône de zone de notification actif/en pause et bannière GitHub `social-preview`).
 - Migration transparente au démarrage : si `%APPDATA%\Sector\config.json` n'existe pas encore, les réglages de `%APPDATA%\SplitScreen` (`config.json`, `ui-state.json`, `wallpaper-state.json`) sont copiés sans supprimer l'ancien dossier.
+- Mise à jour depuis SplitScreen 1.5.0 à 1.7.0 par *Options* → *Mises à jour* : réglages, démarrage avec Windows, tâche
+  d'administrateur et fond d'écran sont repris. Le fichier garde son nom, `SplitScreen.exe` : vos raccourcis restent valables.
 - Lancer `Sector.exe` ouvre sa fenêtre. Auparavant, seule une icône apparaissait près de l'horloge.
 - *Options* → *Démarrer réduit dans la zone de notification* : au démarrage de l'ordinateur, Sector n'ouvre pas sa
   fenêtre. Activé au départ, comme auparavant.

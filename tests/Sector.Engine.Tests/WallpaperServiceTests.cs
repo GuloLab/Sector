@@ -130,6 +130,31 @@ public sealed class WallpaperServiceTests : IDisposable
     }
 
     [Fact]
+    public void After_the_renaming_the_image_set_by_SplitScreen_is_still_ours_and_the_original_comes_back()
+    {
+        var former = Path.Combine(_dir, "SplitScreen", "wallpaper");
+        var original = Path.Combine(_dir, "origine.jpg");
+        File.WriteAllText(original, "x");
+        var p = new FakePlatform(0);
+        p.ChangeBackground(original);
+        var e = new ZoneEngine(new AppConfig(), p);
+        WallpaperService In(string folder)
+        {
+            var s = new WallpaperService(e, p, StatePath, folder, () => { }) { Run = Now, Now = () => p.Clock, Zone = TimeZoneInfo.Utc, Pictures = Photos };
+            p.Advance(1000);
+            return s;
+        }
+        using (In(former)) Enable(p, e);
+        Assert.StartsWith(former, p.Background.Images["ECRAN"]);
+        File.Delete(original);
+
+        using var after = In(Path.Combine(_dir, "Sector", "wallpaper"));
+        Assert.False(after.Released);
+        Enable(p, e, false);
+        Assert.StartsWith(Path.Combine(former, "origine-"), p.Restored!.Images["ECRAN"]);
+    }
+
+    [Fact]
     public void Restart_reuses_the_image_and_notices_a_change_made_meanwhile()
     {
         var (p, e, s) = Start();

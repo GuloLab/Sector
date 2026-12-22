@@ -470,7 +470,10 @@ internal sealed class WallpaperService : IDisposable
     private bool ChangedOutside(DesktopBackground now, IReadOnlyDictionary<string, Shown> shown) =>
         now.Images.Any(i => shown.ContainsKey(i.Key) && !Ours(i.Value));
 
-    private bool Ours(string file) => file.StartsWith(_folder, StringComparison.OrdinalIgnoreCase);
+    private bool Ours(string file) => new[] { _folder, Former }.Any(d => file.StartsWith(d, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Dossier utilisé jusqu'à la 1.7.0, sous le nom SplitScreen : le fond affiché et la copie de l'original peuvent y être encore.</summary>
+    private string Former => Path.GetFullPath(Path.Combine(_folder, "..", "..", "SplitScreen", "wallpaper"));
 
     private async void OnBackgroundChanged()
     {
@@ -636,7 +639,7 @@ internal sealed class WallpaperService : IDisposable
             if (released || ChangedOutside(now, shown)) return;
             var back = original with
             {
-                Images = original.Images.ToDictionary(i => i.Key, i => !File.Exists(i.Value) && File.Exists(Backup(i.Value)) ? Backup(i.Value) : i.Value),
+                Images = original.Images.ToDictionary(i => i.Key, i => new[] { i.Value, Backup(i.Value), Path.Combine(Former, Path.GetFileName(Backup(i.Value))) }.FirstOrDefault(File.Exists) ?? i.Value),
             };
             _platform.RestoreBackground(back);
             used = back.Images.Values; // et non relu : Windows répond encore l'ancien fond, et l'image rétablie serait effacée

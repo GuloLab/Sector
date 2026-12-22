@@ -318,6 +318,10 @@ verrouillage, batterie et changement de thème réels ; écrans d'échelles (DPI
   se fermer), puis « démarrée » (la boucle des messages tourne) ; sans le second en 60 s, l'ancienne version revient.
 - Publier un zip `Sector-<version>-win-x64-portable.zip` sous l'étiquette `v<version>` : un autre nom, ou un fichier
   de plus dans le zip, empêcherait la mise à jour.
+- **Ancien nom** : les versions 1.5.0 à 1.7.0 cherchent `SplitScreen-<version>-win-x64-portable.zip`, contenant
+  `SplitScreen.exe`, et attendent l'événement `Local\SplitScreen.UpdateReady`. `build.ps1 -Release` produit donc aussi ce zip,
+  à publier avec l'autre, et `Updater` donne les deux signaux. L'adresse du dépôt redirige tant qu'aucun nouveau dépôt ne
+  s'appelle `GuloLab/SplitScreen`.
 
 ## Décisions
 
