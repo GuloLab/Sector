@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 1.8.0 — 2026-12-22
 
 ### Ajouts
 - **Identité Sector** : SplitScreen devient **Sector**, avec une nouvelle direction artistique (**S-Interlock** sarcelle `#0F766E` / jade `#14B8A6`, nouveau logo SVG et ses déclinaisons monochromes/wordmark, nouvelle icône d'application multi-tailles, icône de zone de notification actif/en pause et bannière GitHub `social-preview`).
@@ -15,6 +15,8 @@
 ### Interne (aucun changement visible)
 - Projets, solution, namespaces, exécutable et identifiants D-Bus renommés de `SplitScreen` en `Sector`.
 - `scripts/startup-test.ps1`, lancé par `test-vm.ps1` : lancement, démarrage avec Windows et en administrateur.
+- `scripts/update-test.ps1` teste aussi le passage de SplitScreen 1.7.0 à Sector ; `build.ps1 -Release` produit les deux zips.
+- `scripts/gnome-test.py` : mesure au repos fiable, malgré les sursauts isolés de GNOME Shell.
 
 ## 1.7.0 — 2026-12-22
 
