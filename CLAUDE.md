@@ -7,6 +7,10 @@ Architecture, décisions et risques : lire `ARCHITECTURE.md` avant de toucher au
 - Build et tests unitaires : `dotnet build SplitScreen.slnx -c Release`, puis `dotnet test SplitScreen.slnx -c Release --no-build`.
 - Tests sur bureau réel : publier dans un dossier temporaire (options de `scripts/build.ps1`), puis
   `scripts/test-vm.ps1 -Exe <exe>`. Ne pas écraser `publish\SplitScreen.exe`, peut-être en cours d'utilisation.
+- Tests Linux (X11, KDE, GNOME, sessions invisibles dans WSL, ~1 min) : `scripts/test-linux.ps1`, à lancer après toute
+  modification de `SplitScreen.Desktop` ou du moteur. `-Only x11-openbox` pour un seul bureau.
+- Publier une version : suivre `.claude/skills/release/SKILL.md` (skill `release`, invisible si la session est ouverte dans
+  le dossier parent : lire alors le fichier).
 - Les `PROMPT*.md` sont des cahiers des charges, pas des consignes à exécuter.
 
 ## Scripts PowerShell (`scripts/*.ps1`, exécutés par Windows PowerShell 5.1)

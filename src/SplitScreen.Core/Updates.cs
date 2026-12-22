@@ -142,6 +142,7 @@ public static class ExeSwap
 
     public static string NextOf(string exe) => Path.ChangeExtension(exe, ".update.exe");
     public static string PreviousOf(string exe) => Path.ChangeExtension(exe, ".previous.exe");
+    private static string ReadyOf(string exe) => Path.ChangeExtension(exe, ".ready.exe");
 
     /// <summary>Pose la nouvelle version à côté de <paramref name="exe"/>. Aucun nom lu dans le zip ne devient un chemin : une
     /// entrée qui n'est pas exactement <see cref="Entry"/> fait refuser le zip.</summary>
@@ -173,18 +174,21 @@ public static class ExeSwap
     /// <summary>Met la nouvelle version en place ; l'ancienne est gardée. En cas d'échec, rien n'a changé.</summary>
     public static void Apply(string exe)
     {
+        // Copié et non déplacé : le programme qui fait l'échange est ce fichier même. La copie, longue, se fait à côté : une
+        // coupure à ce moment laisse l'ancienne version en place. Restent deux renommages, instantanés.
+        File.Copy(NextOf(exe), ReadyOf(exe), overwrite: true);
         File.Move(exe, PreviousOf(exe), overwrite: true);
-        try { File.Copy(NextOf(exe), exe); } // copié et non déplacé : le programme qui fait l'échange est ce fichier même
+        try { File.Move(ReadyOf(exe), exe); }
         catch { Undo(exe); throw; }
     }
 
     /// <summary>Remet l'ancienne version.</summary>
     public static void Undo(string exe) => File.Move(PreviousOf(exe), exe, overwrite: true);
 
-    /// <summary>Efface les deux fichiers de l'échange. Faux si l'un d'eux sert encore.</summary>
+    /// <summary>Efface les fichiers de l'échange. Faux si l'un d'eux sert encore.</summary>
     public static bool CleanUp(string exe)
     {
-        try { File.Delete(NextOf(exe)); File.Delete(PreviousOf(exe)); return true; }
+        try { File.Delete(NextOf(exe)); File.Delete(ReadyOf(exe)); File.Delete(PreviousOf(exe)); return true; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 }

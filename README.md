@@ -78,7 +78,7 @@ You can change them in the SplitScreen window, *Shortcuts* page.
 
 - **Full-screen games**: SplitScreen cannot contain them and leaves them alone.
 - **Apps run as administrator**: Windows does not allow moving them. Turn on *Options* → *Start as
-  administrator* if you use them often.
+  administrator* if you use them often; `SplitScreen.exe` must then be in `C:\Program Files\SplitScreen`.
 - **Window too big for its zone** (minimum size set by the app): it is centered in the zone.
 - **The "Maximize in zone" button hides an icon** in some apps (Discord, Steam, VS Code…): right-click the button
   → *Don't show this button for this app*.
@@ -110,7 +110,7 @@ src/SplitScreen.Engine        engine and commands, with no dependency on Windows
 src/SplitScreen.App           Windows adapter, windows and user interface (WinForms)
 src/SplitScreen.Desktop       Linux adapters (X11, KWin, GNOME Shell) and user interface (Avalonia)
 tests/                        unit tests for Core, Engine (simulated desktop) and wallpaper composition
-scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
+scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
 
 On Linux, with the .NET 10 SDK:

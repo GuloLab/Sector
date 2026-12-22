@@ -19,6 +19,20 @@
 - Une application ajoutée aux applications ignorées n'est plus déplacée, même si elle était déjà dans une zone.
 - Suspendre les zones ne fait plus réapparaître une fenêtre réduite ou cachée, agrandie dans sa zone.
 - Changer de disposition pendant la suspension remet dans leur zone les fenêtres qui y étaient agrandies.
+- Démarrage en administrateur : SplitScreen démarre aussi sur batterie, et Windows ne l'arrête plus au débranchement du
+  secteur ni après 72 heures. Un démarrage déjà activé est corrigé au prochain lancement en administrateur.
+- Une application bloquée ne fige plus SplitScreen : il attend sa réponse 5 secondes au plus, puis laisse sa fenêtre en place.
+- Linux (X11) : tourner la molette pendant un glisser n'y met plus fin.
+- GNOME : si l'extension est en erreur ou prévue pour une autre version de GNOME, SplitScreen propose de la remplacer par
+  la sienne quand les fichiers diffèrent.
+- Mise à jour : une coupure pendant la copie de la nouvelle version laisse l'ancienne en place.
+- Une fenêtre ne peut plus être prise pour celle d'une application fermée auparavant (règles, applications ignorées).
+- La fenêtre principale libère tous les éléments qu'elle remplace ; le bouton *Annuler* des saisies suit la langue choisie.
+
+### Sécurité
+- *Démarrer en administrateur* exige que `SplitScreen.exe` soit dans `Program Files`. Ailleurs, n'importe quel programme
+  pouvait le remplacer et obtenir les droits d'administrateur à l'ouverture de session. Si ce démarrage est déjà activé
+  depuis un autre dossier, il continue de fonctionner, mais SplitScreen demande de déplacer le fichier.
 
 ### Interne (aucun changement visible)
 - `WallpaperService` dans le moteur, projet de tests `SplitScreen.App.Tests`, et `scripts/wallpaper-test.ps1`, lancé par

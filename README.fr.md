@@ -79,7 +79,7 @@ Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
 
 - **Jeux en plein écran** : SplitScreen ne peut pas les contenir et les laisse tranquilles.
 - **Applications lancées en administrateur** : Windows interdit de les déplacer. Activez *Options* → *Démarrer en
-  administrateur* si vous en utilisez souvent.
+  administrateur* si vous en utilisez souvent ; `SplitScreen.exe` doit alors être dans `C:\Program Files\SplitScreen`.
 - **Fenêtre trop grande pour sa zone** (taille minimale imposée par l'application) : elle est centrée dans la zone.
 - **Le bouton « Agrandir dans la zone » cache une icône** dans certaines applications (Discord, Steam, VS Code…) :
   clic droit sur le bouton → *Ne plus afficher ce bouton pour cette application*.
@@ -110,7 +110,7 @@ src/SplitScreen.Engine        moteur et commandes, sans dépendance à Windows
 src/SplitScreen.App           adaptateur Windows, fenêtres et interface (WinForms)
 src/SplitScreen.Desktop       adaptateurs Linux (X11, KWin, GNOME Shell) et interface (Avalonia)
 tests/                        tests unitaires de Core, du moteur (bureau simulé) et de la composition des fonds
-scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
+scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
 
 Sous Linux, avec le SDK .NET 10 :

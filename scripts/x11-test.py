@@ -309,6 +309,9 @@ def main():
         for i in range(1, 13):
             if with_shift and i == 4:
                 xtest.fake_input(d, X.KeyPress, shift)
+            if with_shift and i == 8:
+                mouse(X.ButtonPress, 4)
+                mouse(X.ButtonRelease, 4)
             mouse(X.MotionNotify, x=x + (x1 - x) * i // 12, y=y + (y1 - y) * i // 12)
         time.sleep(0.2)
         if with_shift:

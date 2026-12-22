@@ -232,8 +232,11 @@ internal sealed unsafe class X11Platform : IDesktopPlatform
                 RegrabAll();
                 break;
             case GenericEvent when e.Extension == _xi:
-                if (e.EvType == XI_RawButtonPress) { var (x, y) = Cursor(); _drag.Press(x, y); }
-                else if (e.EvType == XI_RawButtonRelease) OnRelease();
+                if (e.EvType is not (XI_RawButtonPress or XI_RawButtonRelease) || XGetEventData(_display, ref e) == 0) break;
+                int button = ((XIRawEvent*)e.Cookie)->Detail;
+                XFreeEventData(_display, ref e);
+                if (e.EvType == XI_RawButtonPress) { var (x, y) = Cursor(); _drag.Press(button, x, y); }
+                else OnRelease(button);
                 break;
             default:
                 if (_randr != 0 && (e.Type == _randr || e.Type == _randr + 1)) OnDisplays();
@@ -338,9 +341,9 @@ internal sealed unsafe class X11Platform : IDesktopPlatform
         Raise(WindowEvent.GeometryChanged, w);
     }
 
-    private void OnRelease()
+    private void OnRelease(int button)
     {
-        var w = _drag.Release();
+        var w = _drag.Release(button);
         if (w != 0) Raise(WindowEvent.MoveResizeEnded, w);
         if (_dirty.Count > 0) _flush.Start();
     }

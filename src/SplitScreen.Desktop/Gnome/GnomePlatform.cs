@@ -99,9 +99,10 @@ internal sealed class GnomePlatform : ScriptPlatform
         int state = info.TryGetValue("state", out var s) ? (int)s.GetDouble() : 0;
         Log.Warn($"Extension GNOME : en marche {running ?? "non"}, état {state}, attendue {Version}.");
 
-        if (running is not null || state == 0) // ancienne version, ou jamais installée : prise en compte à la prochaine session
+        // Ancienne version, jamais installée, ou en échec avec d'autres fichiers que les nôtres : prise en compte à la prochaine session
+        if (running is not null || state == 0 || state is not (2 or 6) && !IsInstalled())
         {
-            if (!await Ui.Confirm(null, running is null
+            if (!await Ui.Confirm(null, running is null && state == 0
                 ? L.T("Sous GNOME, SplitScreen a besoin de son extension GNOME Shell pour placer les fenêtres et dessiner les zones. L'installer maintenant ? Elle sera active à la prochaine ouverture de session.")
                 : L.T("L'extension GNOME Shell de SplitScreen doit être mise à jour. Le faire maintenant ? Elle sera à jour à la prochaine ouverture de session."))) return false;
             Install();
@@ -126,14 +127,23 @@ internal sealed class GnomePlatform : ScriptPlatform
         return false;
     }
 
+    private static readonly string[] Files = ["extension.js", "metadata.json"];
+
+    private static string Folder => Path.Combine(
+        Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } d ? d
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share"),
+        "gnome-shell", "extensions", Uuid);
+
+    /// <summary>Vrai si les fichiers de l'utilisateur sont ceux livrés avec SplitScreen.</summary>
+    private static bool IsInstalled() =>
+        Files.All(name => Path.Combine(Folder, name) is var path && File.Exists(path) && File.ReadAllText(path) == Resource(name));
+
     /// <summary>Copie l'extension, telle que livrée avec SplitScreen, dans les extensions de l'utilisateur.</summary>
     private static void Install()
     {
-        string data = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } d ? d
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
-        string dir = Directory.CreateDirectory(Path.Combine(data, "gnome-shell", "extensions", Uuid)).FullName;
-        foreach (var name in new[] { "extension.js", "metadata.json" }) File.WriteAllText(Path.Combine(dir, name), Resource(name));
-        Log.Info($"Extension GNOME {Version} copiée dans {dir}.");
+        Directory.CreateDirectory(Folder);
+        foreach (var name in Files) File.WriteAllText(Path.Combine(Folder, name), Resource(name));
+        Log.Info($"Extension GNOME {Version} copiée dans {Folder}.");
     }
 
     /// <summary>GNOME n'active que les extensions qu'il connaît déjà ; une nouvelle s'inscrit dans ses réglages, lus à l'ouverture de session.</summary>
