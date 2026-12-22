@@ -307,9 +307,10 @@ Test-Ok ([CT]::Focused -eq 0) "le bouton n'a jamais pris le focus ($([CT]::Focus
 Test-Ok ($script:missing -eq 0) "bouton revenu à chaque activation ($script:missing manque(s))"
 
 '-- Coût'
-Set-Active $a; $app.Refresh(); $cpu = $app.TotalProcessorTime; Start-Sleep -Seconds 5; $app.Refresh()
+# Windows compte par pas de 15,6 ms : sur 5 s, deux pas dus au hasard suffisaient à échouer.
+Set-Active $a; $app.Refresh(); $cpu = $app.TotalProcessorTime; Start-Sleep -Seconds 20; $app.Refresh()
 $idle = ($app.TotalProcessorTime - $cpu).TotalMilliseconds
-Test-Ok ($idle -le 20) "processeur au repos, bouton affiché : $idle ms en 5 s"
+Test-Ok ($idle -le 80) "processeur au repos, bouton affiché : $idle ms en 20 s"
 $cpu = $app.TotalProcessorTime; foreach ($i in 1..300) { Set-Rect $a (100 + $i) 140 620 360; Start-Sleep -Milliseconds 8 }; $app.Refresh()
 "       processeur pendant 300 déplacements : $(($app.TotalProcessorTime - $cpu).TotalMilliseconds) ms"
 Start-Process $Exe '--exit' -Wait; Start-Sleep -Milliseconds 800; if (-not $app.HasExited) { $app.Kill() }
