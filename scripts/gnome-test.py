@@ -454,11 +454,18 @@ def ecrans(shell, app, a, b, W, Z, Y):
 
 
 def idle_cpu(*procs):
-    """Processeur de chaque processus sur 10 s, une fois finie la compilation à la volée de .NET qui suit chaque action."""
+    """Processeur de chaque processus sur 10 s, une fois finie la compilation à la volée de .NET qui suit chaque action.
+    Au-dessus du seuil, deux autres essais, et le plus bas compte : GNOME Shell a des sursauts isolés
+    de 50 ms après l'usage d'une fenêtre, puis plus rien ; un réveil périodique, lui, se voit à chaque essai."""
     time.sleep(5)
-    t0 = [cpu_ticks(p) for p in procs]
-    time.sleep(10)
-    return [(cpu_ticks(p) - t) / os.sysconf("SC_CLK_TCK") / 10 * 100 for p, t in zip(procs, t0)]
+    best = [float("inf")] * len(procs)
+    for _ in range(3):
+        t0 = [cpu_ticks(p) for p in procs]
+        time.sleep(10)
+        best = [min(b, (cpu_ticks(p) - t) / os.sysconf("SC_CLK_TCK") / 10 * 100) for b, p, t in zip(best, procs, t0)]
+        if max(best) < IDLE:
+            break
+    return best
 
 
 def repos(shell, app, a, b, W, Z, Y):
