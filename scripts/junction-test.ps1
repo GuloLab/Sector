@@ -1,17 +1,17 @@
 ﻿<#
 .SYNOPSIS
-  Dossier piégé : lancé en administrateur, SplitScreen ne suit pas une jonction créée sans droits d'administrateur.
+  Dossier piégé : lancé en administrateur, Sector ne suit pas une jonction créée sans droits d'administrateur.
 .DESCRIPTION
   Change le fond d'écran et écrit dans Program Files : refuse de tourner ailleurs que dans le bac à sable de test-vm.ps1.
 .PARAMETER Exe
-  SplitScreen.exe autonome.
+  Sector.exe autonome.
 #>
 param($Exe)
 $ErrorActionPreference = 'Stop'
 if ($env:USERNAME -ne 'WDAGUtilityAccount') { throw 'Ce test ne tourne que dans le bac à sable : lancez scripts\test-vm.ps1.' }
 $script:fails = 0
 $d = Join-Path $env:TEMP 'jonction'; New-Item -ItemType Directory -Force $d | Out-Null
-$log = "$d\logs\splitscreen.log"
+$log = "$d\logs\sector.log"
 function Test-Ok($ok, $what) { if ($ok) { "OK     $what" } else { "ÉCHEC  $what"; $script:fails++ } }
 function Wait-Until([scriptblock]$cond, $sec = 10) { foreach ($i in 1..($sec * 5)) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 200 }; $false }
 # Comme un programme ordinaire : jeton sans le groupe Administrateurs.
@@ -25,7 +25,7 @@ function Start-App($config = "$d\config.json") {
     Remove-Item $log -ErrorAction SilentlyContinue
     $script:app = Start-Process $Exe "--config `"$config`" --log-dir `"$d\logs`" --verbose" -PassThru
 }
-function Stop-App { Get-Process SplitScreen* | Stop-Process -Force; Start-Sleep -Milliseconds 500 }
+function Stop-App { Get-Process Sector* | Stop-Process -Force; Start-Sleep -Milliseconds 500 }
 function Test-Log($pattern) { (Test-Path $log) -and (Select-String $log -Pattern $pattern -Encoding UTF8 -Quiet) }
 $settled = "Fond d'écran : 1 écran|ERR  Fond d'écran"
 function Set-Config($path) { [IO.File]::WriteAllText($path, '{"version":2,"language":"fr","wallpaper":{"enabled":true}}') }
@@ -42,12 +42,12 @@ Set-Content "$d\ecrire.cmd" "@echo x > `"$protected\ecrit.txt`"`r`n@echo fini > 
 Invoke-Basic "cmd.exe /c $d\ecrire.cmd"; [void](Wait-Until { Test-Path "$d\ecrire.txt" })
 Test-Ok ((Test-Path "$d\ecrire.txt") -and -not (Test-Path "$protected\ecrit.txt")) 'A : préparation, le créateur de la jonction ne peut pas écrire dans ce dossier'
 Start-App
-Test-Ok (Wait-Until { Test-Log $settled } 25) 'A : SplitScreen a essayé de changer le fond'
+Test-Ok (Wait-Until { Test-Log $settled } 25) 'A : Sector a essayé de changer le fond'
 Start-Sleep -Seconds 1
-Test-Ok (Test-Log 'admin=True') 'A : SplitScreen est en administrateur'
+Test-Ok (Test-Log 'admin=True') 'A : Sector est en administrateur'
 Test-Ok (Test-Path $victim) 'A : le fichier protégé est toujours là'
 Test-Ok (@(Get-ChildItem $protected).Count -eq 1) "A : rien n'est écrit dans le dossier protégé [$((Get-ChildItem $protected).Name -join ', ')]"
-Test-Ok (-not $app.HasExited) 'A : SplitScreen tourne toujours'
+Test-Ok (-not $app.HasExited) 'A : Sector tourne toujours'
 Stop-App
 
 # B : même jonction créée par un administrateur : elle est suivie
@@ -63,10 +63,10 @@ New-Item -ItemType Directory -Force "$d\vrai" | Out-Null; Set-Config "$d\vrai\co
 $before = Get-Content "$d\vrai\config.json" -Raw
 New-Junction "$d\reglages" "$d\vrai"
 Start-App "$d\reglages\config.json"
-Test-Ok (Wait-Until { $app.Refresh(); $app.HasExited -or $app.MainWindowHandle -ne 0 } 15) 'C : SplitScreen répond'
-Test-Ok (-not $app.HasExited -and $app.MainWindowTitle -eq 'SplitScreen' -and -not (Test-Path $log)) "C : un message explique l'arrêt [$($app.MainWindowTitle)]"
+Test-Ok (Wait-Until { $app.Refresh(); $app.HasExited -or $app.MainWindowHandle -ne 0 } 15) 'C : Sector répond'
+Test-Ok (-not $app.HasExited -and $app.MainWindowTitle -eq 'Sector' -and -not (Test-Path $log)) "C : un message explique l'arrêt [$($app.MainWindowTitle)]"
 [void]$app.CloseMainWindow()
-Test-Ok ($app.WaitForExit(5000) -and $app.ExitCode -eq 3) 'C : SplitScreen se ferme ensuite'
+Test-Ok ($app.WaitForExit(5000) -and $app.ExitCode -eq 3) 'C : Sector se ferme ensuite'
 Test-Ok ((Get-Content "$d\vrai\config.json" -Raw) -eq $before -and @(Get-ChildItem "$d\vrai").Count -eq 1) 'C : les réglages sont intacts'
 Stop-App
 

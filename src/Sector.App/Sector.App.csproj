@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Sector</AssemblyName>
+    <RootNamespace>Sector.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.7.0</Version>
+    <Product>Sector</Product>
+    <Description>Écrans virtuels et zones pour Windows 11</Description>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <!-- Les P/Invoke utilisent le marshalling classique (structures à chaînes) -->
+    <NoWarn>$(NoWarn);SYSLIB1054;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sector.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Sector.Core\Sector.Core.csproj" />
+    <ProjectReference Include="..\Sector.Engine\Sector.Engine.csproj" />
+  </ItemGroup>
+</Project>

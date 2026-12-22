@@ -3,11 +3,15 @@
 ## Non publié
 
 ### Ajouts
-- Lancer `SplitScreen.exe` ouvre sa fenêtre. Auparavant, seule une icône apparaissait près de l'horloge.
-- *Options* → *Démarrer réduit dans la zone de notification* : au démarrage de l'ordinateur, SplitScreen n'ouvre pas sa
+- **Identité Sector** : SplitScreen devient **Sector**, avec une nouvelle direction artistique (**S-Interlock** sarcelle `#0F766E` / jade `#14B8A6`, nouveau logo SVG et ses déclinaisons monochromes/wordmark, nouvelle icône d'application multi-tailles, icône de zone de notification actif/en pause et bannière GitHub `social-preview`).
+- Migration transparente au démarrage : si `%APPDATA%\Sector\config.json` n'existe pas encore, les réglages de `%APPDATA%\SplitScreen` (`config.json`, `ui-state.json`, `wallpaper-state.json`) sont copiés sans supprimer l'ancien dossier.
+- Lancer `Sector.exe` ouvre sa fenêtre. Auparavant, seule une icône apparaissait près de l'horloge.
+- *Options* → *Démarrer réduit dans la zone de notification* : au démarrage de l'ordinateur, Sector n'ouvre pas sa
   fenêtre. Activé au départ, comme auparavant.
+- Linux : même comportement, à l'ouverture de session.
 
 ### Interne (aucun changement visible)
+- Projets, solution, namespaces, exécutable et identifiants D-Bus renommés de `SplitScreen` en `Sector`.
 - `scripts/startup-test.ps1`, lancé par `test-vm.ps1` : lancement, démarrage avec Windows et en administrateur.
 
 ## 1.7.0 — 2026-12-22
@@ -31,6 +35,9 @@
   l'heure ou l'espace de travail restauré. Sous-menu *Fond d'écran* dans le menu de l'icône.
 - Le fond d'avant est gardé, et revient quand vous désactivez la fonction. Un fond choisi ensuite dans Windows n'est jamais
   écrasé.
+- Linux, GNOME 50 et 51 sous Wayland : mêmes fonctions que sous X11. Au premier lancement, SplitScreen propose d'installer
+  son extension GNOME Shell, active à la session suivante, et de la réactiver si elle est désactivée. Les autres sessions
+  Wayland (Sway…) ne sont pas prises en charge.
 
 ### Corrections
 - `config.json` illisible (faute de frappe, fichier abîmé) : SplitScreen reprend la copie de secours au lieu des réglages
@@ -63,6 +70,10 @@
 - `WallpaperService` dans le moteur, projet de tests `SplitScreen.App.Tests`, et `scripts/wallpaper-test.ps1`, lancé par
   `test-vm.ps1`.
 - `scripts/test-vm.ps1` désactive Smart App Control dans la VM jetable seulement : il y bloquait l'exe non signé.
+- Base `ScriptPlatform` commune aux bureaux Wayland ; adaptateur `Gnome/` (extension GNOME Shell en GJS, D-Bus) et
+  `scripts/gnome-test.py` : l'application réelle dans un GNOME Shell virtuel invisible, aussi en intégration continue.
+- `scripts/update-test.ps1`, lancé par `test-vm.ps1` : la mise à jour réelle dans la VM, sans réseau (échange réussi,
+  échange impossible, nouvelle version qui ne démarre pas).
 - `scripts/test-linux.ps1` : les tests X11, KDE et GNOME de l'intégration continue, dans WSL. `gnome-test.py` signale enfin
   ses échecs par son code de sortie.
 - `scripts/build.ps1 -Release` et skill `release` : préparation et procédure de publication.
@@ -79,10 +90,8 @@
   principale. La configuration a le même format que sous Windows. Sans équivalent sous X11 : le bouton ajouté dans la
   barre de titre, le plein écran limité à la zone et les coins droits à marge 0.
 - KDE Plasma 6 sous Wayland : mêmes fonctions, et le plein écran (F11, vidéo) reste dans la zone. SplitScreen charge un
-  script dans KWin au démarrage et le retire à l'arrêt, sans rien installer.
-- GNOME 50 et 51 sous Wayland : mêmes fonctions que sous X11. Au premier lancement, SplitScreen propose d'installer son
-  extension GNOME Shell, active à la session suivante, et de la réactiver si elle est désactivée. Les autres sessions
-  Wayland (Sway…) ne sont pas prises en charge.
+  script dans KWin au démarrage et le retire à l'arrêt, sans rien installer. Les autres sessions Wayland (GNOME, Sway…) ne
+  sont pas prises en charge.
 
 ### Interne (aucun changement visible)
 - Nouveau projet `SplitScreen.Desktop` (Avalonia, adaptateur X11) ; éditeur, pages et recherche partagent leur logique
@@ -90,8 +99,6 @@
 - `scripts/x11-test.py` : l'application Linux réelle dans un serveur X invisible, aussi en intégration continue.
 - Adaptateur `KWin/` (script QML, D-Bus, protocole Wayland « keystate ») et `scripts/kwin-test.py` : l'application réelle
   dans un KWin virtuel invisible, aussi en intégration continue.
-- Base `ScriptPlatform` commune aux bureaux Wayland ; adaptateur `Gnome/` (extension GNOME Shell en GJS, D-Bus) et
-  `scripts/gnome-test.py` : l'application réelle dans un GNOME Shell virtuel invisible, aussi en intégration continue.
 - Moteur et commandes extraits dans `SplitScreen.Engine`, sans dépendance à Windows, derrière l'interface
   `IPlatform` : première étape vers Linux. `WindowsPlatform` en est l'implémentation actuelle.
 - Le moteur accepte des déplacements de fenêtres différés (X11, Wayland) ; ils restent immédiats sous Windows.
@@ -99,8 +106,6 @@
   avec de vraies frappes et le glisser avec Maj. `build.ps1 -Smoke` l'utilise.
 - `scripts/smoke-test.ps1 -Silent` : raccourcis envoyés par message, sans frappe, souris ni changement de fenêtre
   active ; tout est vérifié sauf le glisser avec Maj.
-- `scripts/update-test.ps1`, lancé par `test-vm.ps1` : la mise à jour réelle dans la VM, sans réseau (échange réussi,
-  échange impossible, nouvelle version qui ne démarre pas).
 - Suffixe `.exe` des règles et raccourcis réservés : selon le système.
 - Tests du moteur sur un bureau simulé (`tests/SplitScreen.Engine.Tests`) et intégration continue GitHub Actions.
 

@@ -1,8 +1,0 @@
-{
-  "uuid": "splitscreen@gulolab.fr",
-  "name": "SplitScreen",
-  "description": "Window zones for the SplitScreen application, which installs this extension. It shows the desktop state to SplitScreen, carries out its orders and draws its zones. It does nothing without SplitScreen running.",
-  "shell-version": ["50", "51"],
-  "url": "https://github.com/GuloLab/SplitScreen",
-  "version-name": "1"
-}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Test de bout en bout de SplitScreen sous KDE Plasma (Wayland) : l'exécutable réel, dans un KWin virtuel invisible.
+"""Test de bout en bout de Sector sous KDE Plasma (Wayland) : l'exécutable réel, dans un KWin virtuel invisible.
 
-    scripts/kwin-test.py <dossier ou exécutable SplitScreen> [--shots DOSSIER] [--part placement|glisser|ecrans|repos|arret]
+    scripts/kwin-test.py <dossier ou exécutable Sector> [--shots DOSSIER] [--part placement|glisser|ecrans|repos|arret]
 
 Paquets : kwin-wayland 6, xwayland, qt6-wayland, libkscreen-bin, konsole, dbus, python3-dbus, python3-gi ; kwin-common et un
 pilote OpenGL (même logiciel) pour --shots. Aucun effet sur le bureau : session, configuration et dossiers personnels sont
@@ -16,7 +16,7 @@ shots = args.pop(args.index("--shots") + 1) if "--shots" in args else None
 part = args.pop(args.index("--part") + 1) if "--part" in args else None
 args = [a for a in args if a not in ("--shots", "--part")]
 exe = os.path.abspath(args[0])
-exe = os.path.join(exe, "SplitScreen") if os.path.isdir(exe) else exe
+exe = os.path.join(exe, "Sector") if os.path.isdir(exe) else exe
 
 if not part:
     # Chaque partie a sa propre session : elles tournent ensemble.
@@ -26,7 +26,7 @@ if not part:
         print(f"── {n} ──\n{r.communicate()[0]}", flush=True)
     sys.exit(min(sum(r.returncode for r in runs), 100))
 
-home = tempfile.mkdtemp(prefix="splitscreen-test-")
+home = tempfile.mkdtemp(prefix="sector-test-")
 config = os.path.join(home, "config.json")
 logs = os.path.join(home, "logs")
 kwin_log = os.path.join(home, "kwin.log")
@@ -258,7 +258,7 @@ def shot(name):
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(bytes(rows), 1)) + chunk(b"IEND", b""))
 
 
-# ── SplitScreen ──
+# ── Sector ──
 
 GAP = 8
 
@@ -273,7 +273,7 @@ def zones(left, top, right, bottom):
 def write_config(**extra):
     with open(config, "w") as f:
         json.dump({"version": 2, "language": "fr", "gap": GAP, "defaultLayoutId": "grid2x2", "rules": [
-            {"process": "SplitScreen", "titleContains": "Avec règle", "action": "Zone", "monitor": 1, "zones": [3]}], **extra}, f)
+            {"process": "Sector", "titleContains": "Avec règle", "action": "Zone", "monitor": 1, "zones": [3]}], **extra}, f)
 
 
 def run(*extra): return spawn(exe, "--config", config, "--log-dir", logs, "--verbose", *extra, log=home + "/app.log")
@@ -308,7 +308,7 @@ def memory(p):
     return int(v["VmRSS"].split()[0]) // 1024, int(v["RssAnon"].split()[0]) // 1024
 
 
-def loaded(p): return bool(bus.call_blocking("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", (f"splitscreen-{p.pid}",)))
+def loaded(p): return bool(bus.call_blocking("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", (f"sector-{p.pid}",)))
 
 
 def screens(*settings):
@@ -506,13 +506,13 @@ def repos(kwin, app, a, b, left, right, Z, Y):
 
     # Fenêtre principale
     second = run("--ui")
-    ok, ms = wait(lambda: find("SplitScreen — "), 10)
+    ok, ms = wait(lambda: find("Sector — "), 10)
     check("relance : la fenêtre principale s'ouvre", bool(ok), f"{ms:.0f} ms, lancement compris")
     check("relance : une seule instance", second.wait(10) == 0)
     time.sleep(1)
     shot("principale")
     if ok:
-        on(find("SplitScreen — "), "w.closeWindow();")
+        on(find("Sector — "), "w.closeWindow();")
 
 
 def arret(kwin, app, a, b, left, right, Z, Y):
@@ -562,23 +562,23 @@ def arret(kwin, app, a, b, left, right, Z, Y):
     check("fin de session (SIGTERM) : arrêt propre", app.wait(10) == 0, f"code {app.returncode}")
     def kept():
         with open(home + "/kglobalshortcutsrc") as f:
-            ours = f.read().partition("[splitscreen]")[2].partition("\n[")[0].split("\n")
+            ours = f.read().partition("[sector]")[2].partition("\n[")[0].split("\n")
         return [line for line in ours if line and not line.startswith("_k_friendly_name")] + [f for f in os.listdir(home) if f.endswith(".qml")]
     wait(lambda: not kept(), 10)  # KDE écrit ce fichier avec retard
     check("aucun raccourci ni fichier laissé", not kept(), kept())
 
-    # KWin s'arrête net : SplitScreen aussi, sans rester en mémoire
+    # KWin s'arrête net : Sector aussi, sans rester en mémoire
     app, ok, _ = start_app()
     kwin.kill()
     ok, ms = wait(lambda: app.poll() is not None, 10)
-    check("arrêt brutal de KWin : SplitScreen s'arrête", ok, f"{ms:.0f} ms, code {app.returncode}")
+    check("arrêt brutal de KWin : Sector s'arrête", ok, f"{ms:.0f} ms, code {app.returncode}")
 
 
 PARTS = {"placement": placement, "glisser": glisser, "ecrans": ecrans, "repos": repos, "arret": arret}
 
 
 def session(part):
-    """Une session neuve, SplitScreen et deux fenêtres, puis la partie demandée."""
+    """Une session neuve, Sector et deux fenêtres, puis la partie demandée."""
     kwin = start_kwin()
     if not bus.name_has_owner("org.kde.KWin"):
         return check("KWin démarré", False, open(kwin_log).read()[-1500:])
@@ -595,7 +595,7 @@ def session(part):
     activate(a)
     PARTS[part](kwin, app, a, b, left, right, zones(*left), zones(*right))
     errors = [line for line in log_text().splitlines() if " ERR" in line or "Exception" in line]
-    errors += [line.strip() for line in open(kwin_log) if "splitscreen-" in line and ".qml" in line]
+    errors += [line.strip() for line in open(kwin_log) if "sector-" in line and ".qml" in line]
     check("journaux sans erreur", not errors, " | ".join(errors[:5]))
 
 
@@ -609,7 +609,7 @@ except Exception as e:
 finally:
     if failures or shots:
         for name, text in (("app", log_text() + (open(home + "/app.log").read() if os.path.exists(home + "/app.log") else "")), ("kwin", open(kwin_log).read() if os.path.exists(kwin_log) else "")):
-            with open(os.path.join(shots or tempfile.gettempdir(), f"splitscreen-kwin-{part}-{name}.log"), "w") as f:
+            with open(os.path.join(shots or tempfile.gettempdir(), f"sector-kwin-{part}-{name}.log"), "w") as f:
                 f.write(text)
             print("journal :", f.name)
             if failures:  # intégration continue : seule la sortie reste visible

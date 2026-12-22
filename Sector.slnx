@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sector.App/Sector.App.csproj" />
+    <Project Path="src/Sector.Core/Sector.Core.csproj" />
+    <Project Path="src/Sector.Desktop/Sector.Desktop.csproj" />
+    <Project Path="src/Sector.Engine/Sector.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sector.App.Tests/Sector.App.Tests.csproj" />
+    <Project Path="tests/Sector.Core.Tests/Sector.Core.Tests.csproj" />
+    <Project Path="tests/Sector.Engine.Tests/Sector.Engine.Tests.csproj" />
+  </Folder>
+</Solution>

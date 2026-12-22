@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Sector.Engine</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- « Sector » : assembly de l'application Windows (Sector.App) -->
+    <InternalsVisibleTo Include="Sector" />
+    <InternalsVisibleTo Include="Sector.Engine.Tests" />
+    <InternalsVisibleTo Include="Sector.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Sector.Core\Sector.Core.csproj" />
+  </ItemGroup>
+</Project>

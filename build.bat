@@ -1,20 +1,20 @@
 @echo off
-rem Ferme SplitScreen, compile + teste + publie (scripts\build.ps1), puis relance publish\SplitScreen.exe.
+rem Ferme Sector, compile + teste + publie (scripts\build.ps1), puis relance publish\Sector.exe.
 rem Les options sont transmises au script : build.bat -SkipTests   ou   build.bat -Smoke
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-set "EXE=%~dp0publish\SplitScreen.exe"
+set "EXE=%~dp0publish\Sector.exe"
 
 call :running || goto build
-echo Fermeture de SplitScreen...
+echo Fermeture de Sector...
 if exist "%EXE%" "%EXE%" --exit
 for /l %%i in (1,1,10) do (
     call :running || goto build
     ping -n 2 127.0.0.1 >nul
 )
 echo.
-echo SplitScreen tourne toujours (lancé en administrateur ?) : quittez-le depuis son icône, puis relancez build.bat.
+echo Sector tourne toujours (lancé en administrateur ?) : quittez-le depuis son icône, puis relancez build.bat.
 pause
 exit /b 1
 
@@ -28,11 +28,11 @@ if errorlevel 1 (
 )
 start "" "%EXE%"
 echo.
-echo SplitScreen relancé depuis publish\SplitScreen.exe.
+echo Sector relancé depuis publish\Sector.exe.
 timeout /t 5 >nul
 exit /b 0
 
-rem Code 0 si SplitScreen.exe est en cours d'exécution.
+rem Code 0 si Sector.exe est en cours d'exécution.
 :running
-tasklist /fi "imagename eq SplitScreen.exe" /nh 2>nul | find /i "SplitScreen.exe" >nul
+tasklist /fi "imagename eq Sector.exe" /nh 2>nul | find /i "Sector.exe" >nul
 exit /b %errorlevel%

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Compile, teste et publie SplitScreen en un exécutable autonome (win-x64, sans runtime .NET à installer).
+  Compile, teste et publie Sector en un exécutable autonome (win-x64, sans runtime .NET à installer).
 .PARAMETER SkipTests
   Ne pas lancer les tests unitaires.
 .PARAMETER Smoke
@@ -9,7 +9,7 @@
   Préparer une version à publier dans ce dossier, sans toucher à .\publish : le zip au nom attendu par la mise à jour
   automatique, et son empreinte. Refusé si la version, le journal ou le dépôt ne sont pas prêts.
 .EXAMPLE
-  .\scripts\build.ps1            # tests + publication dans .\publish\SplitScreen.exe
+  .\scripts\build.ps1            # tests + publication dans .\publish\Sector.exe
 #>
 param([switch]$SkipTests, [switch]$Smoke, [string]$Release)
 $ErrorActionPreference = 'Stop'
@@ -18,7 +18,7 @@ Push-Location $root
 try {
     $out = Join-Path $root 'publish'
     if ($Release) {
-        $versions = @(foreach ($p in 'App', 'Desktop') { ([xml](Get-Content "src/SplitScreen.$p/SplitScreen.$p.csproj")).SelectSingleNode('//Version').InnerText } ) | Select-Object -Unique
+        $versions = @(foreach ($p in 'App', 'Desktop') { ([xml](Get-Content "src/Sector.$p/Sector.$p.csproj")).SelectSingleNode('//Version').InnerText } ) | Select-Object -Unique
         if (@($versions).Count -ne 1) { throw "Versions différentes entre Windows et Linux : $versions" }
         $title = Get-Content CHANGELOG.md -Encoding UTF8 | Where-Object { $_ -like '## *' } | Select-Object -First 1
         if ($title -notlike "## $versions — *") { throw "CHANGELOG.md commence par « $title », pas par la version $versions" }
@@ -26,23 +26,23 @@ try {
         if (git status --porcelain --untracked-files=no) { throw 'Modifications non commitées : l''exécutable porte le numéro du commit' }
         $out = (New-Item -ItemType Directory -Force (Join-Path $Release 'app')).FullName
     }
-    elseif (Get-Process SplitScreen -ErrorAction SilentlyContinue) {
-        Write-Warning 'SplitScreen est en cours d''exécution : fermez-le (menu Quitter ou « SplitScreen.exe --exit ») avant de publier.'
+    elseif (Get-Process Sector -ErrorAction SilentlyContinue) {
+        Write-Warning 'Sector est en cours d''exécution : fermez-le (menu Quitter ou « Sector.exe --exit ») avant de publier.'
     }
     if (-not $SkipTests) {
         foreach ($projet in 'Core', 'Engine', 'App') {
-            dotnet test "tests/SplitScreen.$projet.Tests" -c Release --nologo -v q
+            dotnet test "tests/Sector.$projet.Tests" -c Release --nologo -v q
             if ($LASTEXITCODE -ne 0) { throw "Tests unitaires en échec ($projet)" }
         }
     }
-    dotnet publish src/SplitScreen.App -c Release -r win-x64 --self-contained true -o $out --nologo -v q `
+    dotnet publish src/Sector.App -c Release -r win-x64 --self-contained true -o $out --nologo -v q `
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
         -p:DebugType=none
     if ($LASTEXITCODE -ne 0) { throw 'Publication en échec' }
-    $exe = Join-Path $out 'SplitScreen.exe'
+    $exe = Join-Path $out 'Sector.exe'
     Write-Host ("Publié : {0} ({1:N1} Mo)" -f $exe, ((Get-Item $exe).Length / 1MB))
     if ($Release) {
-        $zip = Join-Path $Release "SplitScreen-$versions-win-x64-portable.zip" # nom exigé par Updates.PackageOf
+        $zip = Join-Path $Release "Sector-$versions-win-x64-portable.zip" # nom exigé par Updates.PackageOf
         Compress-Archive -Path $exe -DestinationPath $zip -Force
         Write-Host ("Zip : {0}`nVersion : {1}`nSHA256 : {2}" -f $zip, (Get-Item $exe).VersionInfo.ProductVersion, (Get-FileHash $zip -Algorithm SHA256).Hash)
     }

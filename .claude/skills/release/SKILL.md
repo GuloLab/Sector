@@ -1,16 +1,16 @@
 ---
 name: release
-description: Publier une nouvelle version de SplitScreen sur GitHub (numéro de version, journal, tests, zip, étiquette, release, contrôle de la mise à jour automatique). À utiliser quand l'utilisateur demande de publier, sortir ou préparer une version ou une release.
+description: Publier une nouvelle version de Sector sur GitHub (numéro de version, journal, tests, zip, étiquette, release, contrôle de la mise à jour automatique). À utiliser quand l'utilisateur demande de publier, sortir ou préparer une version ou une release.
 ---
 
-# Publier une version de SplitScreen
+# Publier une version de Sector
 
-La mise à jour automatique lit la dernière release de `GuloLab/SplitScreen`. Étiquette `v<version>`, zip nommé
-`SplitScreen-<version>-win-x64-portable.zip` et contenant le seul `SplitScreen.exe` : le moindre écart la casse pour tous
+La mise à jour automatique lit la dernière release de `GuloLab/Sector`. Étiquette `v<version>`, zip nommé
+`Sector-<version>-win-x64-portable.zip` et contenant le seul `Sector.exe` : le moindre écart la casse pour tous
 les utilisateurs. La version Linux n'est pas publiée, elle se construit depuis les sources.
 
 **Accord explicite requis** avant l'étape 4 (push) et avant l'étape 6 (publication). « Prépare la version » s'arrête à l'étape 3.
-Ne ferme pas et n'écrase pas `publish\SplitScreen.exe`, peut-être en cours d'utilisation.
+Ne ferme pas et n'écrase pas `publish\Sector.exe`, peut-être en cours d'utilisation.
 
 ## 1. État de départ
 - `git fetch`, branche `master` à jour, aucun fichier suivi modifié. Une autre session travaille parfois dans ce dossier :
@@ -19,7 +19,7 @@ Ne ferme pas et n'écrase pas `publish\SplitScreen.exe`, peut-être en cours d'u
 - Version : correctif `x.y.Z` si le journal n'a que des corrections, sinon `x.Y.0`. Propose-la si l'utilisateur ne l'a pas donnée.
 
 ## 2. Version et journal
-- `<Version>` dans `src/SplitScreen.App/SplitScreen.App.csproj` **et** `src/SplitScreen.Desktop/SplitScreen.Desktop.csproj`.
+- `<Version>` dans `src/Sector.App/Sector.App.csproj` **et** `src/Sector.Desktop/Sector.Desktop.csproj`.
 - `CHANGELOG.md` : `## Non publié` devient `## <version> — <AAAA-MM-JJ>`. Compare avec `git log v<précédente>..` : rien ne doit manquer.
 
 ## 3. Tests, puis commit « Version <version> »
@@ -31,8 +31,8 @@ régression : dis alors clairement que Windows n'a pas été testé sur un vrai 
 Dans Bash, pour que git utilise le compte GuloLab :
 ```bash
 git -c credential.helper= -c "credential.helper=!gh auth git-credential" push origin master
-gh run list -R GuloLab/SplitScreen --commit "$(git rev-parse HEAD)" --json databaseId -q '.[0].databaseId'   # vide : attendre quelques secondes
-gh run watch <id> -R GuloLab/SplitScreen --exit-status
+gh run list -R GuloLab/Sector --commit "$(git rev-parse HEAD)" --json databaseId -q '.[0].databaseId'   # vide : attendre quelques secondes
+gh run watch <id> -R GuloLab/Sector --exit-status
 ```
 Un échec arrête la publication.
 
@@ -41,23 +41,23 @@ Un échec arrête la publication.
 - `notes.md`, en français, pour les utilisateurs : les rubriques du journal sans « Interne », puis
 ```markdown
 ### Téléchargement
-SplitScreen-<version>-win-x64-portable.zip : décompresser et lancer SplitScreen.exe (Windows 11 x64, aucune installation ni runtime .NET requis).
+Sector-<version>-win-x64-portable.zip : décompresser et lancer Sector.exe (Windows 11 x64, aucune installation ni runtime .NET requis).
 SHA256 : <empreinte>
 ```
 
 ## 6. Publication (accord requis, en montrant les notes)
 D'abord en brouillon, invisible pour la mise à jour automatique ; publiée seulement si l'empreinte correspond.
 ```bash
-v=<version>; d=<dossier temporaire>; R=GuloLab/SplitScreen
-git tag -a "v$v" -m "SplitScreen $v"
+v=<version>; d=<dossier temporaire>; R=GuloLab/Sector
+git tag -a "v$v" -m "Sector $v"
 git -c credential.helper= -c "credential.helper=!gh auth git-credential" push origin "v$v"
-gh release create "v$v" "$d/SplitScreen-$v-win-x64-portable.zip" -R $R --draft --verify-tag --title "SplitScreen $v" --notes-file "$d/notes.md"
+gh release create "v$v" "$d/Sector-$v-win-x64-portable.zip" -R $R --draft --verify-tag --title "Sector $v" --notes-file "$d/notes.md"
 gh release view "v$v" -R $R --json assets -q '.assets[] | .name + " " + .digest'   # comparer au SHA256 de l'étape 5
 gh release edit "v$v" -R $R --draft=false --latest
 ```
 
 ## 7. Contrôle final
-`gh api repos/GuloLab/SplitScreen/releases/latest -q '.tag_name, .draft, .prerelease, (.assets[] | .name + " " + .digest)'` doit
+`gh api repos/GuloLab/Sector/releases/latest -q '.tag_name, .draft, .prerelease, (.assets[] | .name + " " + .digest)'` doit
 donner `v<version>`, `false`, `false`, le bon nom de zip et la bonne empreinte. Rends compte : adresse de la release, tests
 faits, tests non faits.
 

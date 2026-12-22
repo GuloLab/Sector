@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Test de bout en bout de SplitScreen sous Linux : l'exécutable réel, dans un serveur X invisible (Xvfb).
+"""Test de bout en bout de Sector sous Linux : l'exécutable réel, dans un serveur X invisible (Xvfb).
 
-    scripts/x11-test.py <dossier ou exécutable SplitScreen> [openbox|xfwm4|metacity|marco] [--shots DOSSIER]
+    scripts/x11-test.py <dossier ou exécutable Sector> [openbox|xfwm4|metacity|marco] [--shots DOSSIER]
 
 Paquets : xvfb, dbus, python3-xlib, x11-xserver-utils et le gestionnaire de fenêtres (openbox par défaut). Aucun effet sur le
 bureau : serveur X, configuration et dossiers personnels sont temporaires. Code de sortie : nombre d'échecs.
@@ -15,10 +15,10 @@ args = sys.argv[1:]
 shots = args.pop(args.index("--shots") + 1) if "--shots" in args else None
 args = [a for a in args if a != "--shots"]
 exe = os.path.abspath(args[0])
-exe = os.path.join(exe, "SplitScreen") if os.path.isdir(exe) else exe
+exe = os.path.join(exe, "Sector") if os.path.isdir(exe) else exe
 wm_name = args[1] if len(args) > 1 else "openbox"
 
-home = tempfile.mkdtemp(prefix="splitscreen-test-")
+home = tempfile.mkdtemp(prefix="sector-test-")
 config = os.path.join(home, "config.json")
 logs = os.path.join(home, "logs")
 started, failures = [], []
@@ -171,7 +171,7 @@ def shot(name):
         subprocess.run(["import", "-window", "root", os.path.join(shots, f"{wm_name}-{name}.png")], check=False)
 
 
-# ── SplitScreen ──
+# ── Sector ──
 
 GAP = 8
 
@@ -186,7 +186,7 @@ def zones(x0=0, y0=0, width=1920, height=1080):
 def write_config(**extra):
     with open(config, "w") as f:
         json.dump({"version": 2, "language": "fr", "gap": GAP, "defaultLayoutId": "grid2x2", "rules": [
-            {"process": "SplitScreen", "titleContains": "Avec règle", "action": "Zone", "monitor": 1, "zones": [3]}], **extra}, f)
+            {"process": "Sector", "titleContains": "Avec règle", "action": "Zone", "monitor": 1, "zones": [3]}], **extra}, f)
 
 
 def run(*extra): return spawn(exe, "--config", config, "--log-dir", logs, "--verbose", *extra)
@@ -375,13 +375,13 @@ def main():
     rss, private = memory(app)
     check("repos : moins de 0,5 % de processeur", cpu < 0.5, f"{cpu:.2f} %, mémoire {rss} Mo dont {private} Mo privés")
 
-    # Relancer SplitScreen ouvre la fenêtre principale de l'instance existante
+    # Relancer Sector ouvre la fenêtre principale de l'instance existante
     second = run("--ui")
-    ok, ms = wait(lambda: find("SplitScreen — "), 10)
+    ok, ms = wait(lambda: find("Sector — "), 10)
     check("relance : la fenêtre principale s'ouvre", bool(ok), f"{ms:.0f} ms, lancement compris")
     check("relance : une seule instance", second.wait(10) == 0)
     time.sleep(0.5)
-    main_window = find("SplitScreen — ")
+    main_window = find("Sector — ")
     if main_window:
         for n in range(6):
             activate(main_window)
@@ -391,11 +391,11 @@ def main():
         check("pages : toutes ouvertes", log_text().count(" : prête en") >= 6)
         rss, private = memory(app)
         send(main_window, "_NET_CLOSE_WINDOW")
-        wait(lambda: find("SplitScreen — ") is None)
+        wait(lambda: find("Sector — ") is None)
         time.sleep(1.5)
         print(f"       mémoire : {rss} Mo dont {private} Mo privés fenêtre ouverte, {'%d dont %d' % memory(app)} refermée")
 
-    check("démarrage de session, déjà lancé : pas de fenêtre", run("--startup").wait(10) == 0 and find("SplitScreen — ") is None)
+    check("démarrage de session, déjà lancé : pas de fenêtre", run("--startup").wait(10) == 0 and find("Sector — ") is None)
 
     # Arrêt propre, puis brutal : aucune fenêtre perdue
     activate(a)
@@ -438,7 +438,7 @@ except Exception as e:
     failures.append(str(e))
 finally:
     if failures or shots:
-        with open(os.path.join(shots or tempfile.gettempdir(), f"splitscreen-x11-{wm_name}.log"), "w") as f:
+        with open(os.path.join(shots or tempfile.gettempdir(), f"sector-x11-{wm_name}.log"), "w") as f:
             f.write(log_text())
         print("journal :", f.name)
     for p in reversed(started):

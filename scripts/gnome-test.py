@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Test de bout en bout de SplitScreen sous GNOME (Wayland) : l'exécutable réel, dans un GNOME Shell virtuel invisible.
+"""Test de bout en bout de Sector sous GNOME (Wayland) : l'exécutable réel, dans un GNOME Shell virtuel invisible.
 
-    scripts/gnome-test.py <dossier ou exécutable SplitScreen> [--shots DOSSIER] [--part placement|glisser|ecrans|repos|arret|installation]
+    scripts/gnome-test.py <dossier ou exécutable Sector> [--shots DOSSIER] [--part placement|glisser|ecrans|repos|arret|installation]
 
 Paquets : gnome-shell (50 ou plus), gnome-text-editor, xwayland, dbus, libglib2.0-bin, python3-dbus. Aucun effet sur le bureau :
 session, bus, configuration et dossiers personnels sont temporaires. Une extension propre au test lit l'état du shell et
@@ -15,9 +15,9 @@ shots = args.pop(args.index("--shots") + 1) if "--shots" in args else None
 part = args.pop(args.index("--part") + 1) if "--part" in args else None
 args = [a for a in args if a not in ("--shots", "--part")]
 exe = os.path.abspath(args[0])
-exe = os.path.join(exe, "SplitScreen") if os.path.isdir(exe) else exe
-source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "SplitScreen.Desktop", "Gnome")
-UUID = "splitscreen@gulolab.fr"
+exe = os.path.join(exe, "Sector") if os.path.isdir(exe) else exe
+source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "Sector.Desktop", "Gnome")
+UUID = "sector@gulolab.fr"
 
 if not part:
     # Chaque partie a sa propre session : elles tournent ensemble.
@@ -27,7 +27,7 @@ if not part:
         print(f"── {n} ──\n{r.communicate()[0]}", flush=True)
     sys.exit(min(sum(r.returncode for r in runs), 100))
 
-home = tempfile.mkdtemp(prefix="splitscreen-test-")
+home = tempfile.mkdtemp(prefix="sector-test-")
 os.chmod(home, 0o700)
 config = os.path.join(home, "config.json")
 logs = os.path.join(home, "logs")
@@ -150,7 +150,7 @@ def activate(win):
 
 
 def free(win, x, y, width, height):
-    """Fenêtre libre, à la souris : hors de toute zone pour SplitScreen."""
+    """Fenêtre libre, à la souris : hors de toute zone pour Sector."""
     ev(f"const w = win('{win}'); if (w.is_fullscreen()) w.unmake_fullscreen(); w.unmaximize(); w.move_resize_frame(true, {x}, {y}, {width}, {height})")
     wait(lambda: near(rect(win), (x, y, x + width, y + height)), 2)
     time.sleep(0.4)
@@ -226,7 +226,7 @@ def check_rect(name, win, want, limit=100.0, tol=2):
     check(name, bool(ok) and near(now, want, tol) and ms <= limit, f"{ms:.0f} ms, {now}, voulu {tuple(want)}")
 
 
-# ── SplitScreen ──
+# ── Sector ──
 
 GAP = 8
 
@@ -241,7 +241,7 @@ def zones(left, top, right, bottom):
 def write_config(**extra):
     with open(config, "w") as f:
         json.dump({"version": 2, "language": "fr", "gap": GAP, "defaultLayoutId": "grid2x2", "rules": [
-            {"process": "SplitScreen", "titleContains": "Avec règle", "action": "Zone", "monitor": 1, "zones": [3]}], **extra}, f)
+            {"process": "Sector", "titleContains": "Avec règle", "action": "Zone", "monitor": 1, "zones": [3]}], **extra}, f)
 
 
 def x11_env(): return dict(os.environ, DISPLAY=ev("return GLib.getenv('DISPLAY')"), XAUTHORITY=ev("return GLib.getenv('XAUTHORITY')"))
@@ -469,21 +469,21 @@ def repos(shell, app, a, b, W, Z, Y):
     ev(f"Main.extensionManager.enableExtension('{UUID}')")
     ok, ms = wait(connected, 3)
     time.sleep(0.8)
-    check("extension relancée : SplitScreen reprend", ok, f"{ms:.0f} ms")
+    check("extension relancée : Sector reprend", ok, f"{ms:.0f} ms")
     mod("1")
     check_rect("extension relancée : raccourcis repris", a, Z[0], limit=300)
 
     # Fenêtre principale
     second = run("--ui")
-    ok, ms = wait(lambda: find("SplitScreen — "), 10)
+    ok, ms = wait(lambda: find("Sector — "), 10)
     check("relance : la fenêtre principale s'ouvre", bool(ok), f"{ms:.0f} ms, lancement compris")
     check("relance : une seule instance", second.wait(10) == 0)
     time.sleep(1)
     shot("principale")
     if ok:
-        ev(f"win('{find('SplitScreen — ')}').delete(global.get_current_time())")
+        ev(f"win('{find('Sector — ')}').delete(global.get_current_time())")
 
-    # Repos : aucun réveil périodique, ni de SplitScreen ni de son extension (GNOME Shell comparé à lui-même sans SplitScreen)
+    # Repos : aucun réveil périodique, ni de Sector ni de son extension (GNOME Shell comparé à lui-même sans Sector)
     activate(a)
     mod("4")
     check_rect("raccourci avant le repos", a, Z[3])
@@ -496,7 +496,7 @@ def repos(shell, app, a, b, W, Z, Y):
     activate(b)
     base, = idle_cpu(shell)
     check(f"repos : moins de {IDLE} % de processeur", cpu < IDLE and scpu - base < IDLE,
-          f"{cpu:.2f} %, GNOME Shell {scpu:.2f} % ({base:.2f} % sans SplitScreen), mémoire {rss} Mo dont {private} Mo privés")
+          f"{cpu:.2f} %, GNOME Shell {scpu:.2f} % ({base:.2f} % sans Sector), mémoire {rss} Mo dont {private} Mo privés")
 
 
 def released(): return ev("const e = ext(); return !e._client && !e._overlay")
@@ -542,17 +542,17 @@ def arret(shell, app, a, b, W, Z, Y):
     run("--exit").wait(10)
     app.wait(10)
 
-    # GNOME Shell s'arrête net : SplitScreen aussi (Xwayland disparaît avec lui)
+    # GNOME Shell s'arrête net : Sector aussi (Xwayland disparaît avec lui)
     app, ok, _ = start_app()
     shell.kill()
     ok, ms = wait(lambda: app.poll() is not None, 10)
-    check("arrêt brutal de GNOME Shell : SplitScreen s'arrête", ok, f"{ms:.0f} ms, code {app.returncode}")
+    check("arrêt brutal de GNOME Shell : Sector s'arrête", ok, f"{ms:.0f} ms, code {app.returncode}")
 
 
 def dialog(text, keys):
-    """Répond à la boîte de dialogue de SplitScreen dont le texte n'est pas lisible ici : titre « SplitScreen »."""
-    win, ms = wait(lambda: find("SplitScreen") if any(w["title"] == "SplitScreen" for w in windows()) else None, 15)
-    win = next((w["id"] for w in windows() if w["title"] == "SplitScreen"), None)
+    """Répond à la boîte de dialogue de Sector dont le texte n'est pas lisible ici : titre « Sector »."""
+    win, ms = wait(lambda: find("Sector") if any(w["title"] == "Sector" for w in windows()) else None, 15)
+    win = next((w["id"] for w in windows() if w["title"] == "Sector"), None)
     check(f"boîte de dialogue : {text}", win is not None, f"{ms:.0f} ms")
     if win:
         activate(win)
@@ -567,7 +567,7 @@ def dialog(text, keys):
 def installation():
     """Extension absente, installée sur proposition, active à la session suivante ; puis désactivée, et réactivée."""
     def state(): return try_ev(f"return Main.extensionManager.lookup('{UUID}')?.state")
-    settings(["observer@splitscreen.test"])
+    settings(["observer@sector.test"])
     shell = start_shell()
     write_config()
     app = run()
@@ -577,9 +577,9 @@ def installation():
     check("installée dans les extensions de l'utilisateur", wait(same, 5)[0])
     def listed(): return subprocess.run(["gsettings", "get", "org.gnome.shell", "enabled-extensions"], capture_output=True, text=True).stdout.strip()
     wait(lambda: UUID in listed(), 5)  # inscrite juste après la copie des fichiers
-    check("inscrite parmi les extensions activées", UUID in listed() and "observer@splitscreen.test" in listed(), listed())
+    check("inscrite parmi les extensions activées", UUID in listed() and "observer@sector.test" in listed(), listed())
     dialog("fermer et rouvrir la session", [(KEYS["Return"],)])
-    check("SplitScreen attend la session suivante", app.wait(10) == 3, f"code {app.returncode}")
+    check("Sector attend la session suivante", app.wait(10) == 3, f"code {app.returncode}")
 
     # Session suivante
     shell.terminate()
@@ -596,7 +596,7 @@ def installation():
     run("--exit").wait(10)
     app.wait(10)
 
-    # Désactivée par l'utilisateur : SplitScreen propose de la réactiver, sans changer de session
+    # Désactivée par l'utilisateur : Sector propose de la réactiver, sans changer de session
     ev(f"Main.extensionManager.disableExtension('{UUID}')")
     wait(lambda: try_ev(f"return Main.extensionManager.lookup('{UUID}').state") == 2, 3)
     app = run()
@@ -609,7 +609,7 @@ def installation():
     run("--exit").wait(10)
     app.wait(10)
 
-    # Fichiers abîmés ou d'une autre version : GNOME met l'extension en erreur, SplitScreen propose de la remplacer
+    # Fichiers abîmés ou d'une autre version : GNOME met l'extension en erreur, Sector propose de la remplacer
     with open(os.path.join(extensions, UUID, "extension.js"), "w") as f:
         f.write('const e = new Error("abimee expres"); e.stack = ""; throw e;')  # sans pile : une seule ligne, ignorée à la fin
     shell.terminate()
@@ -620,26 +620,26 @@ def installation():
     dialog("proposer la mise à jour", [(SHIFT, KEYS["Tab"]), (KEYS["Return"],)])
     check("extension abîmée : remplacée", wait(same, 5)[0])
     dialog("rouvrir la session après la mise à jour", [(KEYS["Return"],)])
-    check("extension remplacée : SplitScreen attend la session suivante", app.wait(10) == 3, f"code {app.returncode}")
+    check("extension remplacée : Sector attend la session suivante", app.wait(10) == 3, f"code {app.returncode}")
 
 
 PARTS = {"placement": placement, "glisser": glisser, "ecrans": ecrans, "repos": repos, "arret": arret}
 
 
 def session(part):
-    """Une session neuve, SplitScreen et deux fenêtres, puis la partie demandée."""
+    """Une session neuve, Sector et deux fenêtres, puis la partie demandée."""
     global bus
     spawn("dbus-daemon", "--session", "--nofork", "--address=" + os.environ["DBUS_SESSION_BUS_ADDRESS"])
     # GNOME Shell refuse de démarrer sans bus système : un bus vide suffit
     spawn("dbus-daemon", "--session", "--nofork", "--address=" + os.environ["DBUS_SYSTEM_BUS_ADDRESS"])
     wait(lambda: os.path.exists(home + "/bus") and os.path.exists(home + "/system"))
     bus = dbus.bus.BusConnection(os.environ["DBUS_SESSION_BUS_ADDRESS"])
-    write_extension("observer@splitscreen.test", {"extension.js": OBSERVER, "metadata.json": json.dumps(
-        {"uuid": "observer@splitscreen.test", "name": "Test", "description": "Test", "shell-version": ["50", "51", "52"]})})
+    write_extension("observer@sector.test", {"extension.js": OBSERVER, "metadata.json": json.dumps(
+        {"uuid": "observer@sector.test", "name": "Test", "description": "Test", "shell-version": ["50", "51", "52"]})})
     if part == "installation":
         return installation()
     install_ours()
-    settings(["observer@splitscreen.test", UUID])
+    settings(["observer@sector.test", UUID])
     shell = start_shell()
     if try_ev("return 1") != 1:
         return check("GNOME Shell démarré", False, open(shell_log).read()[-1500:])
@@ -658,7 +658,7 @@ def session(part):
 try:
     session(part)
     errors = [line for line in log_text().splitlines() if " ERR" in line or "Exception" in line]
-    errors += [line.strip() for line in open(shell_log) if (UUID in line or "SplitScreen :" in line) and "abimee expres" not in line] if os.path.exists(shell_log) else []
+    errors += [line.strip() for line in open(shell_log) if (UUID in line or "Sector :" in line) and "abimee expres" not in line] if os.path.exists(shell_log) else []
     check("journaux sans erreur", not errors, " | ".join(errors[:5]))
 except Exception as e:
     import traceback
@@ -668,7 +668,7 @@ finally:
     if failures or shots:
         os.makedirs(shots or tempfile.gettempdir(), exist_ok=True)
         for name, text in (("app", log_text() + (open(home + "/app.log").read() if os.path.exists(home + "/app.log") else "")), ("shell", open(shell_log).read() if os.path.exists(shell_log) else "")):
-            with open(os.path.join(shots or tempfile.gettempdir(), f"splitscreen-gnome-{part}-{name}.log"), "w") as f:
+            with open(os.path.join(shots or tempfile.gettempdir(), f"sector-gnome-{part}-{name}.log"), "w") as f:
                 f.write(text)
             print("journal :", f.name)
             if failures:  # intégration continue : seule la sortie reste visible

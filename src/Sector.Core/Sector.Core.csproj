@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Sector.Core</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sector.Core.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Traductions de l'interface : texte français → traduction (voir Localization.cs) -->
+    <EmbeddedResource Include="i18n\*.json" LogicalName="Sector.Core.i18n.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

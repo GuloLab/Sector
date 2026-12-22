@@ -1,20 +1,20 @@
 ﻿<#
 .SYNOPSIS
-  Test de fumée de SplitScreen sur le bureau réel : agrandir dans la zone, bascules, déplacements, plein écran.
+  Test de fumée de Sector sur le bureau réel : agrandir dans la zone, bascules, déplacements, plein écran.
 .DESCRIPTION
-  Lance SplitScreen avec une configuration temporaire (2×2, marge 0) et une fenêtre de test, puis vérifie
+  Lance Sector avec une configuration temporaire (2×2, marge 0) et une fenêtre de test, puis vérifie
   les rectangles obtenus. Seule la fenêtre de test est manipulée. Durée ≈ 20 s. Ne pas toucher clavier/souris,
   sauf avec -Silent.
-  Prérequis : aucune instance de SplitScreen déjà lancée ; écran principal avec mise à l'échelle quelconque.
+  Prérequis : aucune instance de Sector déjà lancée ; écran principal avec mise à l'échelle quelconque.
 .PARAMETER Exe
-  Chemin de SplitScreen.exe (par défaut : build Release).
+  Chemin de Sector.exe (par défaut : build Release).
 .PARAMETER Silent
   Aucune frappe ni mouvement de souris simulés, et la fenêtre active ne change pas : le PC reste utilisable. Les
   raccourcis sont envoyés par message (WM_HOTKEY) et visent la fenêtre de test ; les processus ouverts sont ignorés par
   l'instance de test. Non couverts : l'arrivée réelle des touches et le glisser avec Maj (il lit la vraie souris).
 #>
 param(
-    [string]$Exe = (Join-Path $PSScriptRoot '..\src\SplitScreen.App\bin\Release\net10.0-windows\SplitScreen.exe'),
+    [string]$Exe = (Join-Path $PSScriptRoot '..\src\Sector.App\bin\Release\net10.0-windows\Sector.exe'),
     [switch]$Silent
 )
 $ErrorActionPreference = 'Stop'
@@ -93,8 +93,8 @@ function Check($name, [scriptblock]$cond, $expected, [scriptblock]$actual, [int]
 # Actions des touches utilisées, pour -Silent (identifiants lus dans le journal de l'instance de test)
 $actions = @{ 0x5A = 'ToggleZones'; 0x0D = 'ZoomWindow'; 0x27 = 'MoveRight'; 0x31 = 'SendToZone1'; 0x53 = 'SwapStart' }
 function Post-App([int]$msg, [IntPtr]$wParam) {
-    $mw = [SS]::FindWindow([NullString]::Value, 'SplitScreen.MessageWindow')
-    if (-not [SS]::PostMessage($mw, $msg, $wParam, [IntPtr]::Zero)) { throw 'Message refusé par SplitScreen' }
+    $mw = [SS]::FindWindow([NullString]::Value, 'Sector.MessageWindow')
+    if (-not [SS]::PostMessage($mw, $msg, $wParam, [IntPtr]::Zero)) { throw 'Message refusé par Sector' }
 }
 function Hotkey([UInt16[]]$keys) {
     if (-not $Silent) { [SS]::Chord(@([UInt16]0x11, [UInt16]0x12, [UInt16]0x5B) + $keys); return } # Ctrl+Alt+Win+…
@@ -117,17 +117,17 @@ function EnsureForeground($h) {
 
 if (-not (Test-Path $Exe)) { throw "Exécutable introuvable : $Exe (lancez d'abord scripts\build.ps1)" }
 $Exe = (Resolve-Path $Exe).Path
-$work = Join-Path ([IO.Path]::GetTempPath()) ("splitscreen-smoke-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$work = Join-Path ([IO.Path]::GetTempPath()) ("sector-smoke-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
 $cfg = Join-Path $work 'config.json'
 $config = @{ version = 2; gap = 0; defaultLayoutId = 'grid2x2'; maximizeMode = 'Native' }
 # L'utilisateur continue à travailler : l'instance de test ne doit toucher à aucune de ses fenêtres.
-if ($Silent) { $config.ignoredProcesses = @(Get-Process | Where-Object { $_.ProcessName -ne 'SplitScreen' } | ForEach-Object { $_.ProcessName + '.exe' } | Sort-Object -Unique) }
+if ($Silent) { $config.ignoredProcesses = @(Get-Process | Where-Object { $_.ProcessName -ne 'Sector' } | ForEach-Object { $_.ProcessName + '.exe' } | Sort-Object -Unique) }
 $config | ConvertTo-Json | Set-Content -Encoding UTF8 $cfg
 
 $app = Start-Process $Exe -ArgumentList @('--config', "`"$cfg`"", '--log-dir', "`"$work`"", '--verbose') -PassThru
 Start-Sleep -Milliseconds 1500
-if ($app.HasExited) { throw "SplitScreen s'est arrêté (code $($app.ExitCode)) : une instance tourne-t-elle déjà ?" }
+if ($app.HasExited) { throw "Sector s'est arrêté (code $($app.ExitCode)) : une instance tourne-t-elle déjà ?" }
 $title = 'SS-SMOKE-' + (Get-Random)
 $tw = Start-Process $Exe -ArgumentList (@('--test-window', $title) + $(if ($Silent) { '--no-activate' })) -PassThru
 $h = [IntPtr]::Zero
@@ -138,9 +138,9 @@ if ($h -eq [IntPtr]::Zero) { & $Exe --exit; if (-not $tw.HasExited) { $tw.Kill()
 try {
     if ($Silent) {
         $ids = @{}
-        $line = Select-String -Path (Join-Path $work 'splitscreen.log') -Encoding UTF8 -Pattern 'Identifiants des raccourcis : (.+)$' | Select-Object -Last 1
+        $line = Select-String -Path (Join-Path $work 'sector.log') -Encoding UTF8 -Pattern 'Identifiants des raccourcis : (.+)$' | Select-Object -Last 1
         foreach ($pair in $line.Matches[0].Groups[1].Value.Trim() -split ' ') { $n, $v = $pair -split '='; $ids[$n] = [int]$v }
-        Post-App ([SS]::RegisterWindowMessage('SplitScreen.CaptionTarget')) $h
+        Post-App ([SS]::RegisterWindowMessage('Sector.CaptionTarget')) $h
     }
     $mi = [SS]::Primary(); $wa = $mi.rcWork; $mb = $mi.rcMonitor
     $waW = $wa.R - $wa.L; $waH = $wa.B - $wa.T
@@ -262,8 +262,8 @@ finally {
 }
 
 $results | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
-$errors = Select-String -Path (Join-Path $work 'splitscreen.log') -Pattern ' ERR ' -SimpleMatch -ErrorAction SilentlyContinue
+$errors = Select-String -Path (Join-Path $work 'sector.log') -Pattern ' ERR ' -SimpleMatch -ErrorAction SilentlyContinue
 if ($errors) { Write-Host "Erreurs dans le journal :"; $errors | ForEach-Object { Write-Host $_.Line } }
-Write-Host "Journal : $(Join-Path $work 'splitscreen.log')"
+Write-Host "Journal : $(Join-Path $work 'sector.log')"
 $failed = @($results | Where-Object { -not $_.OK }).Count
 if ($failed -gt 0 -or $errors) { Write-Host "ÉCHEC : $failed test(s)"; exit 1 } else { Write-Host 'Tous les tests de fumée sont passés.'; exit 0 }

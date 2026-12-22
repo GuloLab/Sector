@@ -3,7 +3,7 @@
   Lance les tests Linux de l'intégration continue sur ce PC, dans WSL : X11 (openbox, xfwm4), KDE Plasma 6 et GNOME.
 .DESCRIPTION
   L'application réelle tourne dans des sessions graphiques invisibles : rien ne s'affiche et rien ne gêne le PC.
-  Prérequis : la distribution WSL « SplitScreen-L1 », qui contient des Ubuntu plus récents, installés par debootstrap :
+  Prérequis : la distribution WSL « Sector-L1 », qui contient des Ubuntu plus récents, installés par debootstrap :
   /opt/resolute (26.04 : X11, KWin 6, GNOME 50) et, facultatif, /opt/stonking (26.10 : GNOME 51). Pour les recréer :
   debootstrap --variant=minbase --components=main,universe resolute /opt/resolute http://archive.ubuntu.com/ubuntu
   puis, dedans, apt-get install avec les paquets de .github/workflows/ci.yml, plus python3 et libicu-dev.
@@ -17,16 +17,16 @@
 param(
     [ValidateSet('x11-openbox', 'x11-xfwm4', 'kwin', 'gnome', 'gnome51')]
     [string[]]$Only = @('x11-openbox', 'x11-xfwm4', 'kwin', 'gnome', 'gnome51'),
-    [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) ('splitscreen-linux-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)))
+    [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) ('sector-linux-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)))
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $env:WSL_UTF8 = '1'
-if ((wsl.exe -l -q) -notcontains 'SplitScreen-L1') { throw 'Distribution WSL « SplitScreen-L1 » absente (voir Get-Help).' }
+if ((wsl.exe -l -q) -notcontains 'Sector-L1') { throw 'Distribution WSL « Sector-L1 » absente (voir Get-Help).' }
 $null = New-Item -ItemType Directory -Force $Out
 $Out = (Resolve-Path $Out).ProviderPath
 # Autonome : les Ubuntu de test n'ont pas .NET.
-dotnet publish (Join-Path $root 'src/SplitScreen.Desktop') -c Release -r linux-x64 --self-contained true -o (Join-Path $Out 'app') --nologo -v q
+dotnet publish (Join-Path $root 'src/Sector.Desktop') -c Release -r linux-x64 --self-contained true -o (Join-Path $Out 'app') --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'Publication Linux en échec' }
 
 # Lancé par « unshare -m » : les montages disparaissent avec lui, même interrompu.
@@ -36,7 +36,7 @@ prepare() {
   [ -x $1/usr/bin/python3 ] || return 1
   mount -t proc proc $1/proc; mount -t sysfs sys $1/sys; mount --rbind /dev $1/dev
   mount -t tmpfs tmp $1/tmp; mkdir -p $1/mnt/repo; mount --bind "$repo" $1/mnt/repo
-  app=$(mktemp -d $1/opt/essai-XXXXXX); cp -r "$out/app/." $app; chmod +x $app/SplitScreen
+  app=$(mktemp -d $1/opt/essai-XXXXXX); cp -r "$out/app/." $app; chmod +x $app/Sector
 }
 launch() { # nom, système, script, arguments
   local name=$1 app=$2 in=$3; shift 3
@@ -58,8 +58,8 @@ wait
 '@
 $script = Join-Path $Out 'tests.sh'
 [IO.File]::WriteAllText($script, $bash.Replace("`r", ''))
-$linux = { param($path) (wsl.exe -d SplitScreen-L1 -- wslpath $path.Replace('\', '/')) }
-wsl.exe -d SplitScreen-L1 -u root -- unshare -m bash (& $linux $script) $root.Replace('\', '/') $Out.Replace('\', '/') @Only
+$linux = { param($path) (wsl.exe -d Sector-L1 -- wslpath $path.Replace('\', '/')) }
+wsl.exe -d Sector-L1 -u root -- unshare -m bash (& $linux $script) $root.Replace('\', '/') $Out.Replace('\', '/') @Only
 $ready = $LASTEXITCODE -eq 0
 Remove-Item (Join-Path $Out 'app') -Recurse -Force
 

@@ -3,7 +3,7 @@
   Vérifie « agrandir dans la zone » sur de vraies applications (Explorateur, Calculatrice UWP, Notepad, Terminal,
   Brave/Chrome/Edge), en mode silencieux : aucune frappe ni mouvement de souris simulés.
 .DESCRIPTION
-  Pour chaque mode demandé, lance SplitScreen (config temporaire 2×2, marge 0), ouvre chaque application, place sa
+  Pour chaque mode demandé, lance Sector (config temporaire 2×2, marge 0), ouvre chaque application, place sa
   fenêtre dans la zone 1 et vérifie :
   - mode Native : Agrandir → la partie visible couvre exactement la zone 1 ; Chromium : 2e Agrandir et F11 restent
     dans la zone ;
@@ -11,7 +11,7 @@
     clic → taille libre ; Agrandir natif → écran entier ; clic depuis l'écran entier → zone 1 ; Agrandir puis
     Restaurer → retour dans la zone.
   Agrandir/Restaurer passent par WM_SYSCOMMAND, le clic sur le bouton par des messages postés, et le bouton est
-  imposé à la fenêtre de test (message « SplitScreen.CaptionTarget ») : la fenêtre active de l'utilisateur ne change
+  imposé à la fenêtre de test (message « Sector.CaptionTarget ») : la fenêtre active de l'utilisateur ne change
   pas. Les applications lancées peuvent toutefois se mettre d'elles-mêmes au premier plan à leur ouverture.
   Seules les fenêtres créées par le script sont manipulées ; les navigateurs utilisent un profil temporaire.
 .PARAMETER Screen
@@ -20,7 +20,7 @@
   .\scripts\app-test.ps1 -Mode Button -Apps notepad.exe -Browsers brave
 #>
 param(
-    [string]$Exe = (Join-Path $PSScriptRoot '..\src\SplitScreen.App\bin\Release\net10.0-windows\SplitScreen.exe'),
+    [string]$Exe = (Join-Path $PSScriptRoot '..\src\Sector.App\bin\Release\net10.0-windows\Sector.exe'),
     [string[]]$Apps = @('explorer.exe', 'calc.exe', 'notepad.exe', 'wt.exe'),
     # Navigateurs Chromium testés avec un profil temporaire (la session de l'utilisateur n'est pas touchée)
     [string[]]$Browsers = @('brave', 'chrome', 'msedge'),
@@ -104,13 +104,13 @@ function Wait-Condition([scriptblock]$Cond, [int]$TimeoutMs = 2000) {
 }
 
 $WM_SYSCOMMAND = 0x0112; $SC_MAXIMIZE = 0xF030; $SC_RESTORE = 0xF120
-$captionMsg = [AT]::RegisterWindowMessage('SplitScreen.CaptionTarget')
+$captionMsg = [AT]::RegisterWindowMessage('Sector.CaptionTarget')
 function Set-CaptionTarget([IntPtr]$hwnd) {
-    $mw = [AT]::FindWindow([NullString]::Value, 'SplitScreen.MessageWindow')
+    $mw = [AT]::FindWindow([NullString]::Value, 'Sector.MessageWindow')
     [void][AT]::PostMessage($mw, $captionMsg, $hwnd, [IntPtr]::Zero)
 }
 function Get-CaptionButton {
-    $b = [AT]::FindWindow([NullString]::Value, 'SplitScreen.CaptionButton')
+    $b = [AT]::FindWindow([NullString]::Value, 'Sector.CaptionButton')
     if ($b -ne [IntPtr]::Zero -and [AT]::IsWindowVisible($b)) { return $b }
     return [IntPtr]::Zero
 }
@@ -146,7 +146,7 @@ function Get-NativeMinButton([IntPtr]$hwnd) {
 }
 
 $Exe = (Resolve-Path $Exe).Path
-$work = Join-Path ([IO.Path]::GetTempPath()) ('splitscreen-apps-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$work = Join-Path ([IO.Path]::GetTempPath()) ('sector-apps-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
 
 $wa = [AT]::WorkArea($Screen)
@@ -282,7 +282,7 @@ foreach ($m in $modes) {
     "{ `"version`": 2, `"gap`": 0, `"defaultLayoutId`": `"grid2x2`", `"maximizeMode`": `"$m`" }" | Set-Content -Encoding UTF8 $cfg
     $app = Start-Process $Exe -ArgumentList @('--config', "`"$cfg`"", '--log-dir', "`"$runDir`"", '--verbose') -PassThru
     Start-Sleep -Milliseconds 1500
-    if ($app.HasExited) { throw "SplitScreen ne démarre pas (instance déjà lancée ?)" }
+    if ($app.HasExited) { throw "Sector ne démarre pas (instance déjà lancée ?)" }
     $browserPids = @()
     try {
         foreach ($tgt in $targets) {

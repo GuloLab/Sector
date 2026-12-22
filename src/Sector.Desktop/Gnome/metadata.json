@@ -1,0 +1,8 @@
+{
+  "uuid": "sector@gulolab.fr",
+  "name": "Sector",
+  "description": "Window zones for the Sector application, which installs this extension. It shows the desktop state to Sector, carries out its orders and draws its zones. It does nothing without Sector running.",
+  "shell-version": ["50", "51"],
+  "url": "https://github.com/GuloLab/Sector",
+  "version-name": "1"
+}

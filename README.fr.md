@@ -1,19 +1,19 @@
-<p align="center"><img src="assets/logo.svg" width="96" height="96" alt="Logo SplitScreen"></p>
+<p align="center"><img src="assets/logo.svg" width="96" height="96" alt="Logo Sector"></p>
 
-<h1 align="center">SplitScreen</h1>
+<h1 align="center">Sector</h1>
 
 <p align="center"><b>Votre grand écran devient plusieurs écrans : chaque fenêtre agrandie reste dans sa case.</b><br>
 Pour Windows 11 (Linux, X11, KDE Plasma 6 ou GNOME : <a href="docs/configuration.md#linux">aperçu</a>). Gratuit, portable, rien à installer.<br>
 <a href="README.md">English</a> · <b>Français</b></p>
 
-<p align="center"><a href="https://github.com/GuloLab/SplitScreen/releases/latest"><b>Télécharger la dernière version</b></a></p>
+<p align="center"><a href="https://github.com/GuloLab/Sector/releases/latest"><b>Télécharger la dernière version</b></a></p>
 
-![La fenêtre SplitScreen : trois écrans découpés chacun en quatre zones numérotées](assets/screenshot-accueil.png)
+![La fenêtre Sector : trois écrans découpés chacun en quatre zones numérotées](assets/screenshot-accueil.png)
 
-## Pourquoi SplitScreen ?
+## Pourquoi Sector ?
 
 Sur un écran large, agrandir une fenêtre la fait déborder sur tout l'écran. On finit par tout redimensionner à la
-main, encore et encore. SplitScreen découpe chaque écran en **zones**, et une fenêtre agrandie ne remplit plus que
+main, encore et encore. Sector découpe chaque écran en **zones**, et une fenêtre agrandie ne remplit plus que
 la sienne.
 
 - Le navigateur à gauche, l'éditeur à droite : un clic sur Agrandir et chacun reste chez soi.
@@ -23,16 +23,16 @@ la sienne.
 
 ## Essayer en une minute
 
-1. [Téléchargez le zip](https://github.com/GuloLab/SplitScreen/releases/latest), décompressez-le où vous
-   voulez, puis lancez `SplitScreen.exe`.
-2. La fenêtre SplitScreen s'ouvre, et une icône apparaît près de l'horloge (dans la flèche ^ si elle est masquée).
-   Chaque écran est maintenant découpé en **4 zones**. Fermer la fenêtre n'arrête pas SplitScreen.
+1. [Téléchargez le zip](https://github.com/GuloLab/Sector/releases/latest), décompressez-le où vous
+   voulez, puis lancez `Sector.exe`.
+2. La fenêtre Sector s'ouvre, et une icône apparaît près de l'horloge (dans la flèche ^ si elle est masquée).
+   Chaque écran est maintenant découpé en **4 zones**. Fermer la fenêtre n'arrête pas Sector.
 3. Faites glisser une fenêtre en maintenant `Maj` : les zones s'affichent. Relâchez sur une zone : la fenêtre s'y
    place.
-4. La fenêtre SplitScreen permet de choisir un autre découpage et de tout régler ; double-cliquez sur l'icône pour la
+4. La fenêtre Sector permet de choisir un autre découpage et de tout régler ; double-cliquez sur l'icône pour la
    rouvrir.
 
-Pour le lancer à chaque démarrage : fenêtre SplitScreen → *Options* → *Démarrer SplitScreen avec Windows*. Il reste alors
+Pour le lancer à chaque démarrage : fenêtre Sector → *Options* → *Démarrer Sector avec Windows*. Il reste alors
 près de l'horloge ; pour qu'il ouvre aussi sa fenêtre, désactivez *Démarrer réduit dans la zone de notification*.
 
 ## Au quotidien
@@ -41,7 +41,7 @@ Les raccourcis utilisent tous **`Ctrl` + `Alt` + `Windows`** enfoncés ensemble,
 
 - **Placer une fenêtre à la souris** : glissez-la en maintenant `Maj`, relâchez sur une zone. Ajoutez `Ctrl`
   pendant le glisser pour l'étirer sur plusieurs zones.
-- **Agrandir dans la zone** : SplitScreen ajoute un bouton à gauche de *Réduire*. Un clic remplit la zone, un
+- **Agrandir dans la zone** : Sector ajoute un bouton à gauche de *Réduire*. Un clic remplit la zone, un
   second rend sa taille à la fenêtre. Le bouton *Agrandir* de Windows, lui, prend tout l'écran.
 - **Envoyer une fenêtre au clavier** : `Ctrl+Alt+Win` + une flèche (zone voisine, même sur l'écran d'à côté) ou
   un chiffre (zone n°).
@@ -53,7 +53,7 @@ Les raccourcis utilisent tous **`Ctrl` + `Alt` + `Windows`** enfoncés ensemble,
 
 ## Tous les raccourcis
 
-Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
+Ils se changent dans la fenêtre Sector, page *Raccourcis*.
 
 | Raccourci | Ce qu'il fait |
 |---|---|
@@ -73,28 +73,28 @@ Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
 - **Règles par application** : ouvrez toujours votre messagerie dans la zone 2, ou laissez une application
   tranquille.
 - **Espaces de travail** : enregistrez la place de toutes vos fenêtres et retrouvez-la d'un clic ou d'un raccourci.
-- **Fonds d'écran** : une image par écran, par zone, ou une seule étendue sur plusieurs écrans, avec cadrage, couleurs et
-  diaporama, ou l'image du jour de la NASA. Des profils peuvent suivre l'heure, le thème de Windows ou vos écrans. Le fond d'avant revient quand vous
-  désactivez la fonction.
+- **Fonds d'écran** (Windows) : une image par écran, par zone, ou une seule étendue sur plusieurs écrans, avec cadrage,
+  couleurs et diaporama, ou l'image du jour de la NASA. Des profils peuvent suivre l'heure, le thème de Windows ou vos
+  écrans. Le fond d'avant revient quand vous désactivez la fonction.
 - **Marge entre les zones** : réglable ; à 0, les fenêtres se touchent sans aucun trait.
 
 ## Bon à savoir
 
-- **Jeux en plein écran** : SplitScreen ne peut pas les contenir et les laisse tranquilles.
+- **Jeux en plein écran** : Sector ne peut pas les contenir et les laisse tranquilles.
 - **Applications lancées en administrateur** : Windows interdit de les déplacer. Activez *Options* → *Démarrer en
-  administrateur* si vous en utilisez souvent ; `SplitScreen.exe` doit alors être dans `C:\Program Files\SplitScreen`.
+  administrateur* si vous en utilisez souvent ; `Sector.exe` doit alors être dans `C:\Program Files\Sector`.
 - **Fenêtre trop grande pour sa zone** (taille minimale imposée par l'application) : elle est centrée dans la zone.
 - **Le bouton « Agrandir dans la zone » cache une icône** dans certaines applications (Discord, Steam, VS Code…) :
   clic droit sur le bouton → *Ne plus afficher ce bouton pour cette application*.
 - **Mises à jour** : *Options* → *Chercher une nouvelle version*. Rien n'est téléchargé ni installé sans votre clic ;
-  SplitScreen contrôle le fichier, se remplace, puis se rouvre avec vos réglages. Il peut aussi vérifier une fois par
+  Sector contrôle le fichier, se remplace, puis se rouvre avec vos réglages. Il peut aussi vérifier une fois par
   jour, au démarrage : c'est désactivé tant que vous ne l'activez pas. Les versions 1.4.1 et antérieures n'ont pas ce
   bouton : téléchargez la suivante à la main.
-- **Confidentialité** : ni compte, ni statistiques. SplitScreen ne se connecte qu'à GitHub, pour ces mises à
+- **Confidentialité** : ni compte, ni statistiques. Sector ne se connecte qu'à GitHub, pour ces mises à
   jour, et au site de l'image si vous choisissez un fond d'écran en ligne.
-- **Vos réglages** sont dans `%APPDATA%\SplitScreen`. Pour désinstaller : désactivez le démarrage avec Windows (et
-  en administrateur), quittez SplitScreen, puis supprimez le dossier du zip, `%APPDATA%\SplitScreen` et
-  `%LOCALAPPDATA%\SplitScreen`.
+- **Vos réglages** sont dans `%APPDATA%\Sector`. Pour désinstaller : désactivez le démarrage avec Windows (et
+  en administrateur), quittez Sector, puis supprimez le dossier du zip, `%APPDATA%\Sector` et
+  `%LOCALAPPDATA%\Sector`.
 
 ## Pour aller plus loin
 
@@ -106,13 +106,13 @@ Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
 ## Construire depuis les sources
 
 Prérequis : Windows 11 x64 et le SDK .NET 10. Double-cliquez sur `build.bat` : il teste, publie
-`publish\SplitScreen.exe` (exécutable autonome) puis le lance. `scripts\build.ps1` fait la même chose sans relancer.
+`publish\Sector.exe` (exécutable autonome) puis le lance. `scripts\build.ps1` fait la même chose sans relancer.
 
 ```
-src/SplitScreen.Core          logique pure (zones, dispositions, configuration), testée
-src/SplitScreen.Engine        moteur et commandes, sans dépendance à Windows
-src/SplitScreen.App           adaptateur Windows, fenêtres et interface (WinForms)
-src/SplitScreen.Desktop       adaptateurs Linux (X11, KWin, GNOME Shell) et interface (Avalonia)
+src/Sector.Core          logique pure (zones, dispositions, configuration), testée
+src/Sector.Engine        moteur et commandes, sans dépendance à Windows
+src/Sector.App           adaptateur Windows, fenêtres et interface (WinForms)
+src/Sector.Desktop       adaptateurs Linux (X11, KWin, GNOME Shell) et interface (Avalonia)
 tests/                        tests unitaires de Core, du moteur (bureau simulé) et de la composition des fonds
 scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, startup-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
@@ -120,8 +120,8 @@ scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test
 Sous Linux, avec le SDK .NET 10 :
 
 ```
-dotnet publish src/SplitScreen.Desktop -c Release -r linux-x64 --self-contained -o publish/linux
-./publish/linux/SplitScreen
+dotnet publish src/Sector.Desktop -c Release -r linux-x64 --self-contained -o publish/linux
+./publish/linux/Sector
 ```
 
 `python3 scripts/x11-test.py publish/linux openbox` teste cette version dans un serveur X invisible (paquets `xvfb`, `dbus`,
@@ -136,7 +136,7 @@ activer dans les fonctionnalités de Windows) : vous pouvez continuer à travail
 
 ## Assistance
 
-Une question, un problème ? Écrivez à [splitscreen@gulolab.fr](mailto:splitscreen@gulolab.fr).
+Une question, un problème ? Écrivez à [sector@gulolab.fr](mailto:sector@gulolab.fr).
 
 ## Licence
 

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="Sector — Virtual screens and window zones for Windows 11 and Linux">
+  <defs>
+    <radialGradient id="glow" cx="28%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#14B8A6" stop-opacity="0.16"/>
+      <stop offset="55%" stop-color="#0F766E" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#111315" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="84%" cy="52%" r="40%">
+      <stop offset="0%" stop-color="#0F766E" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#111315" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="640" fill="#111315"/>
+  <rect width="1280" height="640" fill="url(#glow)"/>
+  <rect width="1280" height="640" fill="url(#glowRight)"/>
+
+  <!-- Subtle ultrawide zones wireframe on the right -->
+  <g transform="translate(836, 178)">
+    <!-- Outer monitor frame hint -->
+    <rect x="-12" y="-12" width="408" height="278" rx="18" fill="none" stroke="#1E242B" stroke-width="1.5"/>
+    <!-- Zone 1 (highlighted primary zone) -->
+    <rect x="0" y="0" width="196" height="254" rx="10" fill="#0F766E" fill-opacity="0.16" stroke="#14B8A6" stroke-opacity="0.45" stroke-width="1.5"/>
+    <text x="16" y="28" fill="#2DD4BF" fill-opacity="0.7" font-family="'IBM Plex Mono', 'Cascadia Mono', ui-monospace, monospace" font-size="13" font-weight="600">01</text>
+    <!-- Zone 2 -->
+    <rect x="208" y="0" width="176" height="121" rx="10" fill="#171B20" fill-opacity="0.75" stroke="#1E242B" stroke-width="1.5"/>
+    <text x="224" y="28" fill="#64748B" font-family="'IBM Plex Mono', 'Cascadia Mono', ui-monospace, monospace" font-size="13" font-weight="600">02</text>
+    <!-- Zone 3 -->
+    <rect x="208" y="133" width="82" height="121" rx="10" fill="#171B20" fill-opacity="0.75" stroke="#1E242B" stroke-width="1.5"/>
+    <text x="222" y="160" fill="#64748B" font-family="'IBM Plex Mono', 'Cascadia Mono', ui-monospace, monospace" font-size="13" font-weight="600">03</text>
+    <!-- Zone 4 -->
+    <rect x="302" y="133" width="82" height="121" rx="10" fill="#171B20" fill-opacity="0.75" stroke="#1E242B" stroke-width="1.5"/>
+    <text x="316" y="160" fill="#64748B" font-family="'IBM Plex Mono', 'Cascadia Mono', ui-monospace, monospace" font-size="13" font-weight="600">04</text>
+  </g>
+
+  <!-- Subtle top & bottom hairline -->
+  <line x1="0" y1="0" x2="1280" y2="0" stroke="#1E242B" stroke-width="2"/>
+  <rect x="96" y="548" width="44" height="4" rx="2" fill="#14B8A6"/>
+  <text x="154" y="555" fill="#8E8E93" font-family="'IBM Plex Mono', 'Cascadia Mono', ui-monospace, monospace" font-size="15" font-weight="500" letter-spacing="0.06em">GULOLAB · GPL V3</text>
+
+  <!-- S-Interlock mark -->
+  <g transform="translate(88, 212) scale(3.2)">
+    <path d="M 18 6 L 52 6 A 4 4 0 0 1 56 10 L 56 14 A 4 4 0 0 1 52 18 L 22 18 A 2 2 0 0 0 20 20 L 20 24 A 2 2 0 0 0 22 26 L 26 26 A 2 2 0 0 1 28 28 L 28 36 A 2 2 0 0 1 26 38 L 18 38 A 10 10 0 0 1 8 28 L 8 16 A 10 10 0 0 1 18 6 Z" fill="#0F766E"/>
+    <path d="M 46 58 L 12 58 A 4 4 0 0 1 8 54 L 8 50 A 4 4 0 0 1 12 46 L 42 46 A 2 2 0 0 0 44 44 L 44 40 A 2 2 0 0 0 42 38 L 38 38 A 2 2 0 0 1 36 36 L 36 28 A 2 2 0 0 1 38 26 L 46 26 A 10 10 0 0 1 56 36 L 56 48 A 10 10 0 0 1 46 58 Z" fill="#14B8A6"/>
+  </g>
+
+  <!-- Typography -->
+  <text x="328" y="302" fill="#F8FAFC" font-family="'Space Grotesk', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif" font-size="112" font-weight="700" letter-spacing="-0.035em">Sector</text>
+  <text x="332" y="362" fill="#CBD5E1" font-family="'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif" font-size="30" font-weight="500">Virtual screens &amp; window zones</text>
+
+  <!-- Meta pill -->
+  <g transform="translate(332, 398)">
+    <rect x="0" y="0" width="490" height="44" rx="22" fill="#161B20" stroke="#1E242B" stroke-width="1.5"/>
+    <circle cx="24" cy="22" r="5" fill="#14B8A6"/>
+    <text x="40" y="28" fill="#E2E8F0" font-family="'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif" font-size="18" font-weight="500">Windows 11 &amp; Linux · Free · Open Source · Portable</text>
+  </g>
+</svg>

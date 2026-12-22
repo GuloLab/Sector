@@ -1,16 +1,16 @@
-# Architecture — SplitScreen
+# Architecture — Sector
 
 ## Modules
 
 | Projet | Rôle | Dépendances |
 |---|---|---|
-| `src/SplitScreen.Core` | Cœur pur : géométrie, dispositions, calcul des zones en pixels, voisinage directionnel, affectation fenêtre→zone, état de bascule/zoom, raccourcis (analyse), configuration JSON + migration. | aucune (net10.0) |
-| `src/SplitScreen.Engine` | Moteur (`ZoneEngine`), raccourcis (`HotkeyManager`), commandes (`AppCommands`), journal, contrats `IPlatform` et `IAppHost`. | Core (net10.0) |
-| `src/SplitScreen.App` | Adaptateur Windows (`Native/WindowsPlatform`, P/Invoke `DllImport` écrits à la main), superpositions, icône de notification, éditeur, fenêtre principale. | Core, Engine, WinForms |
-| `src/SplitScreen.Desktop` | Application Linux : adaptateurs X11 (`X11/X11Platform`, P/Invoke écrits à la main), KDE (`KWin/KWinPlatform`) et GNOME (`Gnome/GnomePlatform`), icône, superpositions, éditeur et fenêtre principale en Avalonia. | Core, Engine, Avalonia 12 |
-| `tests/SplitScreen.Core.Tests` | Tests unitaires xUnit du cœur. | Core |
-| `tests/SplitScreen.Engine.Tests` | Scénarios du moteur et des fonds d'écran sur un bureau simulé (`FakePlatform`), déplacements immédiats et différés. | Engine |
-| `tests/SplitScreen.App.Tests` | Composition des fonds d'écran (GDI+, WIC), vers des fichiers temporaires. Windows seulement. | App |
+| `src/Sector.Core` | Cœur pur : géométrie, dispositions, calcul des zones en pixels, voisinage directionnel, affectation fenêtre→zone, état de bascule/zoom, raccourcis (analyse), configuration JSON + migration. | aucune (net10.0) |
+| `src/Sector.Engine` | Moteur (`ZoneEngine`), raccourcis (`HotkeyManager`), commandes (`AppCommands`), journal, contrats `IPlatform` et `IAppHost`. | Core (net10.0) |
+| `src/Sector.App` | Adaptateur Windows (`Native/WindowsPlatform`, P/Invoke `DllImport` écrits à la main), superpositions, icône de notification, éditeur, fenêtre principale. | Core, Engine, WinForms |
+| `src/Sector.Desktop` | Application Linux : adaptateurs X11 (`X11/X11Platform`, P/Invoke écrits à la main), KDE (`KWin/KWinPlatform`) et GNOME (`Gnome/GnomePlatform`), icône, superpositions, éditeur et fenêtre principale en Avalonia. | Core, Engine, Avalonia 12 |
+| `tests/Sector.Core.Tests` | Tests unitaires xUnit du cœur. | Core |
+| `tests/Sector.Engine.Tests` | Scénarios du moteur et des fonds d'écran sur un bureau simulé (`FakePlatform`), déplacements immédiats et différés. | Engine |
+| `tests/Sector.App.Tests` | Composition des fonds d'écran (GDI+, WIC), vers des fichiers temporaires. Windows seulement. | App |
 
 ## Plateforme
 
@@ -30,7 +30,7 @@
 - L'instance unique reste dans chaque application, le moteur n'en a pas besoin : `FindWindow` et `PostMessage` sous
   Windows (`MessageWindow`), fichier verrouillé et canal nommé .NET sous Linux (`SingleInstance`), une instance par écran X.
 
-## Adaptateur X11 (`SplitScreen.Desktop`)
+## Adaptateur X11 (`Sector.Desktop`)
 
 - **Une connexion, aucun sondage** : le descripteur de la connexion X réveille l'application. Les événements viennent de la
   racine (`_NET_CLIENT_LIST_STACKING`, `_NET_ACTIVE_WINDOW`, XRandR, zone de travail) et de chaque fenêtre gérée.
@@ -42,10 +42,10 @@
   bruts), du pointeur qui bouge et de la fenêtre qui change de place ou de taille.
 - **Raccourcis** : `XGrabKey` sur quatre variantes (Verr Num, Verr Maj). `config.json` garde la forme `Ctrl+Alt+Win` ; seul
   l'affichage dit « Super » (`Host.WinKey`).
-- **Écran débranché** : le gestionnaire déplace les fenêtres avant que SplitScreen connaisse les nouveaux écrans.
+- **Écran débranché** : le gestionnaire déplace les fenêtres avant que Sector connaisse les nouveaux écrans.
   `ZoneEngine.IsDisplaced` évite de prendre ce déplacement pour un geste de l'utilisateur ; la fenêtre garde sa zone.
 - **Superpositions** : fenêtres Avalonia hors gestionnaire (*override-redirect*), transparentes aux clics (XShape), sans focus.
-- **Arrêt brutal** : rien à réparer, une fenêtre placée par SplitScreen est une fenêtre normale.
+- **Arrêt brutal** : rien à réparer, une fenêtre placée par Sector est une fenêtre normale.
 
 ## Adaptateurs Wayland : base commune `ScriptPlatform`
 
@@ -54,12 +54,12 @@ exécute les ordres, décrit le bureau après chaque changement (même format JS
 sans aucune règle de zone. `ScriptPlatform` tient la copie du bureau, la traduit en événements du moteur et produit les ordres ;
 chaque bureau n'apporte que le transport, les raccourcis, les modificateurs et ses capacités (`Features`).
 
-## Adaptateur KWin (`SplitScreen.Desktop/KWin`, KDE Plasma 6 sous Wayland)
+## Adaptateur KWin (`Sector.Desktop/KWin`, KDE Plasma 6 sous Wayland)
 
-`KWinPlatform` fait charger à KWin `splitscreen.qml`, un script sans règle de zone.
+`KWinPlatform` fait charger à KWin `sector.qml`, un script sans règle de zone.
 
 ```
-moteur ─ IPlatform ─ KWinPlatform ══ D-Bus de session ══ splitscreen.qml (dans KWin)
+moteur ─ IPlatform ─ KWinPlatform ══ D-Bus de session ══ sector.qml (dans KWin)
                          │   ordres : réponse à « Next », qui attend (vide toutes les 20 s)
                          │   état : appel « State », un lot après chaque changement
                          ├─ GlobalShortcuts ── kglobalaccel (raccourcis)
@@ -76,34 +76,34 @@ moteur ─ IPlatform ─ KWinPlatform ══ D-Bus de session ══ splitscreen
 - **Sécurité** : le script ne connaît que le nom D-Bus unique de l'application, et l'application n'accepte que les appels du
   processus qui possède `org.kde.KWin`. Aucun nom public à usurper.
 - **Raccourcis** : demandés à kglobalaccel par l'application et non par le script, car KDE mémorise la touche d'un script et
-  ignorerait ensuite celle choisie dans SplitScreen. KDE raisonne en caractères : sur un clavier AZERTY, `Mod+1` est donc
+  ignorerait ensuite celle choisie dans Sector. KDE raisonne en caractères : sur un clavier AZERTY, `Mod+1` est donc
   enregistré deux fois, avec `1` et `&`. La disposition du clavier vient de libxkbcommon.
 - **Glisser** : KWin annonce le début et la fin. Les touches viennent du protocole `org_kde_kwin_keystate` ; une touche compte encore
   100 ms après son relâchement, car l'ordre d'arrivée entre Wayland et D-Bus n'est pas garanti.
-- **Tuiles de KWin** : elles utilisent aussi Maj+glisser, et s'appliquent parfois après l'ordre de SplitScreen. `put` sort la
+- **Tuiles de KWin** : elles utilisent aussi Maj+glisser, et s'appliquent parfois après l'ordre de Sector. `put` sort la
   fenêtre de la tuile et répète l'ordre ; l'aperçu de KWin est masqué pendant le glisser.
 - **Agrandi et plein écran** : KWin garde ces états quand la taille change, d'où `MoveMaximized` et `FullscreenInZone`.
 - **Unités** : KWin compte en unités logiques ; `Dpi` vaut 96.
 - **Superpositions** : fenêtres QML dessinées par le script, transparentes aux clics. Une fenêtre Avalonia passerait par
   Xwayland, sans position fiable entre des écrans d'échelles différentes.
-- **Redémarrage de KWin** : Xwayland s'arrête avec lui, donc l'interface Avalonia et SplitScreen aussi.
+- **Redémarrage de KWin** : Xwayland s'arrête avec lui, donc l'interface Avalonia et Sector aussi.
 
-## Adaptateur GNOME (`SplitScreen.Desktop/Gnome`, GNOME 50 et 51 sous Wayland)
+## Adaptateur GNOME (`Sector.Desktop/Gnome`, GNOME 50 et 51 sous Wayland)
 
-GNOME Shell ne charge pas de script à la volée : il faut une extension, `splitscreen@gulolab.fr` (`extension.js`, format ESM,
+GNOME Shell ne charge pas de script à la volée : il faut une extension, `sector@gulolab.fr` (`extension.js`, format ESM,
 sans règle de zone), livrée dans l'exécutable.
 
 ```
 moteur ─ IPlatform ─ GnomePlatform ══ D-Bus de session ══ extension.js (dans GNOME Shell)
-                         │   ordres : appel « Run » de /fr/gulolab/SplitScreen
-                         │   état : appel « State » en retour, vers le seul détenteur du nom fr.gulolab.SplitScreen
+                         │   ordres : appel « Run » de /fr/gulolab/Sector
+                         │   état : appel « State » en retour, vers le seul détenteur du nom fr.gulolab.Sector
                          └─ raccourcis : « Grab » / « Ungrab » (grab_accelerator de Mutter)
 ```
 
-- **Installation** : au démarrage, `Hello` donne la version de l'extension en marche. Absente ou ancienne, SplitScreen propose de
+- **Installation** : au démarrage, `Hello` donne la version de l'extension en marche. Absente ou ancienne, Sector propose de
   la copier dans `~/.local/share/gnome-shell/extensions` et l'inscrit dans `enabled-extensions` : GNOME ne lit une nouvelle
-  extension qu'à l'ouverture de session. Désactivée, SplitScreen propose de la réactiver (`EnableExtension`), sans nouvelle session.
-- **Lien** : l'extension suit le nom D-Bus `fr.gulolab.SplitScreen`, pris par l'application. Dès qu'il apparaît, elle décrit tout le
+  extension qu'à l'ouverture de session. Désactivée, Sector propose de la réactiver (`EnableExtension`), sans nouvelle session.
+- **Lien** : l'extension suit le nom D-Bus `fr.gulolab.Sector`, pris par l'application. Dès qu'il apparaît, elle décrit tout le
   bureau ; dès qu'il disparaît (arrêt propre ou brutal), elle efface les superpositions et lâche les raccourcis. Elle n'accepte
   d'ordre que de ce détenteur, et l'application n'accepte d'état que du processus qui possède `org.gnome.Shell`.
 - **Verrouillage de l'écran** : GNOME désactive les extensions, puis les réactive. L'extension retrouve le nom et renvoie la liste
@@ -114,7 +114,7 @@ moteur ─ IPlatform ─ GnomePlatform ══ D-Bus de session ══ extension.
 - **Agrandi et plein écran** : Mutter refuse de changer la taille d'une fenêtre agrandie ou en plein écran. Comme sous X11,
   `NativeMaximizeInZone` seul : « agrandir dans la zone » donne une fenêtre normale à la taille de la zone.
 - **Superpositions** : widgets St ajoutés à `Main.layoutManager.uiGroup`, non réactifs ; refaits à chaque changement.
-- **Arrêt de GNOME Shell** : Xwayland s'arrête avec lui, donc SplitScreen aussi.
+- **Arrêt de GNOME Shell** : Xwayland s'arrête avec lui, donc Sector aussi.
 
 Une autre session Wayland (Sway…) affiche un message et s'arrête.
 
@@ -162,16 +162,19 @@ ZoneEngine.StateChanged ──► TrayController (icône pause) + MainForm ─(m
   travail, Fonds d'écran (`UI/WallpaperPage.cs`, si la plateforme a `Wallpaper`), Options. Construites à la première visite (mise en page suspendue : ≤ 20 ms), rechargées à chaque
   `StateChanged` ; un drapeau `Loading` empêche les contrôles de réécrire la configuration pendant le rechargement.
 - **Cycle de vie** : une seule `MainForm`, libérée à la fermeture (rien ne tourne quand elle est fermée) ;
-  taille, position et page dans `ui-state.json`. Relancer l'exe poste `SplitScreen.Open` à l'instance existante
+  taille, position et page dans `ui-state.json`. Relancer l'exe poste `Sector.Open` à l'instance existante
   (`AllowSetForegroundWindow` pour qu'elle puisse passer au premier plan).
+- **Ouverture au lancement** (`Startup.OpensWindow`, Core) : la fenêtre s'ouvre, sauf si l'argument `--startup` est présent et
+  `startMinimized` vrai, ou avec `--editor` ou `--config` seuls. Clé `Run`, tâche planifiée et fichier `autostart` de Linux
+  passent cet argument ; ceux d'une version antérieure sont complétés au lancement.
 - **Capture de raccourci** (`HotkeyBox`) : les touches sont prises avant la navigation (`PreProcessMessage`),
-  les raccourcis de SplitScreen sont désenregistrés pendant la capture puis réenregistrés.
+  les raccourcis de Sector sont désenregistrés pendant la capture puis réenregistrés.
 - **Logique pure dans Core** (`UiLogic.cs`, `MainPages.cs`, `ScreenLogic.cs`, `LayoutDraft.cs`) : libellés, capture,
   conflits, validation des règles, opérations sur les dispositions et espaces, mise à l'échelle des aperçus, état de la
   fenêtre, pages et entrées de recherche, opérations de l'éditeur. Partagée par les deux interfaces.
-- **Version Avalonia** (`SplitScreen.Desktop/UI`) : mêmes pages, mêmes textes, mêmes `AppCommands`. Rendu logiciel, car
+- **Version Avalonia** (`Sector.Desktop/UI`) : mêmes pages, mêmes textes, mêmes `AppCommands`. Rendu logiciel, car
   l'interface est statique et les pilotes OpenGL coûteraient des dizaines de Mo.
-- **Thème** (`UI/Widgets.cs`) : `Application.SetColorMode(System)` (`SPLITSCREEN_THEME=light|dark` l'impose pour
+- **Thème** (`UI/Widgets.cs`) : `Application.SetColorMode(System)` (`SECTOR_THEME=light|dark` l'impose pour
   les tests). `Theme` est le système de design : jetons de couleur clair/sombre, accent Windows (`AccentPalette`,
   repli bleu si contraste < 4,5:1), polices Segoe UI Variable / Segoe Fluent Icons, rayons. Contrôles dessinés
   (`FluentButton`, `ToggleSwitch`, `CardPanel`, `SettingRow`, `FieldFrame`, `InfoBar`…) dérivés de `Control`, car
@@ -203,9 +206,9 @@ StateChanged (pause, disposition, configuration) ──────────�
 - **Superposition** : `WS_EX_NOACTIVATE` + `MA_NOACTIVATE` (la cible reste active), `HWND_TOPMOST` tant que la cible
   est au premier plan, cachée sinon. Couleur de fond prélevée à l'écran juste à gauche du bouton (`GetPixel`),
   reprélevée 3 fois en 1,2 s après apparition ou déplacement (fondu d'ouverture, teinte inactive, Mica).
-- **Tests silencieux** : le message enregistré `SplitScreen.CaptionTarget` (wParam = fenêtre, 0 = premier plan)
-  impose la cible du bouton et des raccourcis sans voler le focus (accepté seulement si SplitScreen est lancé avec `--verbose`, comme
-  par `app-test.ps1` et `smoke-test.ps1 -Silent`) ; le bouton porte le titre `SplitScreen.CaptionButton`.
+- **Tests silencieux** : le message enregistré `Sector.CaptionTarget` (wParam = fenêtre, 0 = premier plan)
+  impose la cible du bouton et des raccourcis sans voler le focus (accepté seulement si Sector est lancé avec `--verbose`, comme
+  par `app-test.ps1` et `smoke-test.ps1 -Silent`) ; le bouton porte le titre `Sector.CaptionButton`.
 
 ## Fonds d'écran
 
@@ -214,7 +217,7 @@ AppCommands.EditWallpaper ─► StateChanged ─┐            ┌─► Compos
 écrans, configuration rechargée ───────────┤            │
 échéance du diaporama, plage horaire ──────┼─► WallpaperService ─► SetBackground / RestoreBackground (DesktopWallpaper)
 ConditionsChanged (thème, veille, batterie)┘            └─► wallpaper-state.json (fond d'origine, images posées, diaporamas)
-Registre HKCU\Control Panel\Desktop ─► BackgroundChanged ─► changé hors de SplitScreen ? il n'y touche plus
+Registre HKCU\Control Panel\Desktop ─► BackgroundChanged ─► changé hors de Sector ? il n'y touche plus
 ```
 
 - **Calcul dans Core** (`Wallpaper.cs`) : une *surface* est une image sur un écran, étendue sur plusieurs, ou sur tous ceux
@@ -233,13 +236,13 @@ Registre HKCU\Control Panel\Desktop ─► BackgroundChanged ─► changé hors
 - **Windows dans App** : `DesktopWallpaper` (COM `IDesktopWallpaper`), `WallpaperComposer` (GDI+), `WicImage` (WIC, pour les
   formats que GDI+ ne lit pas).
 - **Fond d'origine** : lu et écrit sur disque, images copiées, avant toute modification. Désactiver le rétablit, sauf si
-  l'utilisateur en a choisi un autre dans Windows entre-temps. Quitter SplitScreen laisse le fond en place.
+  l'utilisateur en a choisi un autre dans Windows entre-temps. Quitter Sector laisse le fond en place.
 - **Un seul fond pour tous les bureaux virtuels** : l'API publique ne permet pas mieux.
 
 Décisions :
 
 - **PNG, un par écran, à sa taille exacte** : seul format affiché sans perte. Un nom neuf à chaque fois.
-- **Pas d'interdiction contournée** : l'API ignore la stratégie « Empêcher de modifier l'arrière-plan » ; SplitScreen la lit
+- **Pas d'interdiction contournée** : l'API ignore la stratégie « Empêcher de modifier l'arrière-plan » ; Sector la lit
   et s'abstient.
 - **Pas de lutte** : un changement extérieur n'est jamais écrasé. *Reprendre la main* est un geste de l'utilisateur.
 - **Un seul minuteur**, armé sur la prochaine échéance ; aucun quand rien n'est à faire. Le plein écran exclusif n'émet pas
@@ -288,14 +291,14 @@ verrouillage, batterie et changement de thème réels ; écrans d'échelles (DPI
   pixel avec marges uniformes (`gap` à 96 ppp, mis à l'échelle par moniteur).
 - Identité moniteur stable : chemin d'interface du périphérique (`EnumDisplayDevices`,
   `EDD_GET_DEVICE_INTERFACE_NAME`). Clé de configuration d'écrans = identifiants triés.
-- `config.json` (`%APPDATA%\SplitScreen`) : `version`, raccourcis, `gap`, `monitorSets[clé][moniteur]`,
+- `config.json` (`%APPDATA%\Sector`) : `version`, raccourcis, `gap`, `monitorSets[clé][moniteur]`,
   dispositions personnalisées, processus ignorés (V2 : règles, instantanés).
 
 ## Traduction
 
-- `L` (`SplitScreen.Core/Localization.cs`), façon gettext : le texte français est la clé. `L.T("…")` traduit,
+- `L` (`Sector.Core/Localization.cs`), façon gettext : le texte français est la clé. `L.T("…")` traduit,
   `L.F("… {0}", args)` traduit puis formate. Repli : langue courante → anglais → français.
-- Traductions : `SplitScreen.Core/i18n/<langue>.json` (français → traduction), intégrées comme ressources.
+- Traductions : `Sector.Core/i18n/<langue>.json` (français → traduction), intégrées comme ressources.
 - La langue est choisie une fois au démarrage (`ConfigStore.PeekLanguage` lit `language` avant tout le reste, pour
   que les noms statiques des modèles soient traduits) ; un changement demande un redémarrage.
 - Les clés doivent être des littéraux simples (ni `$"…"` ni concaténation) : `LocalizationTests` extrait
@@ -304,16 +307,16 @@ verrouillage, batterie et changement de thème réels ; écrans d'échelles (DPI
 
 ## Mise à jour
 
-- `Updates` (`SplitScreen.Core/Updates.cs`) : seul code réseau avec `WallpaperOnline` (voir « Fonds d'écran »). HTTPS vers le dépôt GuloLab/SplitScreen, sur demande ou au
+- `Updates` (`Sector.Core/Updates.cs`) : seul code réseau avec `WallpaperOnline` (voir « Fonds d'écran »). HTTPS vers le dépôt GuloLab/Sector, sur demande ou au
   démarrage si `checkUpdates` est vrai. L'adresse du zip est construite ici, jamais reprise de la réponse ; numéro de
   version de forme stricte, tailles bornées, empreinte SHA-256 contrôlée en mémoire avant toute écriture.
-- `ExeSwap` (même fichier) : pose `SplitScreen.update.exe`, échange, retour en arrière. Aucun nom du zip ne devient un
-  chemin : le zip doit contenir `SplitScreen.exe` et rien d'autre.
-- `Updater` (`SplitScreen.App/Updater.cs`) : l'échange est fait par la nouvelle version, lancée depuis
-  `SplitScreen.update.exe --apply-update <exe> --wait <pid>`. Un exécutable .NET d'un seul fichier est encore lu après
+- `ExeSwap` (même fichier) : pose `Sector.update.exe`, échange, retour en arrière. Aucun nom du zip ne devient un
+  chemin : le zip doit contenir `Sector.exe` et rien d'autre.
+- `Updater` (`Sector.App/Updater.cs`) : l'échange est fait par la nouvelle version, lancée depuis
+  `Sector.update.exe --apply-update <exe> --wait <pid>`. Un exécutable .NET d'un seul fichier est encore lu après
   son démarrage : l'application ne peut pas se remplacer elle-même. Deux événements nommés : « prête » (l'ancienne peut
   se fermer), puis « démarrée » (la boucle des messages tourne) ; sans le second en 60 s, l'ancienne version revient.
-- Publier un zip `SplitScreen-<version>-win-x64-portable.zip` sous l'étiquette `v<version>` : un autre nom, ou un fichier
+- Publier un zip `Sector-<version>-win-x64-portable.zip` sous l'étiquette `v<version>` : un autre nom, ou un fichier
   de plus dans le zip, empêcherait la mise à jour.
 
 ## Décisions
@@ -323,7 +326,7 @@ verrouillage, batterie et changement de thème réels ; écrans d'échelles (DPI
 - **P/Invoke manuel (`DllImport`) plutôt que CsWin32** : ~55 fonctions, signatures explicites, structures à
   chaînes (`MONITORINFOEX`, `DISPLAY_DEVICE`) marshalées sans code non sûr ni surface générée.
 - **Avalonia hors Windows, WinForms conservé sous Windows** : remplacer l'interface existante mettrait en risque la version
-  qui a des utilisateurs. Avalonia est la seule dépendance NuGet de l'application, et seulement dans `SplitScreen.Desktop`.
+  qui a des utilisateurs. Avalonia est la seule dépendance NuGet de l'application, et seulement dans `Sector.Desktop`.
 - Écartés : pilote IddCx (noyau, hors périmètre), injection de DLL (risques antitriche/stabilité),
   `SPI_SETWORKAREA` (une seule zone de travail par moniteur, incompatible 2×2).
 
@@ -337,7 +340,7 @@ verrouillage, batterie et changement de thème réels ; écrans d'échelles (DPI
 | DPI différent entre écrans | double `SetWindowPos` (déplacer puis dimensionner) |
 | Bouton de légende qui recouvre une icône (barres de titre personnalisées : Discord, Steam, VS Code) | masquage par application (clic droit), position mesurée et testée à ±2 px |
 | Fenêtres élevées (UIPI) | échec `SetWindowPos` détecté → notification unique + démarrage élevé optionnel |
-| Lancé en administrateur, SplitScreen écrit et supprime dans des dossiers modifiables par tout programme de l'utilisateur | `ProcessRedirectionTrustPolicy` au tout début de `Main` : Windows refuse les jonctions créées sans droits ; prouvé par `scripts/junction-test.ps1`. Contrôler le dossier avant chaque accès ne suffirait pas : il peut être échangé entre-temps |
+| Lancé en administrateur, Sector écrit et supprime dans des dossiers modifiables par tout programme de l'utilisateur | `ProcessRedirectionTrustPolicy` au tout début de `Main` : Windows refuse les jonctions créées sans droits ; prouvé par `scripts/junction-test.ps1`. Contrôler le dossier avant chaque accès ne suffirait pas : il peut être échangé entre-temps |
 | F2 (cœur) non prouvé | `scripts/smoke-test.ps1` (fenêtre de test : F2/F3/F4, glisser) et `scripts/app-test.ps1` (Explorateur, Calculatrice UWP, Notepad, Terminal) |
 | Gestionnaires de fenêtres X11 au comportement différent | `scripts/x11-test.py` : 32 vérifications sous Xvfb, en intégration continue avec openbox et xfwm4 |
 | API des scripts KWin qui change entre deux versions de Plasma | `scripts/kwin-test.py` : vérifications dans un KWin virtuel, en intégration continue |

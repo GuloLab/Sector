@@ -6,18 +6,18 @@
   PC. Dans la VM, smoke-test.ps1 tourne en entier (frappes réelles et glisser avec Maj compris), puis app-test.ps1 avec
   les applications présentes : Explorateur et Edge (absents de la VM : Notepad, Calculatrice, Terminal, Brave, Chrome),
   update-test.ps1 : la mise à jour réelle, sans réseau, wallpaper-test.ps1 : les fonds d'écran, junction-test.ps1 : un
-  dossier piégé, SplitScreen étant en administrateur, enfin startup-test.ps1 : l'ouverture de la fenêtre au lancement.
+  dossier piégé, Sector étant en administrateur, enfin startup-test.ps1 : l'ouverture de la fenêtre au lancement.
   Prérequis : fonctionnalité Windows « Bac à sable Windows » activée, aucun bac à sable déjà ouvert.
 .PARAMETER Exe
-  SplitScreen.exe autonome (la VM n'a pas .NET), tel que publié par build.ps1.
+  Sector.exe autonome (la VM n'a pas .NET), tel que publié par build.ps1.
 .PARAMETER Only
   Un seul test, par exemple junction-test.
 .PARAMETER Out
   Dossier des résultats (par défaut : un dossier temporaire).
 #>
 param(
-    [string]$Exe = (Join-Path $PSScriptRoot '..\publish\SplitScreen.exe'),
-    [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) ('splitscreen-vm-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))),
+    [string]$Exe = (Join-Path $PSScriptRoot '..\publish\Sector.exe'),
+    [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) ('sector-vm-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))),
     [string]$Only,
     [int]$TimeoutSec = 540,
     [switch]$Hidden # interne : le script se relance lui-même sur le bureau caché
@@ -42,7 +42,7 @@ if ($Hidden) {
         Start-Process $wsb -ArgumentList "connect --id $id"
         foreach ($i in 1..30) { [void](Invoke-Wsb exec --id $id -r ExistingLogin -c 'cmd.exe /c exit 0'); if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 1 }
         Start-Sleep -Seconds 5 # laisser le bureau de la VM finir de s'ouvrir
-        # Dans la VM jetable seulement, par « wsb exec » : Smart App Control y bloque SplitScreen.exe, qui n'est pas signé.
+        # Dans la VM jetable seulement, par « wsb exec » : Smart App Control y bloque Sector.exe, qui n'est pas signé.
         [void](Invoke-Wsb exec --id $id -r System -c 'cmd.exe /c reg add HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy /v VerifiedAndReputablePolicyState /t REG_DWORD /d 0 /f && CiTool.exe --refresh --json > C:\out\sac.txt 2>&1')
         foreach ($t in $tests) {
             [void](Invoke-Wsb exec --id $id -r ExistingLogin -c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\out\$t.ps1")
@@ -82,12 +82,12 @@ public static class HiddenDesktop {
 
 # Scripts exécutés dans la VM
 $guest = @{
-    'smoke-test' = '& C:\scripts\smoke-test.ps1 -Exe C:\app\SplitScreen.exe'
-    'app-test'   = '& C:\scripts\app-test.ps1 -Exe C:\app\SplitScreen.exe -Apps explorer.exe -Browsers msedge'
-    'update-test' = '& C:\scripts\update-test.ps1 -Exe C:\app\SplitScreen.exe'
-    'wallpaper-test' = '& C:\scripts\wallpaper-test.ps1 -Exe C:\app\SplitScreen.exe'
-    'junction-test' = '& C:\scripts\junction-test.ps1 -Exe C:\app\SplitScreen.exe'
-    'startup-test' = '& C:\scripts\startup-test.ps1 -Exe C:\app\SplitScreen.exe'
+    'smoke-test' = '& C:\scripts\smoke-test.ps1 -Exe C:\app\Sector.exe'
+    'app-test'   = '& C:\scripts\app-test.ps1 -Exe C:\app\Sector.exe -Apps explorer.exe -Browsers msedge'
+    'update-test' = '& C:\scripts\update-test.ps1 -Exe C:\app\Sector.exe'
+    'wallpaper-test' = '& C:\scripts\wallpaper-test.ps1 -Exe C:\app\Sector.exe'
+    'junction-test' = '& C:\scripts\junction-test.ps1 -Exe C:\app\Sector.exe'
+    'startup-test' = '& C:\scripts\startup-test.ps1 -Exe C:\app\Sector.exe'
 }
 foreach ($t in $guest.Keys) {
     "$($guest[$t]) *>&1 | Out-String -Width 260 | Set-Content C:\out\$t.txt -Encoding UTF8`r`n`$LASTEXITCODE | Set-Content C:\out\$t.code" |
@@ -111,7 +111,7 @@ $(Get-Folder $Out 'C:\out' 'false')
 "@ | Set-Content (Join-Path $Out 'config.xml') -Encoding UTF8
 
 $sw = [Diagnostics.Stopwatch]::StartNew()
-$runner = Get-Process -Id ([HiddenDesktop]::Start('SplitScreenTests', "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Hidden -Out `"$Out`"$(if ($Only) { " -Only $Only" })"))
+$runner = Get-Process -Id ([HiddenDesktop]::Start('SectorTests', "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Hidden -Out `"$Out`"$(if ($Only) { " -Only $Only" })"))
 if (-not $runner.WaitForExit($TimeoutSec * 1000)) {
     Write-Warning "Interrompu après $TimeoutSec s"
     # Arrêter la VM de ce test, et elle seule.

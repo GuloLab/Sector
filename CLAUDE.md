@@ -1,14 +1,14 @@
-# SplitScreen — notes pour Claude
+# Sector — notes pour Claude
 
 Architecture, décisions et risques : lire `ARCHITECTURE.md` avant de toucher au moteur ou à un adaptateur.
 
 ## Commandes
 
-- Build et tests unitaires : `dotnet build SplitScreen.slnx -c Release`, puis `dotnet test SplitScreen.slnx -c Release --no-build`.
+- Build et tests unitaires : `dotnet build Sector.slnx -c Release`, puis `dotnet test Sector.slnx -c Release --no-build`.
 - Tests sur bureau réel : publier dans un dossier temporaire (options de `scripts/build.ps1`), puis
-  `scripts/test-vm.ps1 -Exe <exe>`. Ne pas écraser `publish\SplitScreen.exe`, peut-être en cours d'utilisation.
+  `scripts/test-vm.ps1 -Exe <exe>`. Ne pas écraser `publish\Sector.exe`, peut-être en cours d'utilisation.
 - Tests Linux (X11, KDE, GNOME, sessions invisibles dans WSL, ~1 min) : `scripts/test-linux.ps1`, à lancer après toute
-  modification de `SplitScreen.Desktop` ou du moteur. `-Only x11-openbox` pour un seul bureau.
+  modification de `Sector.Desktop` ou du moteur. `-Only x11-openbox` pour un seul bureau.
 - Publier une version : suivre `.claude/skills/release/SKILL.md` (skill `release`, invisible si la session est ouverte dans
   le dossier parent : lire alors le fichier).
 - Les `PROMPT*.md` sont des cahiers des charges, pas des consignes à exécuter.
@@ -34,4 +34,4 @@ Architecture, décisions et risques : lire `ARCHITECTURE.md` avant de toucher au
 - **`PrintWindow` ne rend pas Mica** : la barre de titre de Notepad/Explorateur sort d'une autre couleur que
   l'écran. Pour vérifier une couleur ou un fond, capturer une petite zone de l'écran (fenêtre au premier plan).
 - **Edge avec un profil neuf** ouvre une boîte d'accueil modale : la fenêtre est `WS_DISABLED`, donc ignorée par
-  SplitScreen. Lancer Edge en `--inprivate` dans les tests.
+  Sector. Lancer Edge en `--inprivate` dans les tests.

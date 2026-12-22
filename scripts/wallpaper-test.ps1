@@ -2,10 +2,10 @@
 .SYNOPSIS
   Fonds d'écran réels : activer, composer, changer d'image, céder devant un changement extérieur, rétablir l'état d'origine.
 .DESCRIPTION
-  Change le fond d'écran et arrête tous les SplitScreen : refuse de tourner ailleurs que dans le bac à sable de
+  Change le fond d'écran et arrête tous les Sector : refuse de tourner ailleurs que dans le bac à sable de
   test-vm.ps1, qui n'a qu'un écran. Durée ≈ 2 min, dont une au plus à attendre l'heure du diaporama.
 .PARAMETER Exe
-  SplitScreen.exe autonome.
+  Sector.exe autonome.
 #>
 param($Exe)
 $ErrorActionPreference = 'Stop'
@@ -43,7 +43,7 @@ public static class Desk {
 $script:fails = 0
 $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 $d = Join-Path $env:TEMP 'fonds'; New-Item -ItemType Directory -Force "$d\diapo" | Out-Null
-$log = "$d\logs\splitscreen.log"
+$log = "$d\logs\sector.log"
 function Test-Ok($ok, $what) { if ($ok) { "OK     $what" } else { "ÉCHEC  $what"; $script:fails++ } }
 function Wait-Until([scriptblock]$cond, $sec = 10) { foreach ($i in 1..($sec * 5)) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 200 }; $false }
 function New-Photo($path, $left, $right) {
@@ -80,7 +80,7 @@ function Stop-App {
     if (-not $script:app.WaitForExit(8000)) { $script:app.Kill() }
 }
 
-Get-Process SplitScreen* -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process Sector* -ErrorAction SilentlyContinue | Stop-Process -Force
 (New-Object -ComObject Shell.Application).MinimizeAll()
 [IO.File]::WriteAllText("$d\config.json", '{"version":2,"language":"fr","wallpaper":{"enabled":false}}')
 $red = [Drawing.Color]::FromArgb(200, 30, 40); $blue = [Drawing.Color]::FromArgb(20, 60, 180); $gold = [Drawing.Color]::FromArgb(210, 170, 20)
@@ -118,7 +118,7 @@ Stop-App
 New-Photo "$d\photo.png" $red $blue # effacée en C, encore utilisée par le profil
 Start-App { param($c) $c.wallpaper.enabled = $true }
 [Desk]::Set("$d\autre.png", 4)
-Test-Ok (Wait-Until { Select-String $log -Pattern 'changé hors de SplitScreen' -Encoding UTF8 -Quiet } 5) "D : le changement extérieur est remarqué"
+Test-Ok (Wait-Until { Select-String $log -Pattern 'changé hors de Sector' -Encoding UTF8 -Quiet } 5) "D : le changement extérieur est remarqué"
 Stop-App
 Start-App { param($c) $c.wallpaper.enabled = $false }
 Test-Ok ([Desk]::Get() -eq "$d\autre.png") "D : l'image choisie dans Windows est gardée [$([Desk]::Get())]"
