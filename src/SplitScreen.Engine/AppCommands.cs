@@ -171,10 +171,12 @@ internal sealed class AppCommands
     }
 
     /// <summary>Conflits d'une combinaison : Windows, autres actions/espaces, autre application.</summary>
-    public IReadOnlyList<string> HotkeyConflictsFor(Hotkey hk, HotkeyAction? action, Snapshot? snapshot)
+    /// <param name="wallpaper">Profil de fond d'écran, vide pour « image suivante ».</param>
+    public IReadOnlyList<string> HotkeyConflictsFor(Hotkey hk, HotkeyAction? action, Snapshot? snapshot, string? wallpaper = null)
     {
-        var list = HotkeyConflicts.Find(Config, hk, action, snapshot).ToList();
+        var list = HotkeyConflicts.Find(Config, hk, action, snapshot, forWallpaper: wallpaper).ToList();
         bool unchanged = action is { } a ? Hotkey.Parse(Config.Hotkeys.GetValueOrDefault(a)) == hk
+                       : wallpaper is not null ? Hotkey.Parse(WallpaperHotkey(wallpaper)) == hk
                        : snapshot is not null && Hotkey.Parse(snapshot.Hotkey) == hk;
         if (list.Count == 0 && !unchanged && !_hotkeys.IsAvailable(hk))
             list.Add(L.F("« {0} » est déjà utilisé par une autre application.", hk.Label()));
@@ -330,7 +332,82 @@ internal sealed class AppCommands
 
     public bool HasWallpaper => Has(PlatformFeatures.Wallpaper);
 
-    public void SetWallpaperEnabled(bool on) { Config.Wallpaper.Enabled = on; Commit(); }
+    /// <summary>Enregistre aussi les raccourcis : ceux des fonds d'écran n'existent que si la fonction est active.</summary>
+    private void CommitWallpaperKeys()
+    {
+        _host.SaveConfig();
+        _hotkeys.RegisterAll(Config);
+        _engine.RaiseStateChanged();
+    }
+
+    public void SetWallpaperEnabled(bool on) { Config.Wallpaper.Enabled = on; CommitWallpaperKeys(); }
+
+    public void SelectWallpaperProfile(string name)
+    {
+        if (Config.Wallpaper.Profiles.All(p => p.Name != name) || Config.Wallpaper.Active()?.Name == name) return;
+        Config.Wallpaper.ActiveProfile = name;
+        Commit();
+    }
+
+    /// <summary>Ajoute un profil et l'applique ; son nom est complété s'il est déjà pris.</summary>
+    public void AddWallpaperProfile(WallpaperProfile profile, string name)
+    {
+        var cfg = Config.Wallpaper;
+        var copy = new WallpaperProfile { Name = WallpaperLogic.FreeName(cfg, name.Trim()), Surfaces = profile.Surfaces.Select(s => s.For(s.Monitors)).ToList() };
+        cfg.Profiles.Add(copy);
+        cfg.ActiveProfile = copy.Name;
+        Commit();
+    }
+
+    public bool RenameWallpaperProfile(WallpaperProfile profile, string name)
+    {
+        var cfg = Config.Wallpaper;
+        name = name.Trim();
+        if (name.Length == 0 || cfg.Profiles.Any(p => p != profile && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) return false;
+        foreach (var t in cfg.Triggers.Where(t => t.Profile == profile.Name)) t.Profile = name;
+        if (cfg.ActiveProfile == profile.Name) cfg.ActiveProfile = name;
+        profile.Name = name;
+        CommitWallpaperKeys();
+        return true;
+    }
+
+    /// <summary>Supprime un profil et ses déclencheurs ; le dernier ne peut pas l'être.</summary>
+    public void DeleteWallpaperProfile(WallpaperProfile profile)
+    {
+        var cfg = Config.Wallpaper;
+        if (cfg.Profiles.Count < 2) return;
+        cfg.Profiles.Remove(profile);
+        cfg.Triggers.RemoveAll(t => t.Profile == profile.Name);
+        if (cfg.ActiveProfile == profile.Name) cfg.ActiveProfile = cfg.Profiles[0].Name;
+        CommitWallpaperKeys();
+    }
+
+    /// <param name="profile">Vide : « image suivante ».</param>
+    public string? WallpaperHotkey(string profile) =>
+        profile.Length == 0 ? Config.Wallpaper.NextHotkey : Config.Wallpaper.Profiles.FirstOrDefault(p => p.Name == profile)?.Hotkey;
+
+    public void SetWallpaperHotkey(string profile, string? hotkey)
+    {
+        if (profile.Length == 0) Config.Wallpaper.NextHotkey = hotkey;
+        else if (Config.Wallpaper.Profiles.FirstOrDefault(p => p.Name == profile) is { } p) p.Hotkey = hotkey;
+        CommitWallpaperKeys();
+    }
+
+    public IReadOnlyDictionary<string, string> WallpaperHotkeyProblems => _hotkeys.WallpaperProblems;
+
+    /// <summary>Modifie la liste des déclencheurs.</summary>
+    public void EditWallpaperTriggers(Action<List<WallpaperTrigger>> change) { change(Config.Wallpaper.Triggers); Commit(); }
+
+    /// <summary>Ne plus jamais montrer cette image dans un diaporama. Le fichier n'est pas touché.</summary>
+    public void ExcludeWallpaper(string file)
+    {
+        if (!Config.Wallpaper.Excluded.Contains(file, StringComparer.OrdinalIgnoreCase)) Config.Wallpaper.Excluded.Add(file);
+        Commit();
+    }
+
+    public void OpenWallpaperFolder(string file) { if (Path.GetDirectoryName(file) is { } d && Directory.Exists(d)) _host.OpenPath(d); }
+
+    public void ClearExcludedWallpapers() { Config.Wallpaper.Excluded.Clear(); Commit(); }
 
     /// <summary>Change le réglage de chacun des écrans choisis.</summary>
     /// <param name="extend">Une seule image étendue sur ces écrans, celle du premier.</param>

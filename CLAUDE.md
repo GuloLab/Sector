@@ -29,7 +29,7 @@ Architecture, décisions et risques : lire `ARCHITECTURE.md` avant de toucher au
 
 ## Tests sur le bureau réel
 
-- **Ne jamais gêner l'utilisateur** : lancer `scripts/test-vm.ps1` (VM invisible, ~1 min 30), pas `smoke-test.ps1` ni
+- **Ne jamais gêner l'utilisateur** : lancer `scripts/test-vm.ps1` (VM invisible, ~3 min), pas `smoke-test.ps1` ni
   `app-test.ps1` directement. L'exe doit être autonome (`dotnet publish --self-contained`) : la VM n'a pas .NET.
 - **`PrintWindow` ne rend pas Mica** : la barre de titre de Notepad/Explorateur sort d'une autre couleur que
   l'écran. Pour vérifier une couleur ou un fond, capturer une petite zone de l'écran (fenêtre au premier plan).

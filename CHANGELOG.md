@@ -3,9 +3,15 @@
 ## Non publié
 
 ### Ajouts
-- Page *Fonds d'écran* (Windows) : une image par écran, ou une seule étendue sur plusieurs, avec un aperçu fidèle. Image,
-  couleur unie ou dégradé ; cinq ajustements ; couleur dominante, dégradé ou image floutée autour d'une image trop petite ;
-  compensation des bords et des différences de densité entre écrans. Désactivée au départ.
+- Page *Fonds d'écran* (Windows) : une image par écran, par zone, ou une seule étendue sur plusieurs écrans, avec un aperçu
+  fidèle. Image, couleur unie ou dégradé ; cinq ajustements ; couleur dominante, dégradé ou image floutée autour d'une
+  image trop petite ; compensation des bords et des différences de densité entre écrans. Désactivée au départ.
+- Fonds d'écran, retouches : zoom, décalage, rotation, miroir ; gris, sépia, inversé, luminosité, contraste, saturation,
+  teinte ; flou et assombrissement.
+- Fonds d'écran, diaporama : images ou dossiers, au hasard sans répétition, par nom ou par date, à intervalle régulier ou à
+  heure fixe. Il se suspend en jeu plein écran, sur batterie et session verrouillée.
+- Fonds d'écran, profils : raccourci par profil, export et import, et déclencheurs selon les écrans, le thème de Windows,
+  l'heure ou l'espace de travail restauré. Sous-menu *Fond d'écran* dans le menu de l'icône.
 - Le fond d'avant est gardé, et revient quand vous désactivez la fonction. Un fond choisi ensuite dans Windows n'est jamais
   écrasé.
 

@@ -40,6 +40,11 @@ internal sealed record MonitorInfo(nint Handle, string Id, string DeviceName, Re
     public int MmHeight { get; init; }
 }
 
+internal readonly record struct SystemConditions(bool DarkTheme, bool OnBattery, bool Locked);
+
+/// <summary>Image à l'origine d'un échec de composition, et raison à montrer à l'utilisateur.</summary>
+internal sealed record ComposeFailure(string File, string Reason);
+
 /// <summary>Minuteur répétitif sur le thread du moteur ; <see cref="Start"/> sur un minuteur lancé est sans effet.</summary>
 internal interface IEngineTimer : IDisposable
 {
@@ -148,11 +153,16 @@ internal interface IPlatform : IDisposable
 
     /// <summary>Le fond a changé, par SplitScreen ou non. Émis sur le thread du moteur.</summary>
     event Action? BackgroundChanged { add { } remove { } }
+    /// <summary>Thème, alimentation, verrouillage, réveil ou réglage de l'horloge. Émis sur le thread du moteur.</summary>
+    event Action? ConditionsChanged { add { } remove { } }
+    SystemConditions Conditions => default;
     /// <summary>L'administrateur du PC interdit de changer le fond.</summary>
     bool BackgroundLocked => true;
     DesktopBackground ReadBackground() => throw new NotSupportedException();
-    /// <summary>Écrit chaque image composée. Renvoie les écrans en échec et la raison, à montrer à l'utilisateur.</summary>
-    IReadOnlyDictionary<string, string> ComposeBackground(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop) => throw new NotSupportedException();
+    /// <summary>Taille d'une image telle qu'elle s'affiche, lue dans son en-tête ; null si elle est absente, illisible ou trop grande.</summary>
+    (int Width, int Height)? ImageSize(string file) => null;
+    /// <summary>Écrit chaque image composée. Renvoie les écrans en échec.</summary>
+    IReadOnlyDictionary<string, ComposeFailure> ComposeBackground(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop) => throw new NotSupportedException();
     void SetBackground(IReadOnlyDictionary<string, string> files) => throw new NotSupportedException();
     void RestoreBackground(DesktopBackground original) => throw new NotSupportedException();
 }

@@ -55,6 +55,8 @@ internal sealed class ZoneEngine : IDisposable
     /// et l'icône se mettent à jour. Jamais déclenché par le simple déplacement d'une fenêtre.
     /// </summary>
     public event Action? StateChanged;
+    /// <summary>Un espace de travail vient d'être restauré (son nom).</summary>
+    public event Action<string>? SnapshotRestored;
 
     public void RaiseStateChanged()
     {
@@ -1304,6 +1306,7 @@ internal sealed class ZoneEngine : IDisposable
         }
         if (ActiveMonitor() is { } am) _platform.ShowMessage(am, L.F("Espace « {0} » : {1} fenêtre(s) replacée(s)", snap.Name, n));
         Log.Info($"Instantané « {snap.Name} » restauré : {n}/{snap.Entries.Count}.");
+        SnapshotRestored?.Invoke(snap.Name);
         return n;
     }
 

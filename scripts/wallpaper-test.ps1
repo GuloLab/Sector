@@ -3,7 +3,7 @@
   Fonds d'écran réels : activer, composer, changer d'image, céder devant un changement extérieur, rétablir l'état d'origine.
 .DESCRIPTION
   Change le fond d'écran et arrête tous les SplitScreen : refuse de tourner ailleurs que dans le bac à sable de
-  test-vm.ps1, qui n'a qu'un écran. Durée ≈ 30 s.
+  test-vm.ps1, qui n'a qu'un écran. Durée ≈ 2 min, dont une au plus à attendre l'heure du diaporama.
 .PARAMETER Exe
   SplitScreen.exe autonome.
 #>
@@ -28,7 +28,7 @@ public static class Desk {
     [DllImport("shell32.dll", PreserveSig = false)] static extern void SHCreateShellItemArrayFromShellItem([MarshalAs(UnmanagedType.IUnknown)] object i, ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object o);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SystemParametersInfo(int a, int p, string v, int f);
     static IDesktopWallpaper D() { return (IDesktopWallpaper)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD"))); }
-    public static void Set(string f, int position) { var d = D(); d.SetPosition(position); d.SetWallpaper(d.GetMonitorDevicePathAt(0), f); }
+    public static void Set(string f, int position) { var d = D(); d.SetWallpaper(d.GetMonitorDevicePathAt(0), f); d.SetPosition(position); } // dans cet ordre : quitter « Windows à la une » remet la position
     public static string Get() { var d = D(); return d.GetWallpaper(d.GetMonitorDevicePathAt(0)); }
     public static int Position() { return D().GetPosition(); }
     public static uint Color() { return D().GetBackgroundColor(); }
@@ -50,9 +50,9 @@ function New-Photo($path, $left, $right) {
     $b = New-Object Drawing.Bitmap 1200, 400; $g = [Drawing.Graphics]::FromImage($b)
     $g.Clear($right); $g.FillRectangle((New-Object Drawing.SolidBrush $left), 0, 0, 600, 400); $g.Dispose(); $b.Save($path); $b.Dispose()
 }
-# Trois points du bureau : tout en haut, puis à gauche et à droite du milieu.
+# Trois points du bureau : tout en haut, puis à gauche et à droite du milieu ; jamais sur la limite entre deux couleurs.
 function Get-Desktop {
-    $out = foreach ($p in @(0.5, 0.02), @(0.4, 0.5), @(0.8, 0.5)) {
+    $out = foreach ($p in @(0.3, 0.02), @(0.4, 0.5), @(0.8, 0.5)) {
         $b = New-Object Drawing.Bitmap 1, 1; $g = [Drawing.Graphics]::FromImage($b)
         $g.CopyFromScreen([int]($screen.Width * $p[0]), [int]($screen.Height * $p[1]), 0, 0, $b.Size); $g.Dispose()
         '{0:X6}' -f ($b.GetPixel(0, 0).ToArgb() -band 0xFFFFFF); $b.Dispose()
@@ -68,6 +68,12 @@ function Start-App([scriptblock]$edit) {
     $before = Get-Done
     $script:app = Start-Process $Exe "--config `"$d\config.json`" --log-dir `"$d\logs`"" -PassThru
     if (-not (Wait-Until { (Get-Done) -gt $before } 25)) { "ÉCHEC  aucune mise à jour du fond en 25 s"; $script:fails++ }
+}
+# Processeur consommé en 5 s sans rien faire, et mémoire propre au processus.
+function Get-Rest {
+    Start-Sleep -Seconds 3; $script:app.Refresh(); $before = $script:app.TotalProcessorTime
+    Start-Sleep -Seconds 5; $script:app.Refresh()
+    [pscustomobject]@{ Cpu = [int]($script:app.TotalProcessorTime - $before).TotalMilliseconds; Memory = [int]($script:app.PrivateMemorySize64 / 1MB) }
 }
 function Stop-App {
     Start-Process $Exe "--config `"$d\config.json`" --exit" -Wait
@@ -95,7 +101,7 @@ Test-Ok ([Desk]::Get() -like "$d\wallpaper\*.png") "A : le fond reste après la 
 
 # B : autre ajustement
 Start-App { param($c) $c.wallpaper.profiles[0].surfaces[0].fit = 'Stretch' }
-Test-Ok (Wait-Desktop '143CB4 C81E28 143CB4') "B : image étirée sur tout l'écran [$seen]"
+Test-Ok (Wait-Desktop 'C81E28 C81E28 143CB4') "B : image étirée sur tout l'écran [$seen]"
 Test-Ok (@(Get-ChildItem "$d\wallpaper" -Filter *.png | Where-Object Name -NotLike 'origine-*').Count -eq 1) "B : l'ancienne image composée est effacée"
 Stop-App
 
@@ -105,9 +111,11 @@ Start-App { param($c) $c.wallpaper.enabled = $false }
 Test-Ok (Wait-Desktop $fitted) "C : fond d'origine rétabli malgré le fichier effacé [$seen]"
 Test-Ok ([Desk]::Position() -eq 3 -and [Desk]::Color() -eq 0x00339944) "C : position et couleur rétablies"
 Test-Ok (-not (Test-Path "$d\wallpaper-state.json")) "C : plus rien à rétablir"
+$idle = Get-Rest
 Stop-App
 
 # D : changement extérieur, puis désactivation
+New-Photo "$d\photo.png" $red $blue # effacée en C, encore utilisée par le profil
 Start-App { param($c) $c.wallpaper.enabled = $true }
 [Desk]::Set("$d\autre.png", 4)
 Test-Ok (Wait-Until { Select-String $log -Pattern 'changé hors de SplitScreen' -Encoding UTF8 -Quiet } 5) "D : le changement extérieur est remarqué"
@@ -116,14 +124,14 @@ Start-App { param($c) $c.wallpaper.enabled = $false }
 Test-Ok ([Desk]::Get() -eq "$d\autre.png") "D : l'image choisie dans Windows est gardée [$([Desk]::Get())]"
 Stop-App
 
-# E : diaporama de Windows
+# E : diaporama de Windows, dont l'état change environ 0,3 s après l'appel
 [Desk]::Slideshow("$d\diapo", 600000); Start-Sleep -Seconds 1
 $show = [Desk]::SlideshowState()
 Start-App { param($c) $c.wallpaper.enabled = $true }
-Test-Ok ([Desk]::SlideshowState() -like '1/*') "E : le diaporama est suspendu [$([Desk]::SlideshowState())]"
+Test-Ok (Wait-Until { [Desk]::SlideshowState() -like '1/*' } 3) "E : le diaporama est suspendu [$([Desk]::SlideshowState())]"
 Stop-App
 Start-App { param($c) $c.wallpaper.enabled = $false }
-Test-Ok ([Desk]::SlideshowState() -eq $show) "E : diaporama rétabli [$([Desk]::SlideshowState())]"
+Test-Ok (Wait-Until { [Desk]::SlideshowState() -eq $show } 3) "E : diaporama rétabli [$([Desk]::SlideshowState())]"
 Stop-App
 
 # F : couleur unie
@@ -134,6 +142,32 @@ Test-Ok (Wait-Desktop '204080 204080 204080') "F : la couleur est reprise [$seen
 Stop-App
 Start-App { param($c) $c.wallpaper.enabled = $false }
 Test-Ok ((Wait-Desktop '204080 204080 204080') -and [Desk]::Get() -eq '') "F : couleur unie rétablie, sans image [$seen] [$([Desk]::Get())]"
+Stop-App
+
+# G : diaporama ; une image de plus à chaque démarrage, puis à l'heure dite
+Start-App {
+    param($c)
+    $c.wallpaper = @{ enabled = $true; activeProfile = 'x'; profiles = @(@{ name = 'x'; surfaces = @(@{
+        source = 'Image'; files = @("$d\photo.png", "$d\autre.png"); fit = 'Stretch'; perZone = $false; adjust = @{ darken = 0 }; slideshow = @{ order = 'Name'; at = ''; atStart = $true; pauseBattery = $false } }) }) }
+}
+Test-Ok (Wait-Desktop 'C81E28 C81E28 143CB4') "G : première image [$seen]"
+Stop-App
+$soon = (Get-Date).AddSeconds(75)
+Start-App { param($c) $c.wallpaper.profiles[0].surfaces[0].slideshow.at = $soon.ToString('HH:mm') }
+Test-Ok (Wait-Desktop 'D2AA14 D2AA14 D2AA14') "G : image suivante au démarrage [$seen]"
+Test-Ok (Wait-Until { (Get-Desktop) -eq 'C81E28 C81E28 143CB4' } 90) "G : image changée à l'heure dite, revenue au début de la liste"
+Test-Ok ((Get-Date).ToString('HH:mm') -eq $soon.ToString('HH:mm')) "G : pas avant l'heure"
+Stop-App
+
+# H : une image par zone, assombrie ; les zones sont deux colonnes
+Start-App {
+    param($c)
+    $s = $c.wallpaper.profiles[0].surfaces[0]; $s.slideshow.atStart = $false; $s.slideshow.at = ''; $s.perZone = $true; $s.adjust.darken = 50
+    $c.gap = 0; $c.defaultLayoutId = 'cols2'; $c.monitorSets = @{}
+}
+Test-Ok (Wait-Desktop '0A1E5A 0A1E5A 69550A') "H : une image par zone, assombrie [$seen]"
+$rest = Get-Rest
+Test-Ok ($rest.Cpu -lt 50) "H : au repos, $($rest.Cpu) ms de processeur en 5 s ; $($rest.Memory) Mo, contre $($idle.Memory) Mo fonction désactivée"
 Stop-App
 
 if ($script:fails) { '    journal :'; Get-Content $log -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Last 40 | ForEach-Object { "    | $_" } }

@@ -143,7 +143,12 @@ internal sealed class WindowsPlatform : IPlatform
     public DesktopBackground ReadBackground() => DesktopWallpaper.Read();
     public void SetBackground(IReadOnlyDictionary<string, string> files) => DesktopWallpaper.Set(files);
     public void RestoreBackground(DesktopBackground original) => DesktopWallpaper.Restore(original);
-    public IReadOnlyDictionary<string, string> ComposeBackground(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop) =>
+    public event Action? ConditionsChanged { add => _messages.ConditionsChanged += value; remove => _messages.ConditionsChanged -= value; }
+    public SystemConditions Conditions => new(
+        Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0,
+        SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline, _messages.SessionLocked);
+    public (int Width, int Height)? ImageSize(string file) => WallpaperComposer.Size(file);
+    public IReadOnlyDictionary<string, ComposeFailure> ComposeBackground(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop) =>
         WallpaperComposer.Compose(work, stop);
 
     public void Dispose()

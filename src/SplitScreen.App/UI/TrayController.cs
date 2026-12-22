@@ -92,6 +92,7 @@ internal sealed class TrayController : IDisposable
         _menu.Items.Add(showAll);
         _menu.Items.Add(BuildSnapshots());
         _menu.Items.Add(BuildRules());
+        if (Config.Wallpaper.Enabled) _menu.Items.Add(BuildWallpaper());
         _menu.Items.Add(new ToolStripSeparator());
 
         var maxInZone = new ToolStripMenuItem(L.T("Bouton Agrandir"));
@@ -149,6 +150,34 @@ internal sealed class TrayController : IDisposable
         }
         root.DropDownItems.Add(new ToolStripSeparator());
         root.DropDownItems.Add(L.T("Gérer les espaces…"), null, (_, _) => Cmd.OpenMainWindow("workspaces"));
+        return root;
+    }
+
+    private ToolStripMenuItem BuildWallpaper()
+    {
+        var root = new ToolStripMenuItem(L.T("Fond d'écran"));
+        var service = _ctx.Wallpaper;
+        if (service.HasSlideshow && !service.Released)
+        {
+            root.DropDownItems.Add(new ToolStripMenuItem(L.T("Image suivante"), null, (_, _) => service.Step(1)) { ShortcutKeyDisplayString = Config.Wallpaper.NextHotkey ?? "" });
+            root.DropDownItems.Add(L.T("Image précédente"), null, (_, _) => service.Step(-1));
+            root.DropDownItems.Add(service.Paused ? L.T("Reprendre le diaporama") : L.T("Mettre le diaporama en pause"), null, (_, _) => service.SetPaused(!service.Paused));
+            root.DropDownItems.Add(new ToolStripSeparator());
+        }
+        foreach (var p in Config.Wallpaper.Profiles)
+        {
+            var name = p.Name;
+            root.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) => Cmd.SelectWallpaperProfile(name)) { Checked = p == Config.Wallpaper.Active(), ShortcutKeyDisplayString = p.Hotkey ?? "" });
+        }
+        root.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var (id, file, rotates) in service.Images())
+        {
+            var item = new ToolStripMenuItem(L.F("Écran {0}", Engine.MonitorStates.First(m => m.Id == id).Info.Number) + " · " + Path.GetFileName(file));
+            item.DropDownItems.Add(L.T("Ouvrir l'emplacement"), null, (_, _) => Cmd.OpenWallpaperFolder(file));
+            if (rotates) item.DropDownItems.Add(L.T("Ne plus jamais l'afficher"), null, (_, _) => Cmd.ExcludeWallpaper(file));
+            root.DropDownItems.Add(item);
+        }
+        root.DropDownItems.Add(L.T("Régler le fond d'écran…"), null, (_, _) => Cmd.OpenMainWindow("wallpaper"));
         return root;
     }
 

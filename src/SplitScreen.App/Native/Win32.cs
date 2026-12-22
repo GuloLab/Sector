@@ -95,6 +95,9 @@ internal static class Win32
     public const int WM_HOTKEY = 0x0312;
     public const int WM_DISPLAYCHANGE = 0x007E;
     public const int WM_SETTINGCHANGE = 0x001A;
+    public const int WM_TIMECHANGE = 0x001E;
+    public const int WM_POWERBROADCAST = 0x0218;
+    public const int WM_WTSSESSION_CHANGE = 0x02B1;
     public const int WM_DPICHANGED = 0x02E0;
     public const int WM_MOUSEACTIVATE = 0x0021;
     public const int MA_NOACTIVATE = 3;
@@ -116,6 +119,9 @@ internal static class Win32
 
     [DllImport("user32.dll")] public static extern nint SetWinEventHook(uint eventMin, uint eventMax, nint hmodWinEventProc, WinEventProc proc, uint idProcess, uint idThread, uint flags);
     [DllImport("user32.dll")] public static extern bool UnhookWinEvent(nint hook);
+    [DllImport("advapi32.dll")] public static extern int RegNotifyChangeKeyValue(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, bool subtree, int filter, Microsoft.Win32.SafeHandles.SafeWaitHandle signal, bool asynchronous);
+    [DllImport("wtsapi32.dll")] public static extern bool WTSRegisterSessionNotification(nint hwnd, int flags);
+    [DllImport("wtsapi32.dll")] public static extern bool WTSUnRegisterSessionNotification(nint hwnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int RegisterWindowMessage(string name);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern nint FindWindow(string? cls, string? title);
     [DllImport("user32.dll", SetLastError = true)] public static extern bool PostMessage(nint hwnd, int msg, nint wParam, nint lParam);

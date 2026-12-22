@@ -9,34 +9,43 @@ internal static class WicImage
 {
     /// <exception cref="COMException">Aucun codec ne reconnaît le fichier.</exception>
     /// <exception cref="InvalidDataException">Image trop grande.</exception>
-    public static Bitmap Load(string file)
+    public static Bitmap Load(string file) => Read(file, source => Copy(file, source));
+
+    /// <exception cref="COMException">Aucun codec ne reconnaît le fichier.</exception>
+    public static (int Width, int Height) Size(string file) => Read(file, source =>
+    {
+        source.GetSize(out uint w, out uint h);
+        return ((int)Math.Min(w, int.MaxValue), (int)Math.Min(h, int.MaxValue));
+    });
+
+    private static T Read<T>(string file, Func<ISource, T> read)
     {
         var factory = (IFactory)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("CACAF262-9370-4615-A13B-9F5539DA4C0A"), throwOnError: true)!)!;
         IDecoder? decoder = null;
-        ISource? source = null, converted = null;
+        ISource? source = null;
         try
         {
             decoder = factory.CreateDecoderFromFilename(file, 0, 0x80000000 /* GENERIC_READ */, 0);
             source = (ISource)decoder.GetFrame(0);
-            return Copy(file, source, out converted);
+            return read(source);
         }
         finally // sinon le fichier reste ouvert jusqu'au prochain ramasse-miettes
         {
-            foreach (var o in new object?[] { converted, source, decoder, factory }) if (o is not null) Marshal.ReleaseComObject(o);
+            foreach (var o in new object?[] { source, decoder, factory }) if (o is not null) Marshal.ReleaseComObject(o);
         }
     }
 
-    private static Bitmap Copy(string file, ISource source, out ISource converted)
+    private static Bitmap Copy(string file, ISource source)
     {
-        converted = source;
         source.GetSize(out uint w, out uint h);
         if (w == 0 || h == 0 || (long)w * h > WallpaperLogic.MaxPixels) throw new InvalidDataException(L.F("Image trop grande : {0}", file));
         var pbgra = new Guid("6FDDC324-4E03-4BFE-B185-3D77768DC910");
-        WICConvertBitmapSource(ref pbgra, source, out converted);
+        WICConvertBitmapSource(ref pbgra, source, out var converted);
         var bitmap = new Bitmap((int)w, (int)h, PixelFormat.Format32bppPArgb);
         var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.WriteOnly, bitmap.PixelFormat);
         try { converted.CopyPixels(0, (uint)data.Stride, (uint)data.Stride * h, data.Scan0); }
         catch { bitmap.UnlockBits(data); bitmap.Dispose(); throw; }
+        finally { if (!ReferenceEquals(converted, source)) Marshal.ReleaseComObject(converted); }
         bitmap.UnlockBits(data);
         return bitmap;
     }

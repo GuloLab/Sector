@@ -211,14 +211,19 @@ StateChanged (pause, disposition, configuration) ──────────�
 
 ```
 AppCommands.EditWallpaper ─► StateChanged ─┐            ┌─► ComposeBackground (WallpaperComposer) ─► PNG par écran
-écrans, configuration rechargée ───────────┼─► WallpaperService ─► SetBackground / RestoreBackground (DesktopWallpaper)
-                                (500 ms) ──┘            └─► wallpaper-state.json (fond d'origine, images posées)
-WM_SETTINGCHANGE (SPI_SETDESKWALLPAPER) ─► BackgroundChanged ─► changé hors de SplitScreen ? il n'y touche plus
+écrans, configuration rechargée ───────────┤            │
+échéance du diaporama, plage horaire ──────┼─► WallpaperService ─► SetBackground / RestoreBackground (DesktopWallpaper)
+ConditionsChanged (thème, veille, batterie)┘            └─► wallpaper-state.json (fond d'origine, images posées, diaporamas)
+Registre HKCU\Control Panel\Desktop ─► BackgroundChanged ─► changé hors de SplitScreen ? il n'y touche plus
 ```
 
 - **Calcul dans Core** (`Wallpaper.cs`) : une *surface* est une image sur un écran, étendue sur plusieurs, ou sur tous ceux
   qui n'en ont pas d'autre. `WallpaperLogic.Plan` donne, pour chaque écran, où dessiner l'image. L'aperçu de la page et
   l'image finale passent par ce même calcul et le même dessin.
+- **Emplacements** : un écran, un groupe étendu ou une zone. Un emplacement reçoit une image fixe, ou celle d'un diaporama.
+- **Diaporama et déclencheurs dans Core** (`WallpaperShow.cs`) : fonctions pures, l'heure et le hasard sont des paramètres.
+  L'ordre au hasard trie sur une empreinte du nom : une image ajoutée ou retirée ne dérange pas le tour en cours, et seule
+  la dernière clé est enregistrée.
 - **Service dans Engine** (`WallpaperService.cs`) : décide sur le thread du moteur, travaille en arrière-plan. Un nouveau
   réglage annule la composition en cours. Une image inchangée n'est pas refaite. Un écran dont l'image est illisible garde
   son fond, et la page dit pourquoi.
@@ -234,6 +239,13 @@ Décisions :
 - **Pas d'interdiction contournée** : l'API ignore la stratégie « Empêcher de modifier l'arrière-plan » ; SplitScreen la lit
   et s'abstient.
 - **Pas de lutte** : un changement extérieur n'est jamais écrasé. *Reprendre la main* est un geste de l'utilisateur.
+- **Un seul minuteur**, armé sur la prochaine échéance ; aucun quand rien n'est à faire. Le plein écran exclusif n'émet pas
+  d'événement : il est regardé de nouveau chaque minute, seulement une fois l'heure passée.
+- **Déclencheurs évalués quand l'état change**, jamais quand la liste change : un choix fait à la main reste.
+- **Le Registre signale les changements extérieurs** : `IDesktopWallpaper` n'envoie aucun `WM_SETTINGCHANGE`. La lecture
+  attend 500 ms, Windows pouvant répondre l'ancienne image juste après.
+- **Profil importé = donnée non fiable** : valeurs bornées, chemins réseau retirés (les ouvrir enverrait l'identité Windows
+  de l'utilisateur au serveur désigné).
 - **Une seule image source décodée à la fois** (jusqu'à 400 Mo), 100 millions de pixels au plus.
 
 Mesures (Windows 11, bac à sable, un écran ; composition sur PC, trois écrans, 24 Mpx) :
@@ -244,11 +256,16 @@ Mesures (Windows 11, bac à sable, un écran ; composition sur PC, trois écrans
 - Le diaporama de Windows se lit, s'arrête à la pose d'une image et se rétablit avec ses options.
 - `Enable(false)` et `SetWallpaper(écran, "")` ne montrent pas la couleur unie ; d'où `SystemParametersInfo` avec un nom vide.
 - Composition : 0,75 s pour trois images différentes, 0,55 s pour la même sur chaque écran, 0,45 s pour une étendue.
-- Aperçu : 65 ms pour lire l'image, puis 8 ms par dessin.
+- Composition de trois images avec retouches : 0,6 à 1 s ; 1,1 s avec toutes à la fois. Décoder et dessiner en parallèle ne
+  gagne rien, GDI+ sérialise ; pour tourner ou recolorer en réduisant, le lissage bilinéaire est deux fois plus rapide.
+- Aperçu : 65 ms pour lire l'image, puis 8 ms par dessin, 31 ms pour trois écrans avec toutes les retouches.
+- Taille d'une image, lue dans l'en-tête : 0,1 ms.
 
-Non vérifié : l'application complète dans le bac à sable (`wallpaper-test.ps1`, dont le retour à une couleur unie), car
-Smart App Control y bloque l'exe non signé ; Windows à la une (pas de réseau dans le bac à sable), reconnu par la valeur
-`EnabledState` du registre ; plusieurs écrans réels.
+- Au repos, diaporama armé : 0 ms de processeur en 5 s, et autant de mémoire que fonction désactivée (56 Mo).
+
+Vérifié dans le bac à sable par `wallpaper-test.ps1` : activation, retouches, diaporama, image par zone, changement
+extérieur, retour au fond d'origine. Non vérifié : plusieurs écrans réels ; Windows à la une (pas de réseau dans le bac à
+sable), reconnu par la valeur `EnabledState` du registre ; verrouillage, batterie et changement de thème réels.
 
 ## Modèle de données
 

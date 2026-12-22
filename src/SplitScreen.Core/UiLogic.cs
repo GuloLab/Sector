@@ -157,7 +157,8 @@ public static class HotkeyConflicts
 {
     /// <param name="forAction">Action modifiée (exclue de la recherche de doublons), sinon null.</param>
     /// <param name="forSnapshot">Espace de travail modifié (exclu), sinon null.</param>
-    public static IReadOnlyList<string> Find(AppConfig cfg, Hotkey hk, HotkeyAction? forAction, Snapshot? forSnapshot, HostOs? os = null)
+    /// <param name="forWallpaper">Profil de fond d'écran modifié (exclu), vide pour « image suivante », sinon null.</param>
+    public static IReadOnlyList<string> Find(AppConfig cfg, Hotkey hk, HotkeyAction? forAction, Snapshot? forSnapshot, HostOs? os = null, string? forWallpaper = null)
     {
         var list = new List<string>();
         if (ReservedShortcuts.Contains(hk, os))
@@ -170,6 +171,11 @@ public static class HotkeyConflicts
         foreach (var s in cfg.Snapshots)
             if (!ReferenceEquals(s, forSnapshot) && Hotkey.Parse(s.Hotkey) == hk)
                 list.Add(L.F("« {0} » est déjà utilisé par l'espace de travail « {1} ».", hk.Label(os), s.Name));
+        if (forWallpaper != "" && Hotkey.Parse(cfg.Wallpaper.NextHotkey) == hk)
+            list.Add(L.F("« {0} » est déjà utilisé par « {1} ».", hk.Label(os), L.T("Image de fond suivante")));
+        foreach (var p in cfg.Wallpaper.Profiles)
+            if (p.Name != forWallpaper && Hotkey.Parse(p.Hotkey) == hk)
+                list.Add(L.F("« {0} » est déjà utilisé par le fond d'écran « {1} ».", hk.Label(os), p.Name));
         return list;
     }
 }

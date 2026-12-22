@@ -71,7 +71,8 @@ Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
 - **Règles par application** : ouvrez toujours votre messagerie dans la zone 2, ou laissez une application
   tranquille.
 - **Espaces de travail** : enregistrez la place de toutes vos fenêtres et retrouvez-la d'un clic ou d'un raccourci.
-- **Fonds d'écran** : une image par écran, ou une seule étendue sur plusieurs. Le fond d'avant revient quand vous
+- **Fonds d'écran** : une image par écran, par zone, ou une seule étendue sur plusieurs écrans, avec cadrage, couleurs et
+  diaporama. Des profils peuvent suivre l'heure, le thème de Windows ou vos écrans. Le fond d'avant revient quand vous
   désactivez la fonction.
 - **Marge entre les zones** : réglable ; à 0, les fenêtres se touchent sans aucun trait.
 

@@ -188,6 +188,12 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
 
     private void OnHotkey(int id)
     {
+        if (_hotkeys.ResolveWallpaper(id) is { } profile)
+        {
+            if (profile.Length == 0) _wallpaper.Step(1);
+            else _commands.SelectWallpaperProfile(profile);
+            return;
+        }
         var (action, snapshot, swapDir, swapCancel) = _hotkeys.Resolve(id);
         if (action is { } a) _engine.OnHotkey(a);
         else if (snapshot is not null && !_engine.Paused) _engine.RestoreSnapshot(snapshot);

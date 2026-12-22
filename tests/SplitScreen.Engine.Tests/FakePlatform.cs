@@ -154,22 +154,35 @@ internal sealed class FakePlatform(int latency) : IPlatform
     public DesktopBackground? Restored;
     public int BackgroundReads;
     public string? ComposeFailure;
+    public readonly HashSet<string> Damaged = new();
+    public Func<string, (int, int)?> Sizes = _ => (100, 50);
+    public (int Width, int Height)? ImageSize(string file) => Sizes(file);
+    public SystemConditions Conditions { get; private set; }
+    public event Action? ConditionsChanged;
+    public void SetConditions(SystemConditions c) { Conditions = c; ConditionsChanged?.Invoke(); }
+    public bool Fullscreen;
+    public DateTimeOffset Clock => new DateTimeOffset(2026, 1, 5, 12, 0, 0, TimeSpan.Zero).AddMilliseconds(_now);
+    /// <summary>Minuteurs armés.</summary>
+    public int Timers => _timers.Count(t => t.Due != long.MaxValue);
     public void ChangeBackground(string file) { foreach (var id in Background.Images.Keys.ToList()) Background.Images[id] = file; BackgroundChanged?.Invoke(); }
-    public DesktopBackground ReadBackground() { BackgroundReads++; return Background with { Images = new(Background.Images) }; }
-    public IReadOnlyDictionary<string, string> ComposeBackground(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop)
+    /// <summary>Comme Windows : juste après un rétablissement, le fond lu est encore l'ancien.</summary>
+    public bool SlowBackground;
+    private DesktopBackground? _stale;
+    public DesktopBackground ReadBackground() { BackgroundReads++; var b = _stale ?? Background; return b with { Images = new(b.Images) }; }
+    public IReadOnlyDictionary<string, ComposeFailure> ComposeBackground(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop)
     {
-        if (ComposeFailure is { } reason) return work.ToDictionary(w => w.Plan.MonitorId, _ => reason);
+        if (ComposeFailure is { } reason) return work.ToDictionary(w => w.Plan.MonitorId, _ => new ComposeFailure("", reason));
         if (work.Count > 0) Composed.Add(work.Select(w => w.Plan).ToList());
         foreach (var (_, file) in work) File.WriteAllText(file, "");
-        return new Dictionary<string, string>();
+        return work.Where(w => w.Plan.Cells.Any(c => Damaged.Contains(c.File))).ToDictionary(w => w.Plan.MonitorId, w => new ComposeFailure(w.Plan.Cells.First(c => Damaged.Contains(c.File)).File, "abîmée"));
     }
     public void SetBackground(IReadOnlyDictionary<string, string> files) { foreach (var (id, f) in files) Background.Images[id] = f; BackgroundChanged?.Invoke(); }
-    public void RestoreBackground(DesktopBackground original) { Restored = original; Background = original with { Images = new(original.Images) }; }
+    public void RestoreBackground(DesktopBackground original) { Restored = original; if (SlowBackground) _stale = Background; Background = original with { Images = new(original.Images) }; }
     public nint MonitorFromWindow(nint hwnd) => 1;
     public nint MonitorFromCursor() => 1;
     public (int X, int Y) Cursor() => Pointer;
     public bool IsModifierDown(KeyModifiers modifier) => Keys.HasFlag(modifier);
-    public bool ExclusiveFullscreenRunning() => false;
+    public bool ExclusiveFullscreenRunning() => Fullscreen;
 
     public nint Foreground() => Windows.FirstOrDefault()?.Handle ?? 0;
     public IReadOnlyList<nint> WindowsZOrder() => Windows.Select(w => w.Handle).ToList();

@@ -10,6 +10,7 @@
     <!-- « SplitScreen » : assembly de l'application Windows (SplitScreen.App) -->
     <InternalsVisibleTo Include="SplitScreen" />
     <InternalsVisibleTo Include="SplitScreen.Engine.Tests" />
+    <InternalsVisibleTo Include="SplitScreen.App.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SplitScreen.Core\SplitScreen.Core.csproj" />

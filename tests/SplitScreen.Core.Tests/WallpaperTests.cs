@@ -88,7 +88,7 @@ public class WallpaperTests
     public void Surface_PropreAEcran_AvantCelleDesAutres()
     {
         var plans = WallpaperLogic.Plan(Profile(new WallpaperSurface { File = "autres" }, new WallpaperSurface { Monitors = ["G", "absent"], File = "gauche" }), Three);
-        Assert.Equal(["autres", "gauche", "autres"], plans.Select(p => p.Surface.File));
+        Assert.Equal(["autres", "gauche", "autres"], plans.Select(p => p.Cells[0].File));
         Assert.All(plans, p => Assert.Equal((p.Width, p.Height), (p.CanvasWidth, p.CanvasHeight))); // chacun séparément
         Assert.Empty(WallpaperLogic.Plan(Profile(), Three));
     }

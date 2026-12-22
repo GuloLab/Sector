@@ -15,7 +15,7 @@
 param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\publish\SplitScreen.exe'),
     [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) ('splitscreen-vm-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))),
-    [int]$TimeoutSec = 300,
+    [int]$TimeoutSec = 420,
     [switch]$Hidden # interne : le script se relance lui-même sur le bureau caché
 )
 $ErrorActionPreference = 'Stop'
@@ -36,6 +36,8 @@ if ($Hidden) {
         Start-Process $wsb -ArgumentList "connect --id $id"
         foreach ($i in 1..30) { [void](Invoke-Wsb exec --id $id -r ExistingLogin -c 'cmd.exe /c exit 0'); if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 1 }
         Start-Sleep -Seconds 5 # laisser le bureau de la VM finir de s'ouvrir
+        # Dans la VM jetable seulement, par « wsb exec » : Smart App Control y bloque SplitScreen.exe, qui n'est pas signé.
+        [void](Invoke-Wsb exec --id $id -r System -c 'cmd.exe /c reg add HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy /v VerifiedAndReputablePolicyState /t REG_DWORD /d 0 /f && CiTool.exe --refresh --json > C:\out\sac.txt 2>&1')
         foreach ($t in 'smoke-test', 'app-test', 'update-test', 'wallpaper-test') {
             [void](Invoke-Wsb exec --id $id -r ExistingLogin -c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\out\$t.ps1")
         }

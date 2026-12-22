@@ -70,8 +70,9 @@ You can change them in the SplitScreen window, *Shortcuts* page.
 - **Your own layouts**: an editor lets you split, resize and merge zones with the mouse.
 - **App rules**: always open your mail app in zone 2, or leave an app alone.
 - **Workspaces**: save where all your windows are and get it back with one click or a shortcut.
-- **Wallpapers**: one image per screen, or a single one across several. Your previous wallpaper comes back when you turn
-  this off.
+- **Wallpapers**: one image per screen, per zone, or a single one across several screens, with cropping, colours and
+  slideshows. Profiles can follow the time, the Windows theme or your screens. Your previous wallpaper comes back when you
+  turn this off.
 - **Gap between zones**: adjustable; at 0, windows touch each other with no line in between.
 
 ## Good to know

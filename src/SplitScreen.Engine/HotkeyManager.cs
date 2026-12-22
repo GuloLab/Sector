@@ -6,10 +6,12 @@ namespace SplitScreen.Engine;
 internal sealed class HotkeyManager : IDisposable
 {
     private const int SnapshotBase = 1000;
+    private const int WallpaperBase = 1500;
     private const int SwapBase = 900;
     private readonly IPlatform _platform;
     private readonly Dictionary<int, HotkeyAction> _actions = new();
     private readonly Dictionary<int, Snapshot> _snapshots = new();
+    private readonly Dictionary<int, (Hotkey Keys, string Profile)> _wallpapers = new(); // profil vide : image suivante
     private readonly List<int> _registered = new();
     private readonly List<int> _swapIds = new();
 
@@ -23,6 +25,9 @@ internal sealed class HotkeyManager : IDisposable
 
     /// <summary>Raccourcis d'espaces de travail refusés (nom de l'espace → message).</summary>
     public Dictionary<string, string> SnapshotProblems { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Raccourcis de fonds d'écran refusés (nom du profil, vide pour « image suivante » → message).</summary>
+    public Dictionary<string, string> WallpaperProblems { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Raccourcis libérés le temps d'une capture dans la fenêtre principale.</summary>
     public bool Suspended { get; private set; }
@@ -41,7 +46,7 @@ internal sealed class HotkeyManager : IDisposable
     public bool IsAvailable(Hotkey hk)
     {
         var text = hk.ToString();
-        if (!Suspended && (Effective.ContainsValue(text) || _snapshots.Values.Any(s => Hotkey.Parse(s.Hotkey) == hk))) return true;
+        if (!Suspended && (Effective.ContainsValue(text) || _snapshots.Values.Any(s => Hotkey.Parse(s.Hotkey) == hk) || _wallpapers.Values.Any(w => w.Keys == hk))) return true;
         const int probe = 1999;
         bool ok = _platform.RegisterHotkey(probe, hk);
         if (ok) _platform.UnregisterHotkey(probe);
@@ -100,6 +105,21 @@ internal sealed class HotkeyManager : IDisposable
             }
             sid++;
         }
+        if (cfg.Wallpaper.Enabled && _platform.Features.HasFlag(PlatformFeatures.Wallpaper))
+        {
+            int wid = WallpaperBase;
+            foreach (var (name, text) in cfg.Wallpaper.Profiles.Select(p => (p.Name, p.Hotkey)).Prepend(("", cfg.Wallpaper.NextHotkey)))
+            {
+                if (Hotkey.Parse(text) is not { } hk) continue;
+                if (TryRegister(wid, hk)) _wallpapers[wid] = (hk, name);
+                else
+                {
+                    problems.Add(L.F("Fond d'écran : « {0} » déjà pris.", hk.Label()));
+                    WallpaperProblems[name] = L.T("déjà pris par une autre application");
+                }
+                wid++;
+            }
+        }
         foreach (var p in problems) Log.Warn("Raccourci : " + p);
         Log.Debug("Identifiants des raccourcis : " + string.Join(" ", _actions.Select(a => $"{a.Value}={a.Key}")) + $" SwapLeft={SwapBase}"); // lus par smoke-test.ps1 -Silent
         return problems;
@@ -122,6 +142,9 @@ internal sealed class HotkeyManager : IDisposable
         return (null, null, null, false);
     }
 
+    /// <summary>Raccourci de fond d'écran : le profil à appliquer, ou vide pour l'image suivante ; null si ce n'en est pas un.</summary>
+    public string? ResolveWallpaper(int id) => _wallpapers.TryGetValue(id, out var w) ? w.Profile : null;
+
     /// <summary>Flèches seules (et Échap) pendant le mode échange ; toujours libérées ensuite.</summary>
     public void SetSwapKeys(bool on)
     {
@@ -140,6 +163,8 @@ internal sealed class HotkeyManager : IDisposable
         _actions.Clear();
         if (keepStatus) return; // Suspend : l'état affiché reste celui d'avant la capture
         _snapshots.Clear();
+        _wallpapers.Clear();
+        WallpaperProblems.Clear();
         Effective.Clear();
         Problems.Clear();
         SnapshotProblems.Clear();

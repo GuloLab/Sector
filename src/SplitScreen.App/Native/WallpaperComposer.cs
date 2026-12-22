@@ -2,6 +2,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using SplitScreen.Core;
+using SplitScreen.Engine;
 
 namespace SplitScreen.App.Native;
 
@@ -32,34 +33,64 @@ internal sealed record SourceImage(Bitmap Bitmap, int Width, int Height) : IDisp
 /// <summary>Compose l'image finale d'un écran (GDI+), exactement à sa taille. Tout le calcul de placement est dans Core.</summary>
 internal static class WallpaperComposer
 {
-    public static IReadOnlyDictionary<string, string> Compose(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop)
+    public static IReadOnlyDictionary<string, ComposeFailure> Compose(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop)
     {
-        var problems = new Dictionary<string, string>();
+        var problems = new Dictionary<string, ComposeFailure>();
         var writes = new List<(string Id, Task Task)>(); // l'écriture d'une image recouvre la lecture de la suivante
-        // Une seule image source en mémoire à la fois : jusqu'à 400 Mo chacune.
-        foreach (var group in work.GroupBy(w => w.Plan.Surface.Source == WallpaperSource.Image ? w.Plan.Surface.File : null))
+        // Une seule image source en mémoire à la fois, jusqu'à 400 Mo. Décoder la suivante en parallèle ne gagne rien : GDI+ sérialise.
+        SourceImage? held = null;
+        string wanted = "", loaded = "";
+        SourceImage One(string file)
+        {
+            wanted = file;
+            if (held is not null && loaded == file) return held;
+            held?.Dispose();
+            held = null;
+            held = Load(file);
+            loaded = file;
+            return held;
+        }
+        foreach (var (plan, file) in work.OrderBy(w => w.Plan.Cells.FirstOrDefault()?.File, StringComparer.OrdinalIgnoreCase))
         {
             if (stop.IsCancellationRequested) break;
+            wanted = "";
             try
             {
-                using var source = group.Key is null ? null : Load(group.Key);
-                foreach (var (plan, file) in group)
-                {
-                    var image = Draw(plan, source, plan.Width, plan.Height);
-                    writes.Add((plan.MonitorId, Task.Run(() => { using (image) image.Save(file, ImageFormat.Png); })));
-                }
+                var image = Draw(plan, One, plan.Width, plan.Height);
+                writes.Add((plan.MonitorId, Task.Run(() => { using (image) image.Save(file, ImageFormat.Png); })));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ExternalException)
             {
-                foreach (var (plan, _) in group) problems[plan.MonitorId] = ex.Message;
+                problems[plan.MonitorId] = new(wanted, ex.Message);
             }
         }
+        held?.Dispose();
         foreach (var (id, task) in writes)
             try { task.GetAwaiter().GetResult(); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException) { problems[id] = ex.Message; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException) { problems[id] = new("", ex.Message); }
         stop.ThrowIfCancellationRequested();
         return problems;
     }
+
+    /// <summary>Taille affichée, lue dans l'en-tête ; null si le fichier est absent, illisible ou trop grand.</summary>
+    public static (int Width, int Height)? Size(string file)
+    {
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            int w, h;
+            try
+            {
+                using var raw = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: false);
+                (w, h) = Orientation(raw) >= 5 ? (raw.Height, raw.Width) : (raw.Width, raw.Height);
+            }
+            catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or ExternalException) { (w, h) = WicImage.Size(file); }
+            return w > 0 && h > 0 && (long)w * h <= WallpaperLogic.MaxPixels ? (w, h) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or ExternalException) { return null; }
+    }
+
+    private static int Orientation(Image image) => image.PropertyIdList.Contains(0x0112) ? image.GetPropertyItem(0x0112)?.Value?[0] ?? 1 : 1;
 
     /// <summary>Lit une image, redressée selon son orientation EXIF.</summary>
     /// <param name="maxSide">Réduit l'image décodée à ce côté (aperçu) ; 0 = taille réelle.</param>
@@ -73,8 +104,8 @@ internal static class WallpaperComposer
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var raw = Open(stream, file);
             if ((long)raw.Width * raw.Height > WallpaperLogic.MaxPixels) throw new InvalidDataException(L.F("Image trop grande : {0}", file));
-            if (raw.PropertyIdList.Contains(0x0112))
-                raw.RotateFlip(raw.GetPropertyItem(0x0112)?.Value?[0] switch
+            if (Orientation(raw) is > 1 and var turned)
+                raw.RotateFlip(turned switch
                 {
                     2 => RotateFlipType.RotateNoneFlipX, 3 => RotateFlipType.Rotate180FlipNone, 4 => RotateFlipType.Rotate180FlipX,
                     5 => RotateFlipType.Rotate90FlipX, 6 => RotateFlipType.Rotate90FlipNone, 7 => RotateFlipType.Rotate270FlipX,
@@ -105,47 +136,109 @@ internal static class WallpaperComposer
     }
 
     /// <summary>Dessine la partie de la toile vue par l'écran, à la taille demandée (celle de l'écran, ou d'un aperçu).</summary>
-    public static Bitmap Draw(WallpaperPlan plan, SourceImage? source, int width, int height)
+    /// <param name="load">Donne une image source ; elle peut libérer la précédente.</param>
+    public static Bitmap Draw(WallpaperPlan plan, Func<string, SourceImage> load, int width, int height)
     {
         var s = plan.Surface;
         var bitmap = new Bitmap(width, height, PixelFormat.Format32bppRgb);
-        using var g = Graphics.FromImage(bitmap);
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-        g.ScaleTransform((float)(width / plan.View.W), (float)(height / plan.View.H));
-        g.TranslateTransform((float)-plan.View.X, (float)-plan.View.Y);
-        var canvas = new RectD(0, 0, plan.CanvasWidth, plan.CanvasHeight);
-
-        if (source is null)
+        try
         {
-            Fill(g, s.Colors, canvas, s.Source == WallpaperSource.Gradient);
+            using var g = Graphics.FromImage(bitmap);
+            using var colors = new ImageAttributes();
+            colors.SetWrapMode(WrapMode.TileFlipXY); // sinon le lissage mêle du transparent au bord de l'image
+            var matrix = WallpaperLogic.Matrix(s.Adjust);
+            if (matrix is not null) colors.SetColorMatrix(new ColorMatrix(matrix));
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.ScaleTransform((float)(width / plan.View.W), (float)(height / plan.View.H));
+            g.TranslateTransform((float)-plan.View.X, (float)-plan.View.Y);
+            var canvas = new RectD(0, 0, plan.CanvasWidth, plan.CanvasHeight);
+
+            if (plan.Cells.Count == 0) Fill(g, s.Colors, canvas, s.Source == WallpaperSource.Gradient);
+            else if (s.Backdrop is WallpaperBackdrop.Color or WallpaperBackdrop.Gradient) Fill(g, s.BackdropColors, canvas, s.Backdrop == WallpaperBackdrop.Gradient);
+            else Behind(g, s, load(plan.Cells[0].File), canvas, matrix, colors); // entre les zones aussi
+            foreach (var cell in plan.Cells)
+            {
+                var source = load(cell.File);
+                var state = g.Save();
+                if (plan.Cells.Count > 1)
+                {
+                    g.SetClip(new RectangleF((float)cell.Area.X, (float)cell.Area.Y, (float)cell.Area.W, (float)cell.Area.H));
+                    if (s.Backdrop is WallpaperBackdrop.Dominant or WallpaperBackdrop.Blur) Behind(g, s, source, cell.Area, matrix, colors);
+                }
+                DrawCell(g, s, source, cell.Area, matrix, colors);
+                g.Restore(state);
+            }
+            if (s.Adjust.Darken > 0)
+            {
+                using var shade = new SolidBrush(Color.FromArgb(s.Adjust.Darken * 255 / 100, Color.Black));
+                g.ResetTransform();
+                g.FillRectangle(shade, 0, 0, width, height);
+            }
             return bitmap;
         }
-        var place = WallpaperLogic.Place(s.Fit, source.Width, source.Height, canvas.W, canvas.H);
-        switch (s.Backdrop)
-        {
-            case WallpaperBackdrop.Blur:
-                // Une réduction très forte, agrandie, est un flou : inutile de filtrer l'image entière.
-                using (var small = new Bitmap(source.Bitmap, 24, Math.Max(1, 24 * source.Height / source.Width)))
-                    DrawImage(g, small, WallpaperLogic.Place(WallpaperFit.Fill, source.Width, source.Height, canvas.W, canvas.H));
-                break;
-            case WallpaperBackdrop.Dominant: g.Clear(Color.FromArgb(255, Color.FromArgb(source.Dominant))); break;
-            default: Fill(g, s.BackdropColors, canvas, s.Backdrop == WallpaperBackdrop.Gradient); break;
-        }
-        if (s.Fit != WallpaperFit.Tile) { DrawImage(g, source.Bitmap, place); return bitmap; }
-        // Seulement les carreaux visibles sur cet écran.
-        for (double y = Math.Floor(plan.View.Y / place.H) * place.H; y < plan.View.Bottom; y += place.H)
-            for (double x = Math.Floor(plan.View.X / place.W) * place.W; x < plan.View.Right; x += place.W)
-                DrawImage(g, source.Bitmap, place with { X = x, Y = y });
-        return bitmap;
+        catch { bitmap.Dispose(); throw; }
     }
 
-    private static void DrawImage(Graphics g, Bitmap image, RectD to)
+    /// <summary>Remplit une partie de la toile avec la couleur dominante de l'image, ou avec l'image floutée.</summary>
+    private static void Behind(Graphics g, WallpaperSurface s, SourceImage source, RectD area, float[][]? matrix, ImageAttributes colors)
     {
+        if (s.Backdrop == WallpaperBackdrop.Blur)
+        {
+            using var small = Shrink(source, 24);
+            var to = WallpaperLogic.Place(WallpaperFit.Fill, source.Width, source.Height, area.W, area.H);
+            DrawImage(g, small, to with { X = to.X + area.X, Y = to.Y + area.Y }, colors);
+            return;
+        }
+        using var fill = new SolidBrush(Color.FromArgb(255, Color.FromArgb(WallpaperLogic.Adjust(matrix, source.Dominant))));
+        g.FillRectangle(fill, (float)area.X - 1, (float)area.Y - 1, (float)area.W + 2, (float)area.H + 2);
+    }
+
+    private static void DrawCell(Graphics g, WallpaperSurface s, SourceImage source, RectD area, float[][]? matrix, ImageAttributes colors)
+    {
+        var f = s.Framing;
+        var place = WallpaperLogic.Place(s.Fit, source.Width, source.Height, area.W, area.H, f);
+        using var blurred = s.Adjust.Blur > 0 && WallpaperLogic.BlurWidth(s.Adjust.Blur, place.W) is var w && w < source.Bitmap.Width ? Shrink(source, w) : null;
+        var image = blurred ?? source.Bitmap;
+        bool tile = s.Fit == WallpaperFit.Tile;
+        double cx = area.X + (tile ? area.W / 2 : place.X + place.W / 2), cy = area.Y + (tile ? area.H / 2 : place.Y + place.H / 2);
+        if (f.Rotate != 0 || f.FlipX || f.FlipY) // autour du centre
+        {
+            g.TranslateTransform((float)cx, (float)cy);
+            g.RotateTransform(f.Rotate);
+            g.ScaleTransform(f.FlipX ? -1 : 1, f.FlipY ? -1 : 1);
+            g.TranslateTransform((float)-cx, (float)-cy);
+        }
+        var at = place with { X = area.X + place.X, Y = area.Y + place.Y };
+        // Réduire en tournant ou en recolorant : le lissage bicubique y est deux fois plus lent, sans différence visible.
+        if ((f.Rotate != 0 || matrix is not null) && place.W <= image.Width) g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+        if (!tile) { DrawImage(g, image, at, colors); return; }
+        using var repeat = new ImageAttributes();
+        repeat.SetWrapMode(WrapMode.Tile);
+        if (matrix is not null) repeat.SetColorMatrix(new ColorMatrix(matrix));
+        using var brush = new TextureBrush(image, new RectangleF(0, 0, image.Width, image.Height), repeat);
+        brush.TranslateTransform((float)at.X, (float)at.Y);
+        brush.ScaleTransform((float)(at.W / image.Width), (float)(at.H / image.Height));
+        g.FillRectangle(brush, g.VisibleClipBounds);
+    }
+
+    /// <summary>Copie réduite : agrandie, elle est floue. Bien plus rapide que filtrer l'image entière.</summary>
+    private static Bitmap Shrink(SourceImage source, int width)
+    {
+        var small = new Bitmap(width, Math.Max(1, (int)Math.Round((double)width * source.Height / source.Width)), PixelFormat.Format32bppPArgb);
+        using var g = Graphics.FromImage(small);
         using var edges = new ImageAttributes();
-        edges.SetWrapMode(WrapMode.TileFlipXY); // sinon le lissage mêle du transparent au bord de l'image
+        edges.SetWrapMode(WrapMode.TileFlipXY);
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        DrawImage(g, source.Bitmap, new(0, 0, small.Width, small.Height), edges);
+        return small;
+    }
+
+    private static void DrawImage(Graphics g, Bitmap image, RectD to, ImageAttributes attributes)
+    {
         PointF[] corners = [new((float)to.X, (float)to.Y), new((float)to.Right, (float)to.Y), new((float)to.X, (float)to.Bottom)];
-        g.DrawImage(image, corners, new RectangleF(0, 0, image.Width, image.Height), GraphicsUnit.Pixel, edges);
+        g.DrawImage(image, corners, new RectangleF(0, 0, image.Width, image.Height), GraphicsUnit.Pixel, attributes);
     }
 
     private static void Fill(Graphics g, WallpaperColors c, RectD canvas, bool gradient)

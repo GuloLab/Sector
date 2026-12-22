@@ -22,13 +22,17 @@ internal sealed record DesktopBackground(Dictionary<string, string> Images, int 
 
 /// <summary>
 /// Applique la clé « wallpaper » de la configuration. Suit <see cref="ZoneEngine.StateChanged"/> : réglage, écrans et
-/// configuration rechargée passent par là. Décide sur le thread du moteur, compose et parle au système en arrière-plan.
+/// configuration rechargée passent par là. Fait défiler les diaporamas et choisit le profil selon les déclencheurs. Décide
+/// sur le thread du moteur, compose et parle au système en arrière-plan.
 /// </summary>
 internal sealed class WallpaperService : IDisposable
 {
     private const string Off = "";
 
     private sealed record Shown(string File, string Key);
+
+    /// <summary>Image choisie par un diaporama pour un emplacement.</summary>
+    private sealed record Current(string File, DateTimeOffset Since);
 
     /// <summary>Mémoire entre deux lancements (wallpaper-state.json).</summary>
     private sealed class State
@@ -38,6 +42,15 @@ internal sealed class WallpaperService : IDisposable
         public Dictionary<string, Shown> Shown { get; set; } = new();
         /// <summary>Le fond a été changé hors de SplitScreen, qui n'y touche plus.</summary>
         public bool Released { get; set; }
+        /// <summary>« profil↵emplacement » → image du diaporama.</summary>
+        public Dictionary<string, Current> Slots { get; set; } = new();
+        /// <summary>« profil↵écrans↵orientation » → avancement du diaporama.</summary>
+        public Dictionary<string, WallpaperCursor> Cursors { get; set; } = new();
+        public bool Paused { get; set; }
+        /// <summary>Dernier espace de travail restauré.</summary>
+        public string? Workspace { get; set; }
+        /// <summary>État du PC à la dernière évaluation des déclencheurs.</summary>
+        public string? Moment { get; set; }
     }
 
     private readonly ZoneEngine _engine;
@@ -50,13 +63,29 @@ internal sealed class WallpaperService : IDisposable
     private CancellationTokenSource? _work;
     private bool _disposed;
 
+    private IEngineTimer? _due; // armé sur la prochaine échéance, absent si rien n'est à faire
+    private DateTimeOffset _lastTry, _notBefore;
+    private int _step;
+    private bool _starting = true;
+    private string? _rules;
+    // Utilisés seulement par le travail en arrière-plan, un à la fois.
+    private readonly Dictionary<string, (List<string> Files, int At)> _history = new();
+    private readonly Dictionary<string, (int, int)> _sizes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _bad = new(StringComparer.OrdinalIgnoreCase), _told = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Exécution en arrière-plan ; remplacée par une exécution immédiate dans les tests.</summary>
     internal Func<Action, Task> Run { get; init; } = Task.Run;
+    internal Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.UtcNow;
+    internal TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
+    /// <summary>Dossier d'un diaporama qui n'en cite aucun.</summary>
+    internal string Pictures { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
 
     /// <summary>Écrans dont le fond n'a pas pu être composé → raison.</summary>
     public IReadOnlyDictionary<string, string> Problems { get; private set; } = new Dictionary<string, string>();
     public bool Released => _state.Released;
     public bool Locked => _platform.BackgroundLocked;
+    /// <summary>Diaporamas arrêtés par l'utilisateur.</summary>
+    public bool Paused => _state.Paused;
 
     /// <param name="folder">Dossier des images composées ; SplitScreen n'y efface que ses propres fichiers.</param>
     public WallpaperService(ZoneEngine engine, IPlatform platform, string statePath, string folder, Action saveConfig)
@@ -73,6 +102,8 @@ internal sealed class WallpaperService : IDisposable
         _wanted = _state.Original is null ? Off : "?";
         engine.StateChanged += OnStateChanged;
         platform.BackgroundChanged += OnBackgroundChanged;
+        platform.ConditionsChanged += OnConditionsChanged;
+        engine.SnapshotRestored += OnSnapshotRestored;
         OnStateChanged();
     }
 
@@ -80,12 +111,20 @@ internal sealed class WallpaperService : IDisposable
 
     private string Settings() => Config.Enabled ? JsonSerializer.Serialize(Config.Active()) : Off;
 
-    private List<WallpaperScreen> Screens() => _engine.MonitorStates.OrderByDescending(m => m.Info.IsPrimary)
-        .Select(m => new WallpaperScreen(m.Id, m.Info.Bounds, m.Info.Dpi, m.Info.MmWidth, m.Info.MmHeight)).ToList();
+    /// <summary>Écrans présents, le principal en premier ; leurs zones seulement si une surface s'en sert.</summary>
+    public List<WallpaperScreen> Screens()
+    {
+        bool zones = Config.Active()?.Surfaces.Any(s => s.PerZone) == true;
+        return _engine.MonitorStates.OrderByDescending(m => m.Info.IsPrimary)
+            .Select(m => new WallpaperScreen(m.Id, m.Info.Bounds, m.Info.Dpi, m.Info.MmWidth, m.Info.MmHeight, zones ? m.Zones : null)).ToList();
+    }
+
+    private string Wanted() => Config.Enabled ? Settings() + JsonSerializer.Serialize(Screens()) + string.Join('|', Config.Excluded) : Off;
 
     private void OnStateChanged()
     {
-        var want = Config.Enabled ? Settings() + string.Join('|', Screens()) : Off;
+        Follow();
+        var want = Wanted();
         if (want == _wanted) return;
         _wanted = want;
         _work?.Cancel();
@@ -101,6 +140,211 @@ internal sealed class WallpaperService : IDisposable
         _wanted = "?";
         OnStateChanged();
     }
+
+    // ── Diaporama ──
+
+    private static string Key(string profile, string slot) => profile + "\n" + slot;
+
+    private static bool Is(Current? c, WallpaperSurface s, string pictures) => c is not null && WallpaperShow.Belongs(s, c.File, pictures);
+
+    /// <summary>Image d'un emplacement ; null si le diaporama n'en a pas encore choisi.</summary>
+    public string? FileOf(WallpaperSurface surface, WallpaperSlot slot) =>
+        !WallpaperLogic.Rotates(surface, slot) ? WallpaperLogic.Fixed(surface, slot)
+        : _state.Slots.GetValueOrDefault(Key(Config.Active()?.Name ?? "", slot.Id)) is { } c && Is(c, surface, Pictures) ? c.File : null;
+
+    /// <summary>Images affichées, écran par écran. <c>Rotates</c> : elle vient d'un diaporama.</summary>
+    public IReadOnlyList<(string MonitorId, string File, bool Rotates)> Images()
+    {
+        if (!Config.Enabled || Config.Active() is not { } profile) return [];
+        return Screens().SelectMany(s => WallpaperLogic.Slots(profile, [s]).Select(x => (s.Id, File: FileOf(x.Surface, x.Slot) ?? "", Rotates: WallpaperLogic.Rotates(x.Surface, x.Slot))))
+            .Where(x => x.File.Length > 0).Distinct().ToList();
+    }
+
+    /// <summary>Un diaporama est-il en service sur les écrans présents ?</summary>
+    public bool HasSlideshow => Config.Enabled && Config.Active() is { } p && WallpaperLogic.Slots(p, Screens()).Any(x => WallpaperLogic.Rotates(x.Surface, x.Slot));
+
+    /// <summary>Image suivante (1) ou précédente (-1) de chaque diaporama, sans attendre.</summary>
+    public void Step(int direction)
+    {
+        if (!Config.Enabled || _state.Released) return;
+        _step = direction;
+        if (_work is null) OnTimer();
+        else { _work.Cancel(); _timer.Start(); }
+    }
+
+    public void SetPaused(bool paused)
+    {
+        _state.Paused = paused;
+        SaveState();
+        Arm();
+        _engine.RaiseStateChanged();
+    }
+
+    private Func<WallpaperSlideshow, bool> Suspended()
+    {
+        var c = _platform.Conditions;
+        bool paused = _state.Paused, full = _platform.ExclusiveFullscreenRunning();
+        return s => paused || (s.PauseBattery && c.OnBattery) || (s.PauseLocked && c.Locked) || (s.PauseFullscreen && full);
+    }
+
+    private DateTimeOffset DueOf(WallpaperSurface surface, DateTimeOffset since, DateTimeOffset now) =>
+        WallpaperShow.Due(surface.Slideshow, since > now ? now : since, Zone); // horloge reculée entre-temps
+
+    /// <summary>
+    /// Arme l'unique minuteur sur la prochaine échéance : image à changer, début ou fin d'une plage horaire. Rien à faire, pas
+    /// de minuteur. Le plein écran exclusif n'émet pas d'événement : il est regardé de nouveau chaque minute, une fois l'heure passée.
+    /// </summary>
+    private void Arm()
+    {
+        _due?.Dispose();
+        _due = null;
+        if (_disposed || !Config.Enabled || _state.Released || Config.Active() is not { } profile || _platform.BackgroundLocked) return;
+        var now = Now();
+        var next = WallpaperShow.NextBoundary(Config.Triggers, now, Zone);
+        var conditions = _platform.Conditions;
+        foreach (var (surface, slot) in WallpaperLogic.Slots(profile, Screens()).Where(x => WallpaperLogic.Rotates(x.Surface, x.Slot)))
+        {
+            var show = surface.Slideshow;
+            if (_state.Paused || (show.PauseBattery && conditions.OnBattery) || (show.PauseLocked && conditions.Locked)) continue;
+            var due = DueOf(surface, _state.Slots.GetValueOrDefault(Key(profile.Name, slot.Id))?.Since ?? _lastTry, now);
+            if (due <= now && show.PauseFullscreen && _platform.ExclusiveFullscreenRunning()) due = now.AddMinutes(1);
+            if (next is null || due < next) next = due;
+        }
+        if (next is not { } at) return;
+        if (at < _notBefore) at = _notBefore;
+        _due = _platform.CreateTimer((int)Math.Clamp((at - now).TotalMilliseconds + 1, 50, TimeSpan.FromHours(24).TotalMilliseconds), OnDue);
+        _due.Start();
+    }
+
+    private void OnDue()
+    {
+        _due?.Stop();
+        Follow();
+        if (_work is null) OnTimer(); // réarme à la fin
+    }
+
+    private void OnConditionsChanged()
+    {
+        if (!Config.Enabled) return;
+        Follow();
+        if (_work is null) Arm();
+    }
+
+    /// <summary>Choisit les images des emplacements qui n'en ont pas, et change celles qui le doivent. En arrière-plan.</summary>
+    /// <returns>Vrai si une image a changé.</returns>
+    private bool Choose(WallpaperProfile profile, IReadOnlyList<WallpaperScreen> screens, Dictionary<string, Current> slots, Dictionary<string, WallpaperCursor> cursors,
+        IReadOnlyCollection<string> excluded, int step, bool starting, Func<WallpaperSlideshow, bool> suspended, DateTimeOffset now)
+    {
+        bool changed = false;
+        foreach (var group in WallpaperLogic.Slots(profile, screens).Where(x => WallpaperLogic.Rotates(x.Surface, x.Slot)).GroupBy(x => x.Surface))
+        {
+            var (surface, all) = (group.Key, group.Select(x => x.Slot).ToList());
+            string K(WallpaperSlot s) => Key(profile.Name, s.Id);
+            bool Good(string file) => !_bad.Contains(file) && !excluded.Contains(file) && File.Exists(file);
+            void Show(WallpaperSlot s, string file)
+            {
+                changed |= slots.GetValueOrDefault(K(s))?.File != file;
+                slots[K(s)] = new(file, now);
+            }
+            List<string> Past(WallpaperSlot s) => _history.TryGetValue(K(s), out var h) ? h.Files : slots.GetValueOrDefault(K(s)) is { } c ? [c.File] : [];
+            int At(WallpaperSlot s) => _history.TryGetValue(K(s), out var h) ? h.At : Past(s).Count - 1;
+
+            var missing = all.Where(s => !Is(slots.GetValueOrDefault(K(s)), surface, Pictures) || !Good(slots[K(s)].File)).ToList();
+            if (step != 0 && missing.Count == 0)
+            {
+                // Dans l'historique : revenir en arrière, ou refaire le chemin.
+                var back = all.Where(s => At(s) + step >= 0 && At(s) + step < Past(s).Count && Good(Past(s)[At(s) + step]) && WallpaperShow.Belongs(surface, Past(s)[At(s) + step], Pictures)).ToList();
+                foreach (var s in back)
+                {
+                    var (files, at) = (Past(s), At(s) + step);
+                    _history[K(s)] = (files, at);
+                    Show(s, files[at]);
+                }
+                if (back.Count > 0 || step < 0) continue;
+            }
+            var show = surface.Slideshow;
+            bool turn = step > 0 || (!suspended(show) && ((starting && show.AtStart) || all.Any(s => slots.GetValueOrDefault(K(s)) is { } c && DueOf(surface, c.Since, now) <= now)));
+            var todo = turn ? all : missing;
+            if (todo.Count == 0) continue;
+
+            var prefix = Key(profile.Name, string.Join("|", surface.Monitors)) + "\n";
+            var mine = cursors.Where(c => c.Key.StartsWith(prefix, StringComparison.Ordinal)).ToDictionary(c => c.Key[prefix.Length..], c => c.Value);
+            var current = all.Where(s => slots.ContainsKey(K(s))).ToDictionary(s => s.Id, s => slots[K(s)].File);
+            var picked = WallpaperShow.Next(surface, todo, current, Pool(surface).Where(f => !excluded.Contains(f.Path)).ToList(), mine, Size, () => Random.Shared.Next());
+            foreach (var (k, c) in mine) cursors[prefix + k] = c;
+            foreach (var s in todo)
+            {
+                if (!picked.TryGetValue(s.Id, out var file)) // rien d'utilisable : nouvel essai à la prochaine échéance
+                {
+                    if (slots.TryGetValue(K(s), out var c)) slots[K(s)] = c with { Since = now };
+                    continue;
+                }
+                var past = Past(s).Take(At(s) + 1).Append(file).TakeLast(50).ToList();
+                _history[K(s)] = (past, past.Count - 1);
+                Show(s, file);
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>Images d'une source. Les fichiers restés dans le nuage sont ignorés : les lire les téléchargerait.</summary>
+    private List<WallpaperFile> Pool(WallpaperSurface s)
+    {
+        bool dated = s.Slideshow.Order == WallpaperOrder.Date;
+        WallpaperFile Of(string f) => new(f, dated ? File.GetLastWriteTimeUtc(f) : default);
+        if (s.Source == WallpaperSource.Image) return s.Files.Select(Of).ToList();
+        const FileAttributes recall = (FileAttributes)0x400000; // FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
+        var options = new EnumerationOptions { RecurseSubdirectories = s.Subfolders, MaxRecursionDepth = 20, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.Offline | recall };
+        return WallpaperShow.FoldersOf(s, Pictures).Where(Directory.Exists).SelectMany(d => Directory.EnumerateFiles(d, "*", options))
+            .Where(f => WallpaperShow.Extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).Select(Of).ToList();
+    }
+
+    private (int, int)? Size(string file)
+    {
+        if (_bad.Contains(file)) return null;
+        if (_sizes.TryGetValue(file, out var known)) return known;
+        if (!File.Exists(file)) return null;
+        if (_platform.ImageSize(file) is not { } size)
+        {
+            if (_told.Add(file)) Log.Warn("Image de fond ignorée, illisible ou trop grande : " + file);
+            return null;
+        }
+        if (_sizes.Count > 20_000) _sizes.Clear();
+        return _sizes[file] = size;
+    }
+
+    // ── Déclencheurs ──
+
+    private void OnSnapshotRestored(string name)
+    {
+        if (!Config.Enabled) return;
+        _state.Workspace = name;
+        Follow(restored: true);
+    }
+
+    /// <summary>
+    /// Applique le profil du premier déclencheur qui correspond, si l'état du PC vient de changer. Sinon le profil choisi à la
+    /// main reste ; modifier les déclencheurs ne les évalue pas non plus.
+    /// </summary>
+    private void Follow(bool restored = false)
+    {
+        var cfg = Config;
+        if (!cfg.Enabled || cfg.Triggers.Count == 0) { _rules = null; return; }
+        var now = TimeZoneInfo.ConvertTime(Now(), Zone);
+        var moment = new WallpaperMoment(MonitorIds.SetKey(_engine.MonitorStates.Select(m => m.Id)), _platform.Conditions.DarkTheme, TimeOnly.FromDateTime(now.DateTime), _state.Workspace);
+        var (rules, signature) = (JsonSerializer.Serialize(cfg.Triggers), WallpaperShow.Signature(cfg.Triggers, moment));
+        bool changed = restored || (_state.Moment is { } before && before != signature && (_rules is null || _rules == rules));
+        _rules = rules;
+        if (_state.Moment != signature) { _state.Moment = signature; SaveState(); }
+        if (!changed || _state.Released || WallpaperShow.Choose(cfg.Triggers, moment) is not { } name || cfg.Active()?.Name == name || cfg.Profiles.All(p => p.Name != name)) return;
+        cfg.ActiveProfile = name;
+        _settings = Settings(); // ce n'est pas l'utilisateur : ne pas reprendre la main sur un fond choisi dans le système
+        Log.Info($"Fond d'écran : profil « {name} » choisi par un déclencheur.");
+        _saveConfig();
+        _engine.RaiseStateChanged();
+    }
+
+    // ── Application ──
 
     /// <summary>Lit le fond actuel, sans rien modifier.</summary>
     public async Task<DesktopBackground> ReadAsync()
@@ -148,10 +392,13 @@ internal sealed class WallpaperService : IDisposable
         catch (Exception ex)
         {
             Log.Error("Fond d'écran", ex);
+            _notBefore = Now().AddMinutes(1);
             Problems = new Dictionary<string, string> { [""] = ex.Message };
         }
         finally { _work = null; }
-        if (!_disposed) _engine.RaiseStateChanged();
+        if (_disposed) return;
+        Arm();
+        _engine.RaiseStateChanged();
     }
 
     private async Task Apply(CancellationToken stop)
@@ -160,6 +407,7 @@ internal sealed class WallpaperService : IDisposable
         bool byUser = Settings() != _settings;
         if (_state.Released && !byUser) return;
 
+        _lastTry = Now();
         var now = await ReadAsync();
         stop.ThrowIfCancellationRequested();
         if (!byUser && ChangedOutside(now, _state.Shown)) { Release(); return; }
@@ -173,38 +421,76 @@ internal sealed class WallpaperService : IDisposable
         }
         if (Config.Active() is not { Surfaces.Count: > 0 })
         {
-            var profile = WallpaperLogic.FromCurrent(screens.Select(s => (s.Id, now.Images.GetValueOrDefault(s.Id, ""))).ToList(), now.Fit, now.Span, now.Color);
+            var start = WallpaperLogic.FromCurrent(screens.Select(s => (s.Id, now.Images.GetValueOrDefault(s.Id, ""))).ToList(), now.Fit, now.Span, now.Color);
             Config.Profiles.RemoveAll(p => p.Surfaces.Count == 0);
-            Config.Profiles.Add(profile);
-            Config.ActiveProfile = profile.Name;
+            Config.Profiles.Add(start);
+            Config.ActiveProfile = start.Name;
             _saveConfig();
-            _wanted = Settings() + string.Join('|', screens);
+            _wanted = Wanted();
         }
         var settings = Settings();
-        var plans = WallpaperLogic.Plan(Config.Active()!, screens);
+        var profile = JsonSerializer.Deserialize<WallpaperProfile>(settings)!; // copie : la page modifie l'original pendant le travail
+        var excluded = Config.Excluded.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var suspended = Suspended();
+        var (step, starting, time) = (_step, _starting, Now());
+        (_step, _starting) = (0, false);
+        var names = Config.Profiles.Select(p => p.Name + "\n").ToList();
+        bool Kept(string key) => names.Any(n => key.StartsWith(n, StringComparison.Ordinal));
+        var slots = _state.Slots.Where(s => Kept(s.Key)).ToDictionary(s => s.Key, s => s.Value);
+        var cursors = _state.Cursors.Where(s => Kept(s.Key)).ToDictionary(s => s.Key, s => s.Value);
+        bool changed = false;
+        await Run(() => changed = Choose(profile, screens, slots, cursors, excluded, step, starting, suspended, time));
+        (_state.Slots, _state.Cursors) = (slots, cursors);
+        if (changed) _engine.RaiseStateChanged(); // l'aperçu n'attend pas la composition
+        stop.ThrowIfCancellationRequested();
+
         var before = new Dictionary<string, Shown>(_state.Shown);
         var shown = new Dictionary<string, Shown>();
-        IReadOnlyDictionary<string, string> problems = new Dictionary<string, string>();
+        var problems = new Dictionary<string, string>();
+        // Reprise si une image du diaporama se révèle abîmée : la page lit les emplacements pendant ce temps, d'où les copies.
+        (slots, cursors) = (new(slots), new(cursors));
         await Run(() =>
         {
             Directory.CreateDirectory(_folder);
-            var todo = new List<(WallpaperPlan Plan, string File)>();
-            var keys = new Dictionary<string, string>();
-            foreach (var p in plans)
+            var ready = new Dictionary<string, Shown>();
+            for (int attempt = 0; ; attempt++)
             {
-                var key = JsonSerializer.Serialize(p) + (p.Surface.Source == WallpaperSource.Image ? File.GetLastWriteTimeUtc(p.Surface.File).Ticks : 0);
-                keys[p.MonitorId] = key;
-                if (before.TryGetValue(p.MonitorId, out var old) && old.Key == key && File.Exists(old.File) && now.Images.GetValueOrDefault(p.MonitorId) == old.File)
-                    shown[p.MonitorId] = old;
-                else todo.Add((p, Path.Combine(_folder, $"{Guid.NewGuid():N}.png")));
+                var rotating = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var plans = WallpaperLogic.Plan(profile, screens, (s, slot) =>
+                {
+                    if (!WallpaperLogic.Rotates(s, slot)) return WallpaperLogic.Fixed(s, slot);
+                    if (slots.GetValueOrDefault(Key(profile.Name, slot.Id)) is not { } c || !Is(c, s, Pictures) || _bad.Contains(c.File) || excluded.Contains(c.File) || !File.Exists(c.File)) return null; // disque absent : garder le fond
+                    rotating.Add(c.File);
+                    return c.File;
+                });
+                problems.Clear();
+                foreach (var s in screens.Where(s => WallpaperLogic.SurfaceOf(profile, s.Id) is not null && plans.All(p => p.MonitorId != s.Id)))
+                    problems[s.Id] = L.T("Aucune image utilisable dans cette source.");
+                var todo = new List<(WallpaperPlan Plan, string File)>();
+                var keys = new Dictionary<string, string>();
+                foreach (var p in plans)
+                {
+                    var key = keys[p.MonitorId] = JsonSerializer.Serialize(p) + string.Join('|', p.Cells.Select(c => c.File).Distinct().Select(f => File.GetLastWriteTimeUtc(f).Ticks));
+                    if (ready.TryGetValue(p.MonitorId, out var done) && done.Key == key) continue;
+                    ready.Remove(p.MonitorId);
+                    if (before.TryGetValue(p.MonitorId, out var old) && old.Key == key && File.Exists(old.File) && now.Images.GetValueOrDefault(p.MonitorId) == old.File) shown[p.MonitorId] = old;
+                    else todo.Add((p, Path.Combine(_folder, $"{Guid.NewGuid():N}.png")));
+                }
+                var failures = _platform.ComposeBackground(todo, stop);
+                stop.ThrowIfCancellationRequested();
+                foreach (var (p, file) in todo)
+                    if (failures.TryGetValue(p.MonitorId, out var f)) problems[p.MonitorId] = f.Reason;
+                    else ready[p.MonitorId] = new(file, keys[p.MonitorId]);
+                var damaged = failures.Values.Where(f => rotating.Contains(f.File)).ToList();
+                if (damaged.Count == 0 || attempt == 5) break;
+                foreach (var f in damaged) if (_bad.Add(f.File)) Log.Warn("Image de fond ignorée : " + f.Reason);
+                Choose(profile, screens, slots, cursors, excluded, 0, false, _ => true, time);
             }
-            problems = _platform.ComposeBackground(todo, stop);
-            stop.ThrowIfCancellationRequested();
-            var ready = todo.Where(t => !problems.ContainsKey(t.Plan.MonitorId)).ToDictionary(t => t.Plan.MonitorId, t => t.File);
-            if (ready.Count > 0) _platform.SetBackground(ready);
-            foreach (var (id, file) in ready) shown[id] = new(file, keys[id]);
+            if (ready.Count > 0) _platform.SetBackground(ready.ToDictionary(r => r.Key, r => r.Value.File));
+            foreach (var (id, s) in ready) shown[id] = s;
             foreach (var id in problems.Keys) if (before.TryGetValue(id, out var old)) shown[id] = old; // le fond actuel reste
         });
+        (_state.Slots, _state.Cursors) = (slots, cursors);
         foreach (var (id, reason) in problems)
             if (Problems.GetValueOrDefault(id) != reason) Log.Warn($"Fond d'écran de {id} : {reason}");
         Problems = problems;
@@ -223,20 +509,25 @@ internal sealed class WallpaperService : IDisposable
     {
         bool released = _state.Released;
         var shown = _state.Shown;
+        IEnumerable<string> used = [];
         await Run(() =>
         {
-            if (released || ChangedOutside(_platform.ReadBackground(), shown)) return;
-            _platform.RestoreBackground(original with
+            var now = _platform.ReadBackground();
+            used = now.Images.Values;
+            if (released || ChangedOutside(now, shown)) return;
+            var back = original with
             {
                 Images = original.Images.ToDictionary(i => i.Key, i => !File.Exists(i.Value) && File.Exists(Backup(i.Value)) ? Backup(i.Value) : i.Value),
-            });
+            };
+            _platform.RestoreBackground(back);
+            used = back.Images.Values; // et non relu : Windows répond encore l'ancien fond, et l'image rétablie serait effacée
         });
         _state = new();
         _settings = Off;
         Problems = new Dictionary<string, string>();
         File.Delete(_statePath);
         // Les copies de secours restent si le système les affiche : l'image d'origine avait disparu.
-        await Run(() => Clean(_platform.ReadBackground().Images.Values));
+        await Run(() => Clean(used));
         Log.Info("Fond d'écran d'origine rétabli.");
     }
 
@@ -280,6 +571,9 @@ internal sealed class WallpaperService : IDisposable
         _disposed = true;
         _engine.StateChanged -= OnStateChanged;
         _platform.BackgroundChanged -= OnBackgroundChanged;
+        _platform.ConditionsChanged -= OnConditionsChanged;
+        _engine.SnapshotRestored -= OnSnapshotRestored;
+        _due?.Dispose();
         _work?.Cancel();
         _timer.Dispose();
     }

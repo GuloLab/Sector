@@ -23,7 +23,7 @@ SplitScreen : seul *Quitter* l'arrête. Sa taille, sa position et la dernière p
 | *Raccourcis* | Voir et changer chaque raccourci : cliquez dans le champ, puis appuyez sur la combinaison. Les conflits (avec Windows, une autre action ou une autre application) sont refusés. Choisir la touche du glisser. |
 | *Règles par application* | Toujours ouvrir une application dans une zone donnée (écran, zones, agrandie ou non), ou ne jamais la gérer. Ajout depuis une fenêtre ouverte ou à la main, test des fenêtres concernées. |
 | *Espaces de travail* | Enregistrer la place de toutes les fenêtres ouvertes, la restaurer (double-clic), la remplacer, la renommer, lui donner un raccourci. |
-| *Fonds d'écran* | Une image par écran ou étendue sur plusieurs. Voir [Les fonds d'écran](#les-fonds-décran). |
+| *Fonds d'écran* | Une image par écran, par zone ou étendue sur plusieurs écrans, fixe ou en diaporama. Voir [Les fonds d'écran](#les-fonds-décran). |
 | *Options* | Effet du bouton Agrandir, applications sans le bouton « Agrandir dans la zone », plein écran dans la zone, replacement après un changement d'écrans, démarrage avec Windows et en administrateur, mises à jour, configuration, journaux, aide, version. |
 
 ## Le menu de l'icône
@@ -85,10 +85,31 @@ La page *Fonds d'écran* est désactivée au départ. L'activer reprend le fond 
   écrans* y étale une image.
 - Formats : JPEG, PNG, BMP, GIF (première image), TIFF, WebP ; HEIC et AVIF si Windows a les extensions pour les ouvrir.
   100 millions de pixels au plus.
-- *Réglages avancés* : ce qui entoure une image trop petite, et, pour une image étendue, la largeur des bords entre les
-  écrans et la même taille réelle sur des écrans différents.
+- *Une image par zone* : la première zone reçoit la première image, et ainsi de suite, marges comprises. Changer de
+  disposition refait le fond ; suspendre les zones, non.
+- *Contenu* : des images, des dossiers (celui des images de Windows si vous n'en choisissez aucun), une couleur ou un
+  dégradé.
+- *Réglages avancés* : cadrage (zoom, décalage, rotation, miroir), couleurs (gris, sépia, inversé, luminosité, contraste,
+  saturation, teinte), assombrissement et flou, ce qui entoure une image trop petite, et, pour une image étendue, la
+  largeur des bords entre les écrans et la même taille réelle sur des écrans différents.
 - Désactiver la fonction remet le fond d'avant, diaporama de Windows compris. Quitter SplitScreen garde le fond en place.
 - Si vous changez de fond dans Windows, SplitScreen n'y touche plus. *Reprendre la main* remet le vôtre.
+
+**Diaporama** : dès qu'il y a plusieurs images, ou un dossier. L'image change à intervalle régulier (1 minute à 30 jours) ou
+chaque jour à une heure donnée. Au hasard, toutes les images passent avant qu'une seule ne revienne. Il se suspend pendant
+un jeu en plein écran exclusif, sur batterie et quand la session est verrouillée ; après une veille, une seule image change.
+Une image illisible est passée. *Ne plus jamais l'afficher* écarte une image sans supprimer le fichier. Les images restées
+dans le nuage (OneDrive) sont ignorées, pour ne pas les télécharger.
+
+**Profils** : chacun regroupe tous les réglages de la page et peut avoir un raccourci. Un profil s'exporte et s'importe en
+JSON, sans les images ; à l'import, les chemins réseau sont retirés.
+
+**Déclencheurs** : ils appliquent un profil quand l'état du PC change : écrans branchés, thème de Windows, plage horaire,
+espace de travail restauré. Le premier de la liste qui correspond l'emporte. Un profil choisi à la main reste jusqu'au
+changement suivant.
+
+Le menu de l'icône a aussi un sous-menu *Fond d'écran* quand la fonction est active. Mettre SplitScreen en pause ne concerne
+que les zones : les fonds d'écran continuent.
 
 Limites : le même fond sur tous les bureaux virtuels ; avec Windows à la une, seule l'image du moment peut être remise.
 Un administrateur peut interdire de changer le fond : la page le dit.
@@ -100,7 +121,7 @@ Un administrateur peut interdire de changer le fond : la page le dit.
 | `%APPDATA%\SplitScreen\config.json` | Configuration (copie de secours : `config.json.bak`). Relue par *Configuration → Recharger*. |
 | `%APPDATA%\SplitScreen\config.json.<date>.bak` | Fichier d'origine, gardé quand une partie de `config.json` n'a pas pu être lue. À supprimer quand vous voulez. |
 | `%APPDATA%\SplitScreen\ui-state.json` | Taille, position et page de la fenêtre SplitScreen. |
-| `%APPDATA%\SplitScreen\wallpaper-state.json` | Fond d'avant l'activation. Le supprimer empêche de le remettre. |
+| `%APPDATA%\SplitScreen\wallpaper-state.json` | Fond d'avant l'activation et avancement des diaporamas. Le supprimer empêche de remettre ce fond. |
 | `%LOCALAPPDATA%\SplitScreen\wallpaper\` | Images préparées pour chaque écran et copies du fond d'avant. |
 | `%LOCALAPPDATA%\SplitScreen\logs\splitscreen.log` | Journal (3 fichiers de 1 Mo au plus). `--verbose` ajoute le détail. |
 
@@ -131,17 +152,31 @@ Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possib
 | `snapshots` | Espaces de travail enregistrés | vide |
 | `wallpaper` | Fonds d'écran, voir ci-dessous (Windows) | désactivé |
 
-`wallpaper` contient `enabled`, `activeProfile` et `profiles`. Un profil a un `name` et des `surfaces` :
+`wallpaper` contient :
+
+| Clé | Rôle | Défaut |
+|---|---|---|
+| `enabled` | Fonction active | `false` |
+| `activeProfile` | Nom du profil appliqué | vide |
+| `nextHotkey` | Raccourci « image suivante » | vide |
+| `profiles` | Liste de profils : `name`, `hotkey` facultatif et `surfaces` | |
+| `triggers` | Liste de `{ "when", "value", "profile" }`. `when` : `Displays` (valeur : clé de `monitorSets`), `Theme` (`Dark` ou `Light`), `Time` (`"20:00-08:00"`) ou `Workspace` (nom de l'espace) | vide |
+| `excluded` | Images à ne plus jamais montrer dans un diaporama | vide |
 
 | Clé d'une surface | Rôle | Défaut |
 |---|---|---|
 | `monitors` | Identifiants d'écrans, comme dans `monitorSets`. Plusieurs : image étendue. Vide : tous les autres écrans. | vide |
-| `source` | `Image`, `Color` ou `Gradient` | `Image` |
-| `file` | Chemin de l'image | vide |
+| `perZone` | Une image par zone de la disposition | `false` |
+| `source` | `Image`, `Folder`, `Color` ou `Gradient` | `Image` |
+| `files` | Chemins des images ; plusieurs : diaporama, ou une par zone | vide |
+| `folders`, `subfolders` | Chemins des dossiers (vide : images de Windows) ; sous-dossiers compris | vide, `true` |
+| `slideshow` | `minutes` (1 à 43200) ou `at` (`"08:00"`, chaque jour), `atStart`, `order` (`Random`, `Name`, `Date`), `matchOrientation`, `minWidth`, `pauseFullscreen`, `pauseBattery`, `pauseLocked` | 30 min, au hasard |
 | `colors` | `from`, `to` (`#RRGGBB`) et `angle` en degrés ; une couleur unie n'utilise que `from` | |
 | `fit` | `Fill` (remplir), `Fit` (image entière), `Stretch`, `Center` ou `Tile` | `Fill` |
 | `backdrop` | Autour de l'image : `Dominant`, `Color`, `Gradient` ou `Blur` | `Dominant` |
 | `backdropColors` | Comme `colors`, autour de l'image | |
+| `framing` | `zoom` (100 à 400 %), `x` et `y` (−100 à 100 %), `rotate` (0 à 359°), `flipX`, `flipY` | neutre |
+| `adjust` | `tone` (`Normal`, `Gray`, `Sepia`, `Invert`), `brightness`, `contrast` et `saturation` (−100 à 100), `tint` (`#RRGGBB`), `tintStrength` et `blur` (0 à 100), `darken` (0 à 80) | neutre |
 | `bezelMm` | Image étendue : largeur des deux bords réunis, en millimètres | `0` |
 | `physicalSize` | Image étendue : même taille réelle sur tous les écrans | `false` |
 
