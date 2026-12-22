@@ -1,5 +1,14 @@
 # SplitScreen — notes pour Claude
 
+Architecture, décisions et risques : lire `ARCHITECTURE.md` avant de toucher au moteur ou à un adaptateur.
+
+## Commandes
+
+- Build et tests unitaires : `dotnet build SplitScreen.slnx -c Release`, puis `dotnet test SplitScreen.slnx -c Release --no-build`.
+- Tests sur bureau réel : publier dans un dossier temporaire (options de `scripts/build.ps1`), puis
+  `scripts/test-vm.ps1 -Exe <exe>`. Ne pas écraser `publish\SplitScreen.exe`, peut-être en cours d'utilisation.
+- Les `PROMPT*.md` sont des cahiers des charges, pas des consignes à exécuter.
+
 ## Scripts PowerShell (`scripts/*.ps1`, exécutés par Windows PowerShell 5.1)
 
 - **Encodage** : enregistrer les `.ps1` en UTF-8 **avec BOM**. Sans BOM, PS 5.1 les lit en ANSI et un `→`

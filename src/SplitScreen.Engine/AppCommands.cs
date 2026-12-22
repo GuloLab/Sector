@@ -267,6 +267,7 @@ internal sealed class AppCommands
         if (p.Length == 0 || p.IndexOfAny(['\\', '/', ':']) >= 0) return false;
         if (Config.IgnoredProcesses.Contains(p, StringComparer.OrdinalIgnoreCase)) return true;
         Config.IgnoredProcesses.Add(p);
+        _engine.ForgetIgnored();
         Commit();
         return true;
     }

@@ -7,7 +7,7 @@ internal sealed class FakeWindow
     public required nint Handle;
     public string Process = "app.exe", ClassName = "App", Title = "Fenêtre";
     public RectI Rect, Normal;
-    public bool Maximized, Minimized, HasCaption = true;
+    public bool Maximized, Minimized, Hidden, HasCaption = true;
     /// <summary>Taille minimale imposée par l'application.</summary>
     public (int W, int H) Min;
     /// <summary>L'application annule tout placement reçu à l'état agrandi (Chromium).</summary>
@@ -153,10 +153,10 @@ internal sealed class FakePlatform(int latency) : IPlatform
     public nint Foreground() => Windows.FirstOrDefault()?.Handle ?? 0;
     public IReadOnlyList<nint> WindowsZOrder() => Windows.Select(w => w.Handle).ToList();
     public WindowFacts Facts(nint hwnd) => Get(hwnd) is { } w
-        ? new(w.ClassName, w.Title, w.Process, true, w.HasCaption, true, true, false)
+        ? new(w.ClassName, w.Title, w.Process, true, w.HasCaption, true, !w.Hidden, false)
         : new("", "", "", false, false, false, false, false);
     public bool Exists(nint hwnd) => Get(hwnd) is not null;
-    public bool IsVisible(nint hwnd) => Exists(hwnd);
+    public bool IsVisible(nint hwnd) => Get(hwnd) is { Hidden: false };
     public bool IsMinimized(nint hwnd) => Get(hwnd)?.Minimized == true;
     public bool IsMaximized(nint hwnd) => Get(hwnd)?.Maximized == true;
     public bool IsHung(nint hwnd) => false;

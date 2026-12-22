@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace SplitScreen.Core;
@@ -143,30 +145,85 @@ public static class ConfigStore
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public sealed record LoadResult(AppConfig Config, bool Migrated, IReadOnlyList<string> Warnings);
+    /// <summary>Lecture : un null inattendu est refusé. L'écriture, elle, doit toujours réussir.</summary>
+    private static readonly JsonSerializerOptions Strict = new(Json) { RespectNullableAnnotations = true };
+    private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    /// <summary>Lit, migre et complète une configuration. Ne lève jamais : un JSON invalide donne la configuration par défaut.</summary>
+    /// <param name="Warnings">Vide si tout le contenu a été repris.</param>
+    /// <param name="Error">Raison si rien n'a pu être lu, sinon null.</param>
+    public sealed record LoadResult(AppConfig Config, bool Migrated, IReadOnlyList<string> Warnings, string? Error = null);
+
+    /// <summary>
+    /// Lit, migre et complète une configuration. Ne lève jamais : un JSON invalide donne la configuration par défaut, une valeur
+    /// inconnue (faute de frappe, version plus récente) est seule ignorée.
+    /// </summary>
     public static LoadResult Parse(string? json)
     {
         var warnings = new List<string>();
-        if (string.IsNullOrWhiteSpace(json)) return new(new AppConfig(), true, warnings);
-        AppConfig? cfg;
+        if (json is null) return new(new AppConfig(), true, warnings);
         try
         {
-            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            using var doc = JsonDocument.Parse(json, Lenient);
             if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("la racine doit être un objet");
-            int version = doc.RootElement.TryGetProperty("version", out var v) && v.TryGetInt32(out int n) ? n : 0;
-            cfg = JsonSerializer.Deserialize<AppConfig>(json, Json);
-            if (cfg is null) throw new JsonException("vide");
+            int version = !doc.RootElement.TryGetProperty("version", out var v) ? 0
+                : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int n) ? n : AppConfig.CurrentVersion;
+            var cfg = Read(json, warnings);
+            DropNulls(cfg, warnings);
             bool migrated = Migrate(cfg, version, warnings);
             Normalize(cfg, warnings);
             return new(cfg, migrated, warnings);
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or ArgumentException) // ArgumentException : clé en double
         {
             warnings.Add(L.F("Configuration illisible, valeurs par défaut utilisées : {0}", ex.Message));
-            return new(new AppConfig(), true, warnings);
+            return new(new AppConfig(), true, warnings, ex.Message);
         }
+    }
+
+    /// <summary>Désérialise ; si une valeur est refusée, écarte seulement la clé, ou l'élément de liste, qui la contient.</summary>
+    private static AppConfig Read(string json, List<string> warnings)
+    {
+        try { return JsonSerializer.Deserialize<AppConfig>(json, Strict)!; }
+        catch (JsonException) { }
+        var root = JsonNode.Parse(json, documentOptions: Lenient)!.AsObject();
+        foreach (var (name, value) in root.ToList())
+        {
+            if (Accepts(name, value)) continue;
+            if (value is JsonObject map)
+            {
+                foreach (var (key, child) in map.ToList())
+                    if (!Accepts(name, new JsonObject { [key] = child?.DeepClone() })) { map.Remove(key); Skip($"{name}.{key}"); }
+            }
+            else if (value is JsonArray list)
+            {
+                for (int i = list.Count - 1; i >= 0; i--)
+                    if (!Accepts(name, new JsonArray(list[i]?.DeepClone()))) { list.RemoveAt(i); Skip($"{name}[{i}]"); }
+            }
+            if (!Accepts(name, value)) { root.Remove(name); Skip(name); }
+        }
+        return root.Deserialize<AppConfig>(Strict)!;
+
+        void Skip(string what) => warnings.Add(L.F("Réglage non reconnu, ignoré : {0}", what));
+        static bool Accepts(string name, JsonNode? value)
+        {
+            try { new JsonObject { [name] = value?.DeepClone() }.Deserialize<AppConfig>(Strict); return true; }
+            catch (JsonException) { return false; }
+        }
+    }
+
+    /// <summary>« null » reste permis comme élément de liste, et un champ absent d'une disposition vaut null.</summary>
+    private static void DropNulls(AppConfig cfg, List<string> warnings)
+    {
+        cfg.Rules.RemoveAll(r => r is null);
+        cfg.Snapshots.RemoveAll(s => s is null);
+        foreach (var s in cfg.Snapshots) s.Entries.RemoveAll(e => e is null);
+        cfg.IgnoredProcesses.RemoveAll(p => p is null);
+        cfg.CaptionButtonHiddenFor.RemoveAll(p => p is null);
+        foreach (var (key, set) in cfg.MonitorSets.ToList()) if (set is null) cfg.MonitorSets.Remove(key);
+        foreach (var (action, text) in cfg.Hotkeys.ToList()) if (text is null) cfg.Hotkeys[action] = "";
+        cfg.CustomLayouts.RemoveAll(l => l is null);
+        if (cfg.CustomLayouts.RemoveAll(l => l.Id is null || l.Name is null || l.Zones is null || l.Zones.Any(z => z is null)) > 0)
+            warnings.Add(L.F("Réglage non reconnu, ignoré : {0}", "customLayouts"));
     }
 
     private static bool Migrate(AppConfig cfg, int fromVersion, List<string> warnings)
@@ -233,7 +290,23 @@ public static class ConfigStore
 
     public static string Serialize(AppConfig cfg) => JsonSerializer.Serialize(cfg, Json);
 
-    public static LoadResult Load(string path) => Parse(File.Exists(path) ? File.ReadAllText(path) : null);
+    /// <summary>
+    /// Lit le fichier. S'il est illisible, la copie de secours prend le relais. Dès qu'une partie n'est pas reprise, l'original est
+    /// gardé à côté : les enregistrements suivants le remplacent, lui puis la copie de secours.
+    /// </summary>
+    public static LoadResult Load(string path)
+    {
+        if (!File.Exists(path)) return Parse(null);
+        var r = Parse(File.ReadAllText(path));
+        if (r.Warnings.Count == 0) return r;
+        if (r.Error is not null && File.Exists(path + ".bak") && Parse(File.ReadAllText(path + ".bak")) is { Error: null } backup)
+            r = new(backup.Config, true, [L.F("Configuration illisible, copie de secours utilisée : {0}", r.Error), .. backup.Warnings], r.Error);
+        // Nom tiré de la date du fichier : le relire ne crée pas de nouvelle copie.
+        string kept = string.Create(CultureInfo.InvariantCulture, $"{path}.{File.GetLastWriteTime(path):yyyyMMdd-HHmmss}.bak");
+        try { File.Copy(path, kept, overwrite: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return r; } // l'enregistrement échouera aussi
+        return r with { Warnings = [L.F("Fichier d'origine conservé : {0}", Path.GetFileName(kept)), .. r.Warnings] };
+    }
 
     /// <summary>Clé « language » de config.json, lue avant le chargement de la configuration (null si absente ou illisible).</summary>
     public static string? PeekLanguage(string path)

@@ -66,8 +66,10 @@ public static class WindowFilter
 {
     /// <summary>Fenêtre d'application de premier niveau que SplitScreen peut placer.</summary>
     public static bool IsManageable(WindowFacts f, IReadOnlyCollection<string> ignoredProcesses) =>
-        !f.IsOwnProcess && f.IsVisible && f.IsAppWindow
-        && !ignoredProcesses.Any(p => string.Equals(p, f.ProcessName, StringComparison.OrdinalIgnoreCase));
+        !f.IsOwnProcess && f.IsVisible && f.IsAppWindow && !IsIgnored(f, ignoredProcesses);
+
+    public static bool IsIgnored(WindowFacts f, IReadOnlyCollection<string> ignoredProcesses) =>
+        ignoredProcesses.Contains(f.ProcessName, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Plein écran sans bordure : non agrandie, sans barre de titre, couvrant exactement le moniteur.</summary>
     /// <remarks>Tolérance de 2 px : Chrome se place parfois 1 px plus court que l'écran en plein écran.</remarks>

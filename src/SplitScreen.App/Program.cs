@@ -224,6 +224,11 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
     public void ReloadConfig()
     {
         var loaded = ConfigStore.Load(_configPath);
+        if (loaded.Error is not null)
+        {
+            _tray.Balloon(L.T("Configuration"), L.F("Configuration illisible, réglages en cours gardés : {0}", loaded.Error), ToolTipIcon.Warning);
+            return;
+        }
         _engine.Config = loaded.Config;
         _engine.ApplyConfigChange();
         var problems = _hotkeys.RegisterAll(Config);

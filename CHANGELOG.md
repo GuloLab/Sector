@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## Non publié
+
+### Corrections
+- `config.json` illisible (faute de frappe, fichier abîmé) : SplitScreen reprend la copie de secours au lieu des réglages
+  par défaut, et garde le fichier d'origine à côté. *Recharger* conserve alors les réglages en cours.
+- Valeur inconnue dans `config.json` (retour à une version antérieure, par exemple) : elle seule est ignorée ; auparavant,
+  tous les réglages revenaient aux valeurs par défaut. Un élément `null` n'empêche plus SplitScreen de démarrer.
+- *Règles par application*, sous Windows : taper dans une règle ne ramène plus son écran à 1.
+- Supprimer une règle depuis l'icône pendant sa modification n'en écrase plus une autre.
+- Une application ajoutée aux applications ignorées n'est plus déplacée, même si elle était déjà dans une zone.
+- Suspendre les zones ne fait plus réapparaître une fenêtre réduite ou cachée, agrandie dans sa zone.
+- Changer de disposition pendant la suspension remet dans leur zone les fenêtres qui y étaient agrandies.
+
 ## 1.5.0 — 2026-12-20
 
 ### Ajouts

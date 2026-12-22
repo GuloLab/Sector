@@ -81,6 +81,7 @@ l'icône → *Écran N* → *Créer / modifier une disposition…*, ou `SplitScr
 | Fichier | Rôle |
 |---|---|
 | `%APPDATA%\SplitScreen\config.json` | Configuration (copie de secours : `config.json.bak`). Relue par *Configuration → Recharger*. |
+| `%APPDATA%\SplitScreen\config.json.<date>.bak` | Fichier d'origine, gardé quand une partie de `config.json` n'a pas pu être lue. À supprimer quand vous voulez. |
 | `%APPDATA%\SplitScreen\ui-state.json` | Taille, position et page de la fenêtre SplitScreen. |
 | `%LOCALAPPDATA%\SplitScreen\logs\splitscreen.log` | Journal (3 fichiers de 1 Mo au plus). `--verbose` ajoute le détail. |
 

@@ -97,6 +97,19 @@ public class UiLogicTests
     }
 
     [Fact]
+    public void Rule_deleted_during_its_edit_does_not_overwrite_another()
+    {
+        var cfg = new AppConfig { Rules = [new() { Process = "a.exe" }, new() { Process = "b.exe" }] };
+        var edited = RuleLogic.Store(cfg, cfg.Rules[0], new WindowRule { Process = "a2.exe" });
+        Assert.Equal(["a2.exe", "b.exe"], cfg.Rules.Select(r => r.Process));
+        Assert.Same(cfg.Rules[0], edited);
+        cfg.Rules.RemoveAt(0); // supprimée depuis le menu de l'icône
+        Assert.Null(RuleLogic.Store(cfg, edited, new WindowRule { Process = "a3.exe" }));
+        Assert.Equal("b.exe", cfg.Rules.Single().Process);
+        Assert.Same(RuleLogic.Store(cfg, null, new WindowRule { Process = "c.exe" }), cfg.Rules[1]);
+    }
+
+    [Fact]
     public void Rule_description_clone_and_normalize()
     {
         var r = new WindowRule { Process = "code.exe", ClassName = "Chrome_WidgetWin_1", TitleContains = "projet", Monitor = 2, Zones = [1, 2], Maximize = true };

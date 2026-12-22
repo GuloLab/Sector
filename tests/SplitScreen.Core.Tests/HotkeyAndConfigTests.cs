@@ -184,6 +184,69 @@ public class ConfigTests
         Assert.Single(ConfigStore.Parse("null").Warnings);
     }
 
+    /// <summary>Retour à une version antérieure, ou faute de frappe : seule la partie en cause est perdue.</summary>
+    [Theory]
+    [InlineData("\"hotkeys\": { \"Futur\": \"Ctrl+Alt+Win+W\", \"ZoomWindow\": \"Ctrl+Alt+Win+F1\" }", "hotkeys.Futur")]
+    [InlineData("\"maximizeMode\": \"Futur\"", "maximizeMode")]
+    [InlineData("\"gap\": \"3\"", "gap")]
+    [InlineData("\"version\": \"2\"", "version")]
+    [InlineData("\"rules\": [ { \"process\": \"a.exe\", \"action\": \"Futur\" }, { \"process\": \"b.exe\" } ]", "rules[0]")]
+    [InlineData("\"snapshots\": [ { \"name\": null } ]", "snapshots[0]")]
+    [InlineData("\"customLayouts\": [ { \"id\": \"x\", \"name\": \"X\" } ]", "customLayouts")]
+    public void Unknown_value_loses_nothing_else(string part, string named)
+    {
+        string version = part.Contains("version") ? "" : "\"version\": 2, ";
+        var r = ConfigStore.Parse($$"""{ {{version}}"ignoredProcesses": ["obs64.exe"], {{part}} }""");
+        Assert.Null(r.Error);
+        Assert.EndsWith(" " + named, Assert.Single(r.Warnings));
+        Assert.Equal("obs64.exe", r.Config.IgnoredProcesses.Single());
+        if (named.StartsWith("hotkeys")) Assert.Equal("Ctrl+Alt+Win+F1", r.Config.Hotkeys[HotkeyAction.ZoomWindow]);
+        if (named.StartsWith("rules")) Assert.Equal("b.exe", r.Config.Rules.Single().Process);
+    }
+
+    [Fact]
+    public void Null_elements_are_dropped()
+    {
+        foreach (int version in new[] { 1, 2 })
+        {
+            var c = ConfigStore.Parse($$"""
+                { "version": {{version}}, "gap": 4, "rules": [null], "snapshots": [null, { "name": "A", "entries": [null] }], "customLayouts": [null],
+                  "ignoredProcesses": [null], "captionButtonHiddenFor": [null], "monitorSets": { "k": null }, "hotkeys": { "ToggleZones": null } }
+                """).Config;
+            Assert.Equal(4, c.Gap);
+            Assert.Empty(c.Rules);
+            Assert.Empty(c.Snapshots.Single().Entries);
+            Assert.Empty(c.CustomLayouts);
+            Assert.Empty(c.IgnoredProcesses);
+            Assert.Empty(c.CaptionButtonHiddenFor);
+            Assert.Equal("grid2x2", c.LayoutIdFor("k", "m"));
+            Assert.Equal("", c.Hotkeys[HotkeyAction.ToggleZones]);
+        }
+    }
+
+    [Theory, InlineData("{ \"version\": 2, \"gap\": 3,, }"), InlineData(""), InlineData("{ \"gap\": 1, \"gap\": \"x\" }")]
+    public void Unreadable_file_uses_the_backup_and_is_kept(string broken)
+    {
+        var dir = Directory.CreateTempSubdirectory("ss-test-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "config.json");
+            File.WriteAllText(path, broken);
+            Assert.Equal(8, ConfigStore.Load(path).Config.Gap); // sans copie de secours : valeurs par défaut
+            ConfigStore.Save(path + ".bak", new AppConfig { Gap = 3 });
+            var r = ConfigStore.Load(path);
+            Assert.NotNull(r.Error);
+            Assert.True(r.Migrated);
+            Assert.Equal(3, r.Config.Gap);
+            // Même après deux enregistrements, qui remplacent le fichier puis la copie de secours.
+            ConfigStore.Save(path, r.Config);
+            ConfigStore.Save(path, r.Config);
+            Assert.Equal(broken, File.ReadAllText(Assert.Single(Directory.GetFiles(dir, "config.json.*-*.bak"))));
+            Assert.Empty(ConfigStore.Load(path).Warnings);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Fact]
     public void Save_is_atomic_and_keeps_backup()
     {

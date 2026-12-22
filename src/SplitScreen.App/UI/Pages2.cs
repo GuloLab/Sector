@@ -162,7 +162,8 @@ internal sealed class RulesPage : Page
     private readonly TableLayoutPanel _editor;
     /// <summary>Copie en cours d'édition ; recopiée dans la configuration dès qu'elle est valide.</summary>
     private WindowRule? _draft;
-    private int _draftIndex = -1;
+    /// <summary>Règle de la configuration que le brouillon remplace ; null pour une nouvelle règle.</summary>
+    private WindowRule? _edited;
 
     public RulesPage(SplitScreenContext ctx) : base(ctx)
     {
@@ -274,8 +275,8 @@ internal sealed class RulesPage : Page
             _list.Items.Add(new ListViewItem([r.Process, r.ClassName ?? "", r.TitleContains ?? "", RuleLogic.ActionText(r)]) { Tag = i });
         }
         _list.EndUpdate();
-        if (_draftIndex >= rules.Count) { _draftIndex = -1; _draft = null; }
-        if (_draftIndex >= 0) _list.Items[_draftIndex].Selected = true;
+        if (_edited is not null && !rules.Contains(_edited)) _edited = _draft = null; // supprimée ailleurs
+        if (_edited is not null) _list.Items[rules.IndexOf(_edited)].Selected = true;
 
         var monitors = Ctx.Engine.MonitorStates.OrderBy(m => m.Info.Number).ToList();
         int want = _draft?.Monitor ?? 1;
@@ -286,7 +287,8 @@ internal sealed class RulesPage : Page
             var m = monitors.FirstOrDefault(x => x.Info.Number == n);
             _monitor.Items.Add(m is null ? L.F("Écran {0} (absent)", n) : m.Label);
         }
-        if (!_process.Focused && !_class.Focused && !_title.Focused) LoadDraftIntoEditor();
+        _monitor.SelectedIndex = Math.Clamp(want - 1, 0, max - 1); // vidée ci-dessus
+        if (_draft is null || (!_process.Focused && !_class.Focused && !_title.Focused)) LoadDraftIntoEditor(); // ne pas remplacer le texte en cours de frappe
 
         _ignored.Items.Clear();
         foreach (var p in Ctx.Config.IgnoredProcesses) _ignored.Items.Add(p);
@@ -294,8 +296,8 @@ internal sealed class RulesPage : Page
 
     private void Edit(int index)
     {
-        _draftIndex = index;
-        _draft = index >= 0 && index < Ctx.Config.Rules.Count ? RuleLogic.Clone(Ctx.Config.Rules[index]) : null;
+        _edited = Ctx.Config.Rules.ElementAtOrDefault(index);
+        _draft = _edited is null ? null : RuleLogic.Clone(_edited);
         _msg.Text = _test.Text = "";
         Reload();
     }
@@ -303,7 +305,7 @@ internal sealed class RulesPage : Page
     private void NewDraft()
     {
         _list.SelectedItems.Clear();
-        _draftIndex = -1;
+        _edited = null;
         _draft = new WindowRule { Process = "", Monitor = 1, Zones = [1] };
         Reload();
         _process.Focus();
@@ -371,19 +373,17 @@ internal sealed class RulesPage : Page
         _draft.Maximize = _maximize.Checked;
         var errors = RuleLogic.Validate(_draft);
         if (errors.Count > 0) { _msg.Show(L.F("{0} (non enregistrée)", string.Join(" ", errors)), InfoBar.Kind.Warning); return; }
-        if (_draftIndex >= 0 && _draftIndex < Ctx.Config.Rules.Count) Ctx.Config.Rules[_draftIndex] = RuleLogic.Clone(_draft);
-        else { Ctx.Config.Rules.Add(RuleLogic.Clone(_draft)); _draftIndex = Ctx.Config.Rules.Count - 1; }
-        Cmd.UpdateRule(Ctx.Config.Rules[_draftIndex]);
+        if (RuleLogic.Store(Ctx.Config, _edited, _draft) is not { } stored) { Edit(-1); return; } // supprimée entre-temps
+        _edited = stored;
+        Cmd.UpdateRule(stored);
         ShowMessage(_msg, L.F("Règle enregistrée : {0}.", RuleLogic.Describe(_draft)), false);
     }
 
     private void DeleteSelected()
     {
-        if (_draftIndex < 0 || _draftIndex >= Ctx.Config.Rules.Count) return;
-        var r = Ctx.Config.Rules[_draftIndex];
+        if (_edited is not { } r) return;
         if (!Confirm(FindForm()!, L.F("Supprimer la règle « {0} » ?", RuleLogic.Describe(r)))) return;
-        _draft = null;
-        _draftIndex = -1;
+        _edited = _draft = null;
         Cmd.DeleteRule(r);
         ShowMessage(_msg, L.T("Règle supprimée."), false);
     }

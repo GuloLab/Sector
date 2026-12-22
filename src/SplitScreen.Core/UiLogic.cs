@@ -218,6 +218,16 @@ public static class RuleLogic
         Monitor = r.Monitor, Zones = r.Zones.ToList(), Maximize = r.Maximize,
     };
 
+    /// <summary>Enregistre une copie de <paramref name="draft"/> à la place de <paramref name="edited"/> (null = nouvelle règle).</summary>
+    /// <returns>La règle enregistrée, ou null si celle qu'on modifiait n'existe plus.</returns>
+    public static WindowRule? Store(AppConfig cfg, WindowRule? edited, WindowRule draft)
+    {
+        var copy = Clone(draft);
+        if (edited is null) { cfg.Rules.Add(copy); return copy; }
+        int i = cfg.Rules.IndexOf(edited);
+        return i < 0 ? null : cfg.Rules[i] = copy;
+    }
+
     /// <summary>Nom d'exécutable normalisé, espaces retirés ; sous Windows, « Outlook » → « Outlook.exe ».</summary>
     public static string NormalizeProcess(string text, HostOs? os = null)
     {

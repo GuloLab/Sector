@@ -112,6 +112,7 @@ internal sealed class DesktopHost : IAppHost
     public void ReloadConfig()
     {
         var loaded = ConfigStore.Load(ConfigPath);
+        if (loaded.Error is not null) { Notify(L.T("Configuration"), L.F("Configuration illisible, réglages en cours gardés : {0}", loaded.Error)); return; }
         Engine.Config = loaded.Config;
         Engine.ApplyConfigChange();
         var all = loaded.Warnings.Concat(_hotkeys.RegisterAll(Config)).ToList();

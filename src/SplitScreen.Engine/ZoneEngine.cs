@@ -1051,7 +1051,7 @@ internal sealed class ZoneEngine : IDisposable
             foreach (var (h, rec) in _store.All.ToList())
             {
                 if (!_platform.Exists(h) || rec.Zoom is not null || rec.Assignment is not { } a || a.MonitorId != ms.Id) continue;
-                if (MonitorOf(h) != ms) continue;
+                if (MonitorOf(h) != ms || _platform.IsMinimized(h) || !_platform.IsVisible(h)) continue; // agrandir la ferait réapparaître
                 if (_platform.IsMaximized(h) || rec.InFullscreen || rec.PseudoMaximized) saved[h] = a;
             }
             _store.Suspend(ms.Id, saved);
@@ -1155,10 +1155,14 @@ internal sealed class ZoneEngine : IDisposable
     {
         Config.SetLayout(_setKey, ms.Id, layoutId);
         ConfigChanged?.Invoke();
-        _store.Resume(ms.Id); // un changement de disposition met fin à la suspension
+        var back = _store.Resume(ms.Id); // un changement de disposition met fin à la suspension
         ApplyConfigChange();
         var fresh = Find(ms.Id);
         if (fresh is null) return;
+        if (HasZones(fresh))
+            foreach (var h in back.Keys) // agrandies sur l'écran entier par la suspension
+                if (_store.TryGet(h) is { PseudoMaximized: true, Zoom: null, Assignment: { } a } rec && _platform.IsMaximized(h))
+                    PseudoMaximize(h, rec, ZoneUnion(fresh, a));
         if (HasZones(fresh)) _platform.FlashZones([fresh], 900, fresh.Layout.Name);
         else _platform.ShowMessage(fresh, fresh.Layout.Name);
         Log.Info($"Disposition « {fresh.Layout.Name} » sur {fresh.Label}.");
@@ -1167,12 +1171,26 @@ internal sealed class ZoneEngine : IDisposable
     /// <summary>Après un changement de configuration (marges, dispositions) : recalcule et replace.</summary>
     public void ApplyConfigChange()
     {
+        ForgetIgnored();
         RefreshMonitors();
         foreach (var (h, rec) in _store.All.ToList())
             if (rec.Assignment is { } a && Find(a.MonitorId) is { } m && _platform.Exists(h) && !_platform.IsMinimized(h) && rec.Zoom is null)
                 ReapplyWindow(h, rec, m);
         InvalidateStacks();
         RaiseStateChanged();
+    }
+
+    /// <summary>Oublie les fenêtres des applications ignorées : déjà placées, elles suivraient encore les zones.</summary>
+    public void ForgetIgnored()
+    {
+        foreach (var h in _store.All.Select(kv => kv.Key).ToList())
+        {
+            if (!WindowFilter.IsIgnored(_platform.Facts(h), Config.IgnoredProcesses)) continue;
+            _store.Remove(h);
+            _settling.Remove(h);
+            SyncSeamless(h);
+        }
+        InvalidateStacks();
     }
 
     public void FlashMonitor(MonitorState ms)

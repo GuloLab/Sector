@@ -307,6 +307,59 @@ public class ZoneEngineTests
         Assert.Equal(Zone2, p.Visible(w));
     }
 
+    [Theory, InlineData(0), InlineData(40)]
+    public void Application_ignored_later_is_left_alone(int latency)
+    {
+        var (p, e) = Start(latency);
+        var w = p.Open(Floating, "obs64.exe");
+        Press(p, e, HotkeyAction.SendToZone2);
+        int moves = p.Moves;
+        e.Config.IgnoredProcesses.Add("OBS64.exe");
+        e.ForgetIgnored();
+        Press(p, e, HotkeyAction.ToggleZones);
+        Press(p, e, HotkeyAction.ToggleZones);
+        e.Config.Gap = 20;
+        e.ApplyConfigChange();
+        p.ChangeDisplays();
+        p.Advance(2000);
+        Assert.Equal(moves, p.Moves);
+        Assert.Equal(Zone2, p.Visible(w));
+    }
+
+    [Theory, InlineData(0), InlineData(40)]
+    public void Suspending_zones_leaves_minimized_and_hidden_windows_alone(int latency)
+    {
+        var (p, e) = Start(latency);
+        var minimized = p.Open(Floating);
+        Press(p, e, HotkeyAction.MaximizeInZone);
+        minimized.Minimized = true;
+        var hidden = p.Open(Floating);
+        Press(p, e, HotkeyAction.MaximizeInZone);
+        hidden.Hidden = true;
+        p.Open(Floating);
+        Press(p, e, HotkeyAction.ToggleZones);
+        Assert.False(minimized.Maximized);
+        Assert.False(hidden.Maximized);
+        Press(p, e, HotkeyAction.ToggleZones);
+        Assert.True(minimized.Minimized);
+    }
+
+    [Theory, InlineData(0), InlineData(40)]
+    public void Layout_change_while_suspended_brings_windows_back_to_their_zone(int latency)
+    {
+        var (p, e) = Start(latency);
+        var w = p.Open(Floating);
+        Press(p, e, HotkeyAction.MaximizeInZone);
+        Press(p, e, HotkeyAction.ToggleZones);
+        Assert.True(w.Maximized);
+        e.SetLayout(e.Primary!, "cols2");
+        p.Advance(1000);
+        Assert.False(w.Maximized);
+        Assert.Equal(new RectI(0, 0, 960, 1040), p.Visible(w));
+        Press(p, e, HotkeyAction.MaximizeInZone);
+        Assert.Equal(Floating, w.Rect);
+    }
+
     [Fact]
     public void Hotkey_already_taken_uses_the_fallback()
     {

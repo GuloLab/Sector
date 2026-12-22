@@ -556,7 +556,8 @@ internal sealed class RulesPage : Page
     private readonly StackPanel _editor;
     /// <summary>Copie en cours d'édition ; recopiée dans la configuration dès qu'elle est valide.</summary>
     private WindowRule? _draft;
-    private int _draftIndex = -1;
+    /// <summary>Règle de la configuration que le brouillon remplace ; null pour une nouvelle règle.</summary>
+    private WindowRule? _edited;
 
     public RulesPage(DesktopHost host) : base(host)
     {
@@ -622,13 +623,13 @@ internal sealed class RulesPage : Page
     protected override void OnReload()
     {
         var rules = Config.Rules;
-        if (_draftIndex >= rules.Count) { _draftIndex = -1; _draft = null; }
+        if (_edited is not null && !rules.Contains(_edited)) _edited = _draft = null; // supprimée ailleurs
         _list.Fill(rules.Select((r, i) => new Table.Line(i, false, r.Process, r.ClassName ?? "", r.TitleContains ?? "", RuleLogic.ActionText(r))), selectFirst: false);
-        _list.Selected = _draftIndex >= 0 ? _draftIndex : null;
+        _list.Selected = _edited is null ? null : rules.IndexOf(_edited);
 
         int count = Math.Max(Engine.MonitorStates.Count, _draft?.Monitor ?? 1);
         _monitor.ItemsSource = Enumerable.Range(1, count).Select(n => MonitorByNumber(n)?.Label ?? L.F("Écran {0} (absent)", n)).ToList();
-        if (_process.IsFocused || _class.IsFocused || _title.IsFocused) _monitor.SelectedIndex = (_draft?.Monitor ?? 1) - 1; // ne pas remplacer le texte en cours de frappe
+        if (_draft is not null && (_process.IsFocused || _class.IsFocused || _title.IsFocused)) _monitor.SelectedIndex = (_draft?.Monitor ?? 1) - 1; // ne pas remplacer le texte en cours de frappe
         else LoadDraft();
 
         var keep = _ignored.SelectedItem;
@@ -640,8 +641,8 @@ internal sealed class RulesPage : Page
 
     private void Edit(int index)
     {
-        _draftIndex = index;
-        _draft = index >= 0 && index < Config.Rules.Count ? RuleLogic.Clone(Config.Rules[index]) : null;
+        _edited = Config.Rules.ElementAtOrDefault(index);
+        _draft = _edited is null ? null : RuleLogic.Clone(_edited);
         _msg.Show("");
         ShowTest("");
         Reload();
@@ -702,18 +703,17 @@ internal sealed class RulesPage : Page
         _draft.Maximize = _maximize.IsChecked == true;
         var errors = RuleLogic.Validate(_draft);
         if (errors.Count > 0) { _msg.Show(L.F("{0} (non enregistrée)", string.Join(" ", errors)), true); return; }
-        if (_draftIndex >= 0 && _draftIndex < Config.Rules.Count) Config.Rules[_draftIndex] = RuleLogic.Clone(_draft);
-        else { Config.Rules.Add(RuleLogic.Clone(_draft)); _draftIndex = Config.Rules.Count - 1; }
-        Cmd.UpdateRule(Config.Rules[_draftIndex]);
+        if (RuleLogic.Store(Config, _edited, _draft) is not { } stored) { Edit(-1); return; } // supprimée entre-temps
+        _edited = stored;
+        Cmd.UpdateRule(stored);
         _msg.Show(L.F("Règle enregistrée : {0}.", RuleLogic.Describe(_draft)));
     }
 
     private async void DeleteSelected()
     {
-        if (_draftIndex < 0 || _draftIndex >= Config.Rules.Count) return;
-        var r = Config.Rules[_draftIndex];
+        if (_edited is not { } r) return;
         if (!await Ui.Confirm(Owner, L.F("Supprimer la règle « {0} » ?", RuleLogic.Describe(r)))) return;
-        (_draft, _draftIndex) = (null, -1);
+        _edited = _draft = null;
         Cmd.DeleteRule(r);
         _msg.Show(L.T("Règle supprimée."));
     }
