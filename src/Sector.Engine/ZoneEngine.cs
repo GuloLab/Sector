@@ -75,15 +75,22 @@ internal sealed class ZoneEngine : IDisposable
         _displayDebounce = platform.CreateTimer(800, () => { _displayDebounce!.Stop(); Safe(OnDisplayChangedNow); });
         _stackDebounce = platform.CreateTimer(250, () => { _stackDebounce!.Stop(); Safe(RefreshStacks); });
         _swapTimer = platform.CreateTimer(SwapWindowMs, EndSwap);
+        _captionTimer = platform.CreateTimer(CaptionSettleMs, () => Safe(SettleCaption));
+        _captionWatch = platform.CreateTimer(100, () => Safe(() => { if (TargetWindow() != _platform.CaptionTarget) RefreshCaption(); }));
         platform.WindowChanged += OnWindowEvent;
         platform.DisplayChanged += OnDisplayChanged;
         platform.CaptionClicked += OnCaptionClicked;
         platform.CaptionHideRequested += OnCaptionHideRequested;
+        platform.ConditionsChanged += OnConditionsChanged;
         RefreshMonitors();
     }
 
     private void OnCaptionClicked(nint hwnd) => Safe(() => ToggleZoneMaximize(hwnd));
     private void OnCaptionHideRequested(string process) => Safe(() => HideCaptionButtonFor(process));
+    private void OnConditionsChanged() => Safe(() =>
+    {
+        if (_platform.CaptionTarget != 0 || _captionPending) RefreshCaption(stale: true); // thème : relire la barre de titre
+    });
 
     private bool Has(PlatformFeatures feature) => _platform.Features.HasFlag(feature);
 
@@ -132,10 +139,13 @@ internal sealed class ZoneEngine : IDisposable
         _platform.DisplayChanged -= OnDisplayChanged;
         _platform.CaptionClicked -= OnCaptionClicked;
         _platform.CaptionHideRequested -= OnCaptionHideRequested;
+        _platform.ConditionsChanged -= OnConditionsChanged;
         _dragTimer.Dispose();
         _displayDebounce.Dispose();
         _stackDebounce.Dispose();
         _swapTimer.Dispose();
+        _captionTimer.Dispose();
+        _captionWatch.Dispose();
     }
 
     // ───────────────────────────── Moniteurs ─────────────────────────────
@@ -245,8 +255,10 @@ internal sealed class ZoneEngine : IDisposable
             finally
             {
                 SyncSeamless(hwnd);
-                // Le bouton de légende suit la fenêtre active (activation, déplacement, glisser, agrandissement).
-                if (ev == WindowEvent.Activated || hwnd == _platform.CaptionTarget || hwnd == TargetWindow()) RefreshCaption();
+                // Le bouton de légende suit la fenêtre active (activation, déplacement, glisser, agrandissement). Windows peut
+                // annoncer une activation avant de l'avoir faite : l'ancienne fenêtre paraît alors encore active.
+                if (ev == WindowEvent.Activated || hwnd == _platform.CaptionTarget || hwnd == TargetWindow())
+                    RefreshCaption(stale: ev == WindowEvent.Concealed || (ev == WindowEvent.Activated && hwnd != _platform.Foreground()));
             }
         }
         catch (Exception ex)
@@ -520,16 +532,64 @@ internal sealed class ZoneEngine : IDisposable
     /// <summary>Fenêtre visée par les raccourcis et le bouton : la fenêtre active, sauf test silencieux.</summary>
     private nint TargetWindow() => _captionTestTarget != 0 ? _captionTestTarget : _platform.Foreground();
 
-    /// <summary>Affiche, déplace ou cache le bouton de légende selon la fenêtre active.</summary>
-    private void RefreshCaption()
+    // Couvre les animations de Windows (agrandir, restaurer, ouvrir) : 283 ms mesurées, sans événement.
+    private const int CaptionSettleMs = 300;
+    private readonly IEngineTimer _captionTimer;
+    /// <summary>
+    /// Windows n'annonce pas toujours le changement de fenêtre active (mesuré : premier clic sur le bureau, ni premier plan ni
+    /// focus). Vérifié donc aussi toutes les 100 ms, tant que le bouton est affiché.
+    /// </summary>
+    private readonly IEngineTimer _captionWatch;
+    /// <summary>Place du bouton affiché, ou de celui qui attend que la fenêtre s'immobilise.</summary>
+    private (nint Window, RectI Rect)? _captionAt;
+    private bool _captionPending;
+
+    /// <summary>
+    /// Le bouton de légende est-il toujours juste ? Sinon il est caché aussitôt, et ne revient qu'une fois la fenêtre active
+    /// immobile. Ce second examen rattrape aussi les transitions où Windows n'annonce encore aucune fenêtre active.
+    /// </summary>
+    /// <param name="stale">Cacher même si rien ne semble avoir changé : la fenêtre va disparaître, ou le thème a changé.</param>
+    private void RefreshCaption(bool stale = false)
+    {
+        var wanted = stale ? null : WantedCaption();
+        (nint, RectI)? at = wanted is { } n ? (n.Window, n.Rect) : null;
+        bool shown = _platform.CaptionTarget != 0;
+        // Un événement qui ne change rien ne fait pas clignoter le bouton, et ne retarde pas celui qui attend.
+        if (!stale && at == _captionAt && (shown || _captionPending)) { if (shown && wanted is { } w) ShowCaption(w); return; }
+        _platform.HideCaptionButton();
+        _captionWatch.Stop();
+        _captionAt = at;
+        _captionTimer.Stop();
+        if (_captionPending = CaptionEnabled && _dragHwnd == 0) _captionTimer.Start();
+    }
+
+    private void SettleCaption()
+    {
+        _captionTimer.Stop();
+        _captionPending = false;
+        if (WantedCaption() is { } w) ShowCaption(w);
+    }
+
+    private void ShowCaption((nint Window, string Process, RectI Rect, CaptionAction Action) w)
+    {
+        _captionAt = (w.Window, w.Rect);
+        if (_platform.CaptionTarget == 0) Log.Debug($"Bouton de légende sur 0x{w.Window:X} : {w.Rect}");
+        _platform.ShowCaptionButton(w.Window, w.Process, w.Rect, w.Action);
+        _captionWatch.Start();
+    }
+
+    private bool CaptionEnabled => Has(PlatformFeatures.CaptionButton) && Mode == MaximizeMode.Button && !Paused;
+
+    /// <summary>Bouton que la fenêtre active devrait porter, null si aucun.</summary>
+    private (nint Window, string Process, RectI Rect, CaptionAction Action)? WantedCaption()
     {
         try
         {
             var h = TargetWindow();
-            if (!Has(PlatformFeatures.CaptionButton) || Mode != MaximizeMode.Button || Paused || h == 0 || h == _dragHwnd || !_platform.Exists(h)) { _platform.HideCaptionButton(); return; }
+            if (!CaptionEnabled || h == 0 || h == _dragHwnd || !_platform.Exists(h)) return null;
             var rec = Track(h, out var facts);
             var ms = rec is null ? null : MonitorOf(h);
-            if (rec is null || ms is null || _platform.VisibleRect(h) is not { } vis || _platform.WindowRect(h) is not { } wr) { _platform.HideCaptionButton(); return; }
+            if (rec is null || ms is null || _platform.VisibleRect(h) is not { } vis || _platform.WindowRect(h) is not { } wr) return null;
             bool zoomed = _platform.IsMaximized(h);
             var f = new CaptionFacts(
                 Manageable: true,
@@ -543,15 +603,14 @@ internal sealed class ZoneEngine : IDisposable
                 HiddenForProcess: Config.CaptionButtonHiddenFor.Contains(facts.ProcessName, StringComparer.OrdinalIgnoreCase),
                 VisibleWidth: vis.Width,
                 Dpi: ms.Info.Dpi);
-            if (!CaptionButtonLogic.ShouldShow(Mode, f)) { _platform.HideCaptionButton(); return; }
-            var rect = _platform.CaptionButtonRect(h, facts, vis, ms.Info.Dpi);
+            if (!CaptionButtonLogic.ShouldShow(Mode, f)) return null;
             var (zoneMax, nativeFull) = MaximizeState(h, rec);
-            _platform.ShowCaptionButton(h, facts.ProcessName, rect, CaptionButtonLogic.OnClick(zoneMax, nativeFull));
+            return (h, facts.ProcessName, _platform.CaptionButtonRect(h, facts, vis, ms.Info.Dpi), CaptionButtonLogic.OnClick(zoneMax, nativeFull));
         }
         catch (Exception ex)
         {
             Log.Error("Bouton de légende", ex);
-            _platform.HideCaptionButton();
+            return null;
         }
     }
 

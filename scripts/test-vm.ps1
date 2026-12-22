@@ -5,6 +5,7 @@
   La fenêtre du bac à sable est ouverte sur un bureau Windows caché : ni fenêtre, ni focus, ni clavier, ni souris sur le
   PC. Dans la VM, smoke-test.ps1 tourne en entier (frappes réelles et glisser avec Maj compris), puis app-test.ps1 avec
   les applications présentes : Explorateur et Edge (absents de la VM : Notepad, Calculatrice, Terminal, Brave, Chrome),
+  caption-test.ps1 : le bouton « Agrandir dans la zone »,
   update-test.ps1 : la mise à jour réelle, sans réseau, wallpaper-test.ps1 : les fonds d'écran, junction-test.ps1 : un
   dossier piégé, Sector étant en administrateur, enfin startup-test.ps1 : l'ouverture de la fenêtre au lancement.
   Prérequis : fonctionnalité Windows « Bac à sable Windows » activée, aucun bac à sable déjà ouvert.
@@ -24,7 +25,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $Out 'vm.log'
-$tests = 'smoke-test', 'app-test', 'update-test', 'wallpaper-test', 'junction-test', 'startup-test' | Where-Object { -not $Only -or $_ -eq $Only }
+# caption-test avant les tests qui laissent des notifications : elles prennent le premier plan.
+$tests = 'smoke-test', 'app-test', 'caption-test', 'update-test', 'wallpaper-test', 'junction-test', 'startup-test' | Where-Object { -not $Only -or $_ -eq $Only }
 if (-not $tests) { throw "Test inconnu : $Only" }
 
 if ($Hidden) {
@@ -88,9 +90,11 @@ $guest = @{
     'wallpaper-test' = '& C:\scripts\wallpaper-test.ps1 -Exe C:\app\Sector.exe'
     'junction-test' = '& C:\scripts\junction-test.ps1 -Exe C:\app\Sector.exe'
     'startup-test' = '& C:\scripts\startup-test.ps1 -Exe C:\app\Sector.exe'
+    'caption-test' = '& C:\scripts\caption-test.ps1 -Exe C:\app\Sector.exe'
 }
 foreach ($t in $guest.Keys) {
-    "$($guest[$t]) *>&1 | Out-String -Width 260 | Set-Content C:\out\$t.txt -Encoding UTF8`r`n`$LASTEXITCODE | Set-Content C:\out\$t.code" |
+    # Écrit au fil de l'eau : un script interrompu laisse ce qu'il a déjà dit, et son erreur.
+    "try { $($guest[$t]) *>&1 | Out-File C:\out\$t.txt -Encoding UTF8 -Width 260 } catch { `$_ | Out-File C:\out\$t.txt -Encoding UTF8 -Append; `$LASTEXITCODE = 1 }`r`n`$LASTEXITCODE | Set-Content C:\out\$t.code" |
         Set-Content (Join-Path $Out "$t.ps1") -Encoding UTF8
 }
 function Get-Folder([string]$path, [string]$guestPath, [string]$readOnly) {

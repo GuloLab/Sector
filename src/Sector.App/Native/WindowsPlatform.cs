@@ -35,16 +35,18 @@ internal sealed class WindowsPlatform : IPlatform
 
     public void Start()
     {
-        Hook(Win32.EVENT_SYSTEM_FOREGROUND, Win32.EVENT_SYSTEM_FOREGROUND);
+        // Nos propres fenêtres comprises : le bouton de légende doit quitter la fenêtre qu'elles remplacent au premier plan.
+        Hook(Win32.EVENT_SYSTEM_FOREGROUND, Win32.EVENT_SYSTEM_FOREGROUND, Win32.WINEVENT_OUTOFCONTEXT);
         Hook(Win32.EVENT_SYSTEM_MOVESIZESTART, Win32.EVENT_SYSTEM_MOVESIZEEND);
-        Hook(Win32.EVENT_SYSTEM_MINIMIZEEND, Win32.EVENT_SYSTEM_MINIMIZEEND);
-        Hook(Win32.EVENT_OBJECT_DESTROY, Win32.EVENT_OBJECT_SHOW);
+        Hook(Win32.EVENT_SYSTEM_MINIMIZESTART, Win32.EVENT_SYSTEM_MINIMIZEEND);
+        Hook(Win32.EVENT_OBJECT_DESTROY, Win32.EVENT_OBJECT_HIDE);
+        Hook(Win32.EVENT_OBJECT_CLOAKED, Win32.EVENT_OBJECT_CLOAKED);
         Hook(Win32.EVENT_OBJECT_LOCATIONCHANGE, Win32.EVENT_OBJECT_LOCATIONCHANGE);
         if (_hooks.Any(h => h == 0)) Log.Error("SetWinEventHook a échoué pour au moins un crochet.");
     }
 
-    private void Hook(uint min, uint max) =>
-        _hooks.Add(Win32.SetWinEventHook(min, max, 0, _proc, 0, 0, Win32.WINEVENT_OUTOFCONTEXT | Win32.WINEVENT_SKIPOWNPROCESS));
+    private void Hook(uint min, uint max, uint flags = Win32.WINEVENT_OUTOFCONTEXT | Win32.WINEVENT_SKIPOWNPROCESS) =>
+        _hooks.Add(Win32.SetWinEventHook(min, max, 0, _proc, 0, 0, flags));
 
     private void OnWinEvent(nint hook, uint ev, nint hwnd, int idObject, int idChild, uint thread, uint time)
     {
@@ -57,6 +59,7 @@ internal sealed class WindowsPlatform : IPlatform
             Win32.EVENT_SYSTEM_MINIMIZEEND => WindowEvent.Unminimized,
             Win32.EVENT_OBJECT_DESTROY => WindowEvent.Destroyed,
             Win32.EVENT_OBJECT_SHOW => WindowEvent.Shown,
+            Win32.EVENT_SYSTEM_MINIMIZESTART or Win32.EVENT_OBJECT_HIDE or Win32.EVENT_OBJECT_CLOAKED => WindowEvent.Concealed,
             Win32.EVENT_OBJECT_LOCATIONCHANGE => WindowEvent.GeometryChanged,
             _ => null,
         };
@@ -119,7 +122,8 @@ internal sealed class WindowsPlatform : IPlatform
     {
         var style = CaptionButtonLogic.StyleOf(facts.ClassName, facts.ProcessName);
         var dwm = style == CaptionStyle.Standard ? Win32.CaptionButtonBounds(hwnd) : null;
-        return CaptionButtonLogic.Place(visible, dwm, style, dpi, Win32.IsZoomed(hwnd) ? 0 : Win32.FrameBorder(hwnd));
+        return CaptionButtonLogic.Place(visible, dwm, style, dpi, Win32.IsZoomed(hwnd) ? 0 : Win32.FrameBorder(hwnd),
+            mirrored: (Win32.ExStyle(hwnd) & Win32.WS_EX_LAYOUTRTL) != 0);
     }
 
     public void ShowCaptionButton(nint hwnd, string process, RectI rect, CaptionAction action) => _caption.ShowFor(hwnd, process, rect, action);

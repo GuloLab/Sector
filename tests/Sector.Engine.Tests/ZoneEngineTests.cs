@@ -50,6 +50,87 @@ public class ZoneEngineTests
         Assert.Equal(Floating, w.Rect);
     }
 
+    /// <summary>Le bouton disparaît à l'instant où sa fenêtre change, et ne revient que sur une fenêtre active et immobile.</summary>
+    [Fact]
+    public void Caption_button_never_outlives_what_it_belongs_to()
+    {
+        var (p, e) = Start(0);
+        var a = p.Open(Floating);
+        var b = p.Open(Floating);
+        p.Advance(1000);
+        Assert.Equal(b.Handle, p.CaptionTarget);
+
+        // Autre fenêtre active.
+        p.Activate(a.Handle);
+        Assert.Equal(0, p.CaptionTarget);
+        p.Advance(1000);
+        Assert.Equal(a.Handle, p.CaptionTarget);
+
+        // Mouvement continu, puis arrêt.
+        for (int i = 0; i < 20; i++)
+        {
+            a.Rect = a.Rect.Offset(5, 0);
+            p.Raise(WindowEvent.GeometryChanged, a);
+            Assert.Equal(0, p.CaptionTarget);
+            p.Advance(50);
+        }
+        p.Advance(1000);
+        Assert.Equal(a.Handle, p.CaptionTarget);
+
+        // Réduction annoncée avant que l'état de la fenêtre ne change.
+        p.Raise(WindowEvent.Concealed, a);
+        Assert.Equal(0, p.CaptionTarget);
+        a.Minimized = true;
+        p.Advance(1000);
+        Assert.Equal(0, p.CaptionTarget);
+        a.Minimized = false;
+        p.Raise(WindowEvent.Unminimized, a);
+        p.Advance(1000);
+        Assert.Equal(a.Handle, p.CaptionTarget);
+
+        // Thème changé : la barre de titre est relue.
+        p.SetConditions(new SystemConditions(true, false, false));
+        Assert.Equal(0, p.CaptionTarget);
+        p.Advance(1000);
+        Assert.Equal(a.Handle, p.CaptionTarget);
+
+        // Un événement sans changement ne le fait pas clignoter.
+        p.Raise(WindowEvent.GeometryChanged, a);
+        Assert.Equal(a.Handle, p.CaptionTarget);
+
+        // Changement de fenêtre active que Windows n'annonce pas.
+        p.Windows.Remove(b); p.Windows.Insert(0, b);
+        p.Advance(110);
+        Assert.Equal(0, p.CaptionTarget);
+        p.Advance(1000);
+        Assert.Equal(b.Handle, p.CaptionTarget);
+
+        // Sans bouton, rien ne tourne.
+        e.Paused = true;
+        Assert.Equal(0, p.CaptionTarget);
+        Assert.Equal(0, p.Timers);
+    }
+
+    [Fact]
+    public void Caption_button_survives_a_moment_without_active_window()
+    {
+        var (p, _) = Start(0);
+        p.NoForeground = true;
+        var w = p.Open(Floating);
+        Assert.Equal(0, p.CaptionTarget);
+        p.NoForeground = false; // aucun autre événement ne suit
+        p.Advance(1000);
+        Assert.Equal(w.Handle, p.CaptionTarget);
+
+        // Clic sur le bureau : son activation est annoncée alors que l'ancienne fenêtre paraît encore active.
+        var desktop = new FakeWindow { Handle = 99, Hidden = true };
+        p.Raise(WindowEvent.Activated, desktop);
+        Assert.Equal(0, p.CaptionTarget);
+        p.Windows.Insert(0, desktop);
+        p.Advance(1000);
+        Assert.Equal(0, p.CaptionTarget);
+    }
+
     /// <summary>X11 : une fenêtre agrandie ignore tout placement ; elle passe dans sa zone à l'état normal, puis revient.</summary>
     [Fact]
     public void Native_maximize_without_movable_maximized_windows_goes_straight_to_the_zone()

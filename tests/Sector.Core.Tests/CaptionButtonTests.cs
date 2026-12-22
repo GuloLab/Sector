@@ -153,4 +153,20 @@ public class MaximizeModeConfigTests
         Assert.Equal("Ctrl+Alt+Win+M", c.Hotkeys[HotkeyAction.MaximizeInZone]);
         Assert.NotEqual(nameof(HotkeyAction.MaximizeInZone), HotkeyLabels.For(HotkeyAction.MaximizeInZone));
     }
+
+    /// <summary>Fenêtre de droite à gauche : boutons natifs à gauche (Réduire mesuré à [300,161 47x30]).</summary>
+    [Fact]
+    public void Place_FenetreDeDroiteAGauche() =>
+        Assert.Equal(new RectI(347, 161, 393, 190), CaptionButtonLogic.Place(new RectI(207, 160, 833, 513), null, CaptionStyle.Standard, 96, 1, mirrored: true));
+
+    [Fact]
+    public void Backdrop_DegradeOuTitre()
+    {
+        var gradient = Enumerable.Range(0, 1000).Select(i => ((byte)(200 + i / 50), (byte)200, (byte)210)).ToList();
+        var (color, busy) = CaptionButtonLogic.Backdrop(gradient);
+        Assert.False(busy);
+        Assert.Equal((210, 200, 210), (color.R, color.G, color.B));
+        // Un titre couvre une petite partie de la surface.
+        Assert.True(CaptionButtonLogic.Backdrop([.. gradient.Skip(50), .. Enumerable.Repeat(((byte)0, (byte)0, (byte)0), 50)]).Busy);
+    }
 }

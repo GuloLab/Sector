@@ -59,6 +59,7 @@ internal static class Win32
     public const uint EVENT_OBJECT_SHOW = 0x8002;
     public const uint EVENT_OBJECT_HIDE = 0x8003;
     public const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+    public const uint EVENT_OBJECT_CLOAKED = 0x8017;
     public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
     public const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
     public const int OBJID_WINDOW = 0;
@@ -67,6 +68,8 @@ internal static class Win32
     public const int GWL_STYLE = -16;
     public const int GWL_EXSTYLE = -20;
     public const uint GW_OWNER = 4;
+    public const uint GW_HWNDPREV = 3;
+    public const uint WS_EX_TOPMOST = 0x8, WS_EX_LAYOUTRTL = 0x400000;
     public const uint GA_ROOT = 2;
 
     public const uint SWP_NOSIZE = 0x0001;
@@ -200,9 +203,11 @@ internal static class Win32
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
     }
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
-    [DllImport("user32.dll")] public static extern nint GetDC(nint hwnd);
-    [DllImport("user32.dll")] public static extern int ReleaseDC(nint hwnd, nint hdc);
-    [DllImport("gdi32.dll")] public static extern uint GetPixel(nint hdc, int x, int y);
+    [DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint hdc);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(nint hdc);
+    [DllImport("gdi32.dll")] private static extern nint SelectObject(nint hdc, nint obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint obj);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool UpdateLayeredWindow(nint hwnd, nint hdcDst, ref POINT pos, ref POINT size, nint hdcSrc, ref POINT src, uint key, ref int blend, uint flags);
     [DllImport("kernel32.dll", SetLastError = true)] public static extern nint OpenProcess(uint access, bool inherit, uint pid);
     [DllImport("kernel32.dll")] public static extern bool CloseHandle(nint h);
     [DllImport("kernel32.dll", SetLastError = true)] public static extern bool SetProcessMitigationPolicy(int policy, ref uint flags, nuint size);
@@ -230,16 +235,30 @@ internal static class Win32
         return rel.IsEmpty ? null : rel.Offset(w.Left, w.Top);
     }
 
-    /// <summary>Couleur d'un pixel de l'écran (coordonnées physiques).</summary>
-    public static System.Drawing.Color ScreenPixel(int x, int y)
+    /// <summary>Donne à une fenêtre WS_EX_LAYERED sa position, sa taille et son image (transparence par pixel) en une seule fois.</summary>
+    public static bool SetLayeredImage(nint hwnd, int x, int y, System.Drawing.Bitmap image)
     {
-        nint dc = GetDC(0);
+        nint dc = CreateCompatibleDC(0), bmp = image.GetHbitmap(System.Drawing.Color.FromArgb(0)), old = SelectObject(dc, bmp);
         try
         {
-            uint c = GetPixel(dc, x, y);
-            return c == 0xFFFFFFFF ? System.Drawing.Color.Empty : System.Drawing.Color.FromArgb((int)(c & 0xFF), (int)((c >> 8) & 0xFF), (int)((c >> 16) & 0xFF));
+            POINT pos = new() { X = x, Y = y }, size = new() { X = image.Width, Y = image.Height }, src = default;
+            int blend = 0x01FF0000; // AC_SRC_OVER, opacité 255, AC_SRC_ALPHA
+            return UpdateLayeredWindow(hwnd, 0, ref pos, ref size, dc, ref src, 0, ref blend, 2 /* ULW_ALPHA */);
         }
-        finally { ReleaseDC(0, dc); }
+        finally { SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); }
+    }
+
+    /// <summary>
+    /// Montre une fenêtre toujours visible, sans l'activer, juste au-dessus d'une autre : sous toutes les autres fenêtres
+    /// toujours visibles (menus, notifications, vidéo flottante), qui doivent pouvoir la couvrir.
+    /// </summary>
+    public static void ShowJustAbove(nint hwnd, nint target)
+    {
+        nint after = GetWindow(target, GW_HWNDPREV);
+        // Borné : l'ordre peut changer pendant le parcours.
+        for (int i = 0; i < 2000 && after != 0 && (after == hwnd || (ExStyle(after) & WS_EX_TOPMOST) == 0); i++) after = GetWindow(after, GW_HWNDPREV);
+        const uint flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+        if (after == 0 || !SetWindowPos(hwnd, after, 0, 0, 0, 0, flags)) SetWindowPos(hwnd, -1 /* HWND_TOPMOST */, 0, 0, 0, 0, flags);
     }
 
     public static bool IsCloaked(nint hwnd) =>
