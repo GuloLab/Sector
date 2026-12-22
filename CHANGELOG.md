@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 1.7.0 — 2026-12-22
 
 ### Ajouts
 - Fonds d'écran, images en ligne : l'image astronomique du jour de la NASA, avec son titre et son crédit, ou l'image d'une
