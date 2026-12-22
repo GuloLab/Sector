@@ -65,6 +65,7 @@
   "Classe de fenêtre (facultatif)": "Window class (optional)",
   "Classe de fenêtre, facultatif": "Window class, optional",
   "Clic : couper verticalement · Maj+clic : couper horizontalement · glisser un trait : redimensionner · clic droit : fusionner · Ctrl+Z : annuler": "Click: split vertically · Shift+click: split horizontally · drag a line: resize · right-click: merge · Ctrl+Z: undo",
+  "Clic droit : ne plus afficher ce bouton pour cette application": "Right-click: stop showing this button for this app",
   "Clic droit sur le bouton « Agrandir dans la zone » pour le masquer dans une application. Applications sans ce bouton :": "Right-click the “Maximize in zone” button to hide it in an application. Applications without this button:",
   "Cliquez puis appuyez sur la combinaison": "Click, then press the key combination",
   "Cliquez sur un écran de la carte, ou utilisez les flèches.": "Click a screen on the map, or use the arrow keys.",

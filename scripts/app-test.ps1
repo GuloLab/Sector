@@ -115,6 +115,7 @@ function Get-CaptionButton {
     return [IntPtr]::Zero
 }
 function Invoke-CaptionClick {
+    [void](Wait-Condition { (Get-CaptionButton) -ne [IntPtr]::Zero } 1500) # caché tant que la fenêtre bouge
     $b = Get-CaptionButton
     if ($b -eq [IntPtr]::Zero) { return $false }
     $r = [AT]::Win($b)

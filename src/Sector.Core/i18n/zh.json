@@ -65,6 +65,7 @@
   "Classe de fenêtre (facultatif)": "窗口类（可选）",
   "Classe de fenêtre, facultatif": "窗口类，可选",
   "Clic : couper verticalement · Maj+clic : couper horizontalement · glisser un trait : redimensionner · clic droit : fusionner · Ctrl+Z : annuler": "单击：垂直分割 · Shift+单击：水平分割 · 拖动分隔线：调整大小 · 右键：合并 · Ctrl+Z：撤消",
+  "Clic droit : ne plus afficher ce bouton pour cette application": "右键单击：不再为此应用显示此按钮",
   "Clic droit sur le bouton « Agrandir dans la zone » pour le masquer dans une application. Applications sans ce bouton :": "右键单击“在区域内最大化”按钮，可在某个应用中隐藏它。没有此按钮的应用：",
   "Cliquez puis appuyez sur la combinaison": "单击后按下组合键",
   "Cliquez sur un écran de la carte, ou utilisez les flèches.": "单击地图上的屏幕，或使用方向键。",

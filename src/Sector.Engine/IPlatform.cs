@@ -2,7 +2,8 @@ using Sector.Core;
 
 namespace Sector.Engine;
 
-internal enum WindowEvent { Activated, Shown, Destroyed, Unminimized, GeometryChanged, MoveResizeStarted, MoveResizeEnded }
+/// <remarks>Concealed : la fenêtre commence à disparaître (réduction, masquage, autre bureau virtuel).</remarks>
+internal enum WindowEvent { Activated, Shown, Concealed, Destroyed, Unminimized, GeometryChanged, MoveResizeStarted, MoveResizeEnded }
 
 internal enum MoveResult { Ok, Failed, AccessDenied }
 

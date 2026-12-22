@@ -184,7 +184,9 @@ internal sealed class FakePlatform(int latency) : IPlatform
     public bool IsModifierDown(KeyModifiers modifier) => Keys.HasFlag(modifier);
     public bool ExclusiveFullscreenRunning() => Fullscreen;
 
-    public nint Foreground() => Windows.FirstOrDefault()?.Handle ?? 0;
+    /// <summary>Comme Windows pendant un changement de fenêtre active : aucune n'est encore annoncée.</summary>
+    public bool NoForeground;
+    public nint Foreground() => NoForeground ? 0 : Windows.FirstOrDefault()?.Handle ?? 0;
     public IReadOnlyList<nint> WindowsZOrder() => Windows.Select(w => w.Handle).ToList();
     public WindowFacts Facts(nint hwnd) => Get(hwnd) is { } w
         ? new(w.ClassName, w.Title, w.Process, true, w.HasCaption, true, !w.Hidden, false)

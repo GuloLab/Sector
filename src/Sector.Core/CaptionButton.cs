@@ -66,7 +66,8 @@ public static class CaptionButtonLogic
     /// fiable pour les fenêtres classiques ; Chromium/Electron dessinent leurs propres boutons et l'ignorent.</param>
     /// <param name="border">Bordure visible que DWM trace en haut de la fenêtre (1 px ; 0 si agrandie) : le bouton
     /// commence en dessous pour ne pas l'interrompre.</param>
-    public static RectI Place(RectI visible, RectI? dwmButtons, CaptionStyle style, int dpi, int border = 0)
+    /// <param name="mirrored">Fenêtre de droite à gauche (arabe, hébreu) : les boutons natifs sont à gauche.</param>
+    public static RectI Place(RectI visible, RectI? dwmButtons, CaptionStyle style, int dpi, int border = 0, bool mirrored = false)
     {
         bool chromium = style != CaptionStyle.Standard;
         int w = Scale(ButtonWidth96, dpi);
@@ -88,7 +89,20 @@ public static class CaptionButtonLogic
                 _ => StandardHeight96,
             }, dpi);
         }
+        if (mirrored) right = visible.Left + Scale(chromium ? ChromiumGroup96 : StandardGroup96, dpi) + w;
         return new RectI(right - w, top, right, Math.Max(top + 1, bottom));
+    }
+
+    /// <summary>
+    /// Ce que le bouton va recouvrir : la couleur dominante de la barre de titre, et si autre chose qu'elle s'y trouve (titre,
+    /// onglet, bouton de l'application). Un dégradé ou Mica reste un fond nu.
+    /// </summary>
+    public static ((byte R, byte G, byte B) Color, bool Busy) Backdrop(IReadOnlyList<(byte R, byte G, byte B)> pixels)
+    {
+        byte Median(Func<(byte R, byte G, byte B), byte> channel) => pixels.Select(channel).Order().ElementAt(pixels.Count / 2);
+        var m = (R: Median(p => p.R), G: Median(p => p.G), B: Median(p => p.B));
+        int other = pixels.Count(p => Math.Max(Math.Abs(p.R - m.R), Math.Max(Math.Abs(p.G - m.G), Math.Abs(p.B - m.B))) > 40);
+        return (m, other * 100 > pixels.Count);
     }
 
     /// <summary>Effet du clic : une fenêtre agrandie dans sa zone reprend sa taille libre, toute autre y est agrandie.</summary>

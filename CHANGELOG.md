@@ -1,5 +1,23 @@
 # Journal des modifications
 
+## Non publié
+
+### Corrections
+- Bouton « Agrandir dans la zone » : il ne reste plus affiché quand sa fenêtre est réduite, masquée ou remplacée par une
+  autre, y compris par celle de Sector ou par le bureau. Il disparaît dès que la fenêtre bouge et revient une fois l'animation
+  de Windows terminée.
+- Il ne laisse plus de rectangle de couleur dans la barre de titre, même quand le thème change : seul son dessin est affiché.
+- Il revient à chaque fois que sa fenêtre redevient active ; il pouvait rester absent.
+- Son menu se ferme avec Échap ou d'un clic ailleurs.
+- Il passe sous les fenêtres toujours visibles (vidéo flottante, notifications) au lieu de les recouvrir.
+- Fenêtres de droite à gauche (arabe, hébreu) : il est à côté des boutons de Windows, à gauche, et non à l'opposé.
+- L'afficher ne bloque plus Sector pendant la lecture de l'écran.
+- Sa description pour les lecteurs d'écran suit la langue choisie.
+
+### Interne (aucun changement visible)
+- `scripts/caption-test.ps1`, lancé par `test-vm.ps1` : le bouton face à de vrais changements de fenêtre active, de position et
+  de thème. `test-vm.ps1` rapporte aussi l'erreur d'un script interrompu.
+
 ## 1.8.0 — 2026-12-22
 
 ### Ajouts

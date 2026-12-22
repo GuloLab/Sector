@@ -185,8 +185,9 @@ ZoneEngine.StateChanged ──► TrayController (icône pause) + MainForm ─(m
 ## Bouton de légende (« Agrandir dans la zone », 1.2)
 
 ```
-WinEvent (FOREGROUND, LOCATIONCHANGE de la cible, MOVESIZE*, DESTROY) ─┐
-StateChanged (pause, disposition, configuration) ──────────────────────┼─► ZoneEngine.RefreshCaption
+WinEvent (FOREGROUND, LOCATIONCHANGE, MOVESIZE*, MINIMIZE*, HIDE…) ────┐
+StateChanged (pause, disposition, configuration), thème ───────────────┼─► ZoneEngine.RefreshCaption : caché aussitôt
+                                                                       │     300 ms sans changement ─► SettleCaption
                                                                        │     CaptionButtonLogic.ShouldShow / Place (Core)
                                                                        ▼
                                           CaptionButtonOverlay (UI/CaptionButton.cs) ─clic─► ToggleZoneMaximize
@@ -203,9 +204,22 @@ StateChanged (pause, disposition, configuration) ──────────�
 - **États** : agrandie dans la zone = `PseudoMaximized` (fenêtre normale à la taille de la zone,
   `PseudoRestoreRect` = taille libre). Agrandir natif depuis cet état : écran entier, l'état est conservé, et
   Restaurer rend le rectangle normal… qui est la zone. Glisser ou redimensionner y met fin (`EndDrag`).
-- **Superposition** : `WS_EX_NOACTIVATE` + `MA_NOACTIVATE` (la cible reste active), `HWND_TOPMOST` tant que la cible
-  est au premier plan, cachée sinon. Couleur de fond prélevée à l'écran juste à gauche du bouton (`GetPixel`),
-  reprélevée 3 fois en 1,2 s après apparition ou déplacement (fondu d'ouverture, teinte inactive, Mica).
+- **Affichage** : tout changement de la fenêtre active cache le bouton, et il ne revient que sur une fenêtre immobile depuis
+  300 ms. Les animations de Windows (283 à 297 ms mesurées) n'envoient aucun événement : le bouton arrivait avant l'image de la
+  fenêtre. Ce second examen rattrape aussi les activations annoncées trop tôt, quand `GetForegroundWindow` rend encore 0 ou
+  l'ancienne fenêtre.
+- **Activations non annoncées** : Windows omet parfois `EVENT_SYSTEM_FOREGROUND` (premier clic sur le bureau), sans événement de
+  focus non plus ; un témoin indépendant de Sector ne les reçoit pas davantage. La fenêtre active est donc relue toutes les 100 ms,
+  tant que le bouton est affiché (processeur : 16 ms au plus en 5 s).
+- **Superposition** : fenêtre à transparence par pixel (`UpdateLayeredWindow`), où seuls le glyphe et le voile de survol sont
+  dessinés. Le fond garde une opacité de 1/255 pour recevoir les clics. L'écran est lu une fois, bouton caché, pour choisir un
+  glyphe clair ou foncé ; un fond opaque n'est mis que si un titre, un onglet ou un bouton de l'application passe dessous. Cette
+  lecture se fait hors du thread de l'interface : elle a pris jusqu'à 516 ms dans la VM.
+- **Empilement** : `WS_EX_NOACTIVATE` + `MA_NOACTIVATE` (la cible reste active), juste au-dessus de la cible et sous les autres
+  fenêtres toujours visibles. Pas de propriétaire dans l'autre processus : les files de messages seraient liées, et une
+  application figée figerait Sector. Pas de `Form.TopMost` : WinForms donnerait le focus au bouton à chaque affichage.
+- **Limite** : une application qui change seule de couleur, sans changer le thème de Windows, garde l'ancien glyphe jusqu'au
+  prochain changement de sa fenêtre.
 - **Tests silencieux** : le message enregistré `Sector.CaptionTarget` (wParam = fenêtre, 0 = premier plan)
   impose la cible du bouton et des raccourcis sans voler le focus (accepté seulement si Sector est lancé avec `--verbose`, comme
   par `app-test.ps1` et `smoke-test.ps1 -Silent`) ; le bouton porte le titre `Sector.CaptionButton`.
