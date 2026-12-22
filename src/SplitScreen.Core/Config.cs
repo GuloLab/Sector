@@ -76,6 +76,9 @@ public sealed class AppConfig
 
     public List<Snapshot> Snapshots { get; set; } = new();
 
+    /// <summary>Fonds d'écran (Windows).</summary>
+    public WallpaperConfig Wallpaper { get; set; } = new();
+
     public LayoutDefinition? FindLayout(string? id) =>
         id is null ? null : CustomLayouts.FirstOrDefault(l => l.Id == id) ?? LayoutTemplates.Find(id);
 
@@ -275,6 +278,8 @@ public static class ConfigStore
         cfg.MaximizeInZone = null;
         cfg.Rules ??= new();
         cfg.Snapshots ??= new();
+        cfg.Wallpaper ??= new();
+        WallpaperLogic.Normalize(cfg.Wallpaper, warnings);
         cfg.DragModifier = string.IsNullOrWhiteSpace(cfg.DragModifier) ? "Shift" : cfg.DragModifier;
         foreach (var l in cfg.CustomLayouts.ToList())
         {

@@ -38,4 +38,8 @@ public static class Edid
         foreach (var c in name) if (c is < 'A' or > 'Z') return "";
         return $"{name}{edid[11]:X2}{edid[10]:X2}";
     }
+
+    /// <summary>Taille de l'image en millimètres (l'EDID la donne au centimètre) ; (0, 0) si elle est absente.</summary>
+    public static (int Width, int Height) SizeMm(ReadOnlySpan<byte> edid) =>
+        Model(edid).Length == 0 || edid.Length < 23 || edid[21] == 0 || edid[22] == 0 ? (0, 0) : (edid[21] * 10, edid[22] * 10);
 }

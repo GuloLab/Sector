@@ -2,6 +2,13 @@
 
 ## Non publié
 
+### Ajouts
+- Page *Fonds d'écran* (Windows) : une image par écran, ou une seule étendue sur plusieurs, avec un aperçu fidèle. Image,
+  couleur unie ou dégradé ; cinq ajustements ; couleur dominante, dégradé ou image floutée autour d'une image trop petite ;
+  compensation des bords et des différences de densité entre écrans. Désactivée au départ.
+- Le fond d'avant est gardé, et revient quand vous désactivez la fonction. Un fond choisi ensuite dans Windows n'est jamais
+  écrasé.
+
 ### Corrections
 - `config.json` illisible (faute de frappe, fichier abîmé) : SplitScreen reprend la copie de secours au lieu des réglages
   par défaut, et garde le fichier d'origine à côté. *Recharger* conserve alors les réglages en cours.
@@ -12,6 +19,10 @@
 - Une application ajoutée aux applications ignorées n'est plus déplacée, même si elle était déjà dans une zone.
 - Suspendre les zones ne fait plus réapparaître une fenêtre réduite ou cachée, agrandie dans sa zone.
 - Changer de disposition pendant la suspension remet dans leur zone les fenêtres qui y étaient agrandies.
+
+### Interne (aucun changement visible)
+- `WallpaperService` dans le moteur, projet de tests `SplitScreen.App.Tests`, et `scripts/wallpaper-test.ps1`, lancé par
+  `test-vm.ps1`.
 
 ## 1.5.0 — 2026-12-20
 

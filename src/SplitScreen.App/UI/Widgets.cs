@@ -147,6 +147,11 @@ internal sealed class FluentButton : Control
     public string? Glyph { get => _glyph; set { _glyph = value; Relayout(); } }
     private string? _glyph;
 
+    /// <summary>Pastille de couleur à la place du glyphe.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Color? Swatch { get => _swatch; set { _swatch = value; Glyph = " "; } }
+    private Color? _swatch;
+
     public override Size GetPreferredSize(Size proposedSize)
     {
         var text = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
@@ -209,7 +214,15 @@ internal sealed class FluentButton : Control
             var textW = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width;
             int gw = LogicalToDeviceUnits(16), gap = LogicalToDeviceUnits(8);
             int x = (Width - gw - gap - textW) / 2;
-            TextRenderer.DrawText(g, _glyph, Theme.SmallIcons, new Rectangle(x, 0, gw, Height), fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            if (_swatch is { } color)
+            {
+                using var fill = new SolidBrush(Enabled ? color : Theme.Disabled);
+                using var edge = new Pen(Theme.ControlBorder);
+                using var square = Theme.Round(new RectangleF(x, (Height - gw) / 2f, gw, gw), LogicalToDeviceUnits(3));
+                g.FillPath(fill, square);
+                g.DrawPath(edge, square);
+            }
+            else TextRenderer.DrawText(g, _glyph, Theme.SmallIcons, new Rectangle(x, 0, gw, Height), fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             content = new Rectangle(x + gw + gap, 0, textW + 2, Height);
             TextRenderer.DrawText(g, Text, Font, content, fg, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }

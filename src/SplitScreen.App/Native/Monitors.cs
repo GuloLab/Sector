@@ -37,8 +37,20 @@ internal static class Monitors
         var dd = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
         if (Win32.EnumDisplayDevices(mi.szDevice, 0, ref dd, Win32.EDD_GET_DEVICE_INTERFACE_NAME) && !string.IsNullOrEmpty(dd.DeviceID))
             id = MonitorIds.Normalize(dd.DeviceID);
+        var (mmWidth, mmHeight) = Edid.SizeMm(ReadEdid(id));
         return new MonitorInfo(hMon, id, mi.szDevice, mi.rcMonitor.ToRectI(), mi.rcWork.ToRectI(), (int)dpi,
-            (mi.dwFlags & Win32.MONITORINFOF_PRIMARY) != 0);
+            (mi.dwFlags & Win32.MONITORINFOF_PRIMARY) != 0) { MmWidth = mmWidth, MmHeight = mmHeight };
+    }
+
+    /// <param name="id">« DEL41A8#5&amp;2a0e1d4&amp;0&amp;UID4353 » (voir <see cref="MonitorIds.Normalize"/>).</param>
+    private static byte[] ReadEdid(string id)
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Enum\DISPLAY\{id.Replace('#', '\\')}\Device Parameters");
+            return key?.GetValue("EDID") as byte[] ?? [];
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException or ArgumentException) { return []; }
     }
 
     public static nint FromWindow(nint hwnd) => Win32.MonitorFromWindow(hwnd, Win32.MONITOR_DEFAULTTONEAREST);

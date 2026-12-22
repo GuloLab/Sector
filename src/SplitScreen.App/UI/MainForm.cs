@@ -7,13 +7,13 @@ namespace SplitScreen.App.UI;
 
 /// <summary>
 /// Fenêtre principale (« Centre de contrôle »). Une seule instance ; la fermer ne quitte pas SplitScreen.
-/// Navigation à gauche (recherche d'un réglage, 6 pages, Options séparé en bas). Les pages sont créées à la
+/// Navigation à gauche (recherche d'un réglage, 7 pages, Options séparé en bas). Les pages sont créées à la
 /// première visite et rechargées sur <see cref="ZoneEngine.StateChanged"/> (regroupé par un minuteur
 /// de 100 ms : un changement au clavier apparaît en moins de 500 ms).
 /// </summary>
 internal sealed class MainForm : Form
 {
-    private static readonly string[] Order = MainPages.Order;
+    private readonly string[] Order;
     private const int NavWidth = 268, NavItemHeight = 40, NavSeparator = 17;
 
     private readonly SplitScreenContext _ctx;
@@ -30,12 +30,13 @@ internal sealed class MainForm : Form
 
     private static readonly Dictionary<string, string> Glyphs = new()
     {
-        ["home"] = "", ["screens"] = "", ["hotkeys"] = "", ["rules"] = "", ["workspaces"] = "", ["options"] = "",
+        ["home"] = "", ["screens"] = "", ["hotkeys"] = "", ["rules"] = "", ["workspaces"] = "", ["wallpaper"] = "\uE771", ["options"] = "",
     };
 
     public MainForm(SplitScreenContext ctx, string? page)
     {
         _ctx = ctx;
+        Order = MainPages.Order(ctx.Commands.HasWallpaper);
         _statePath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(ctx.ConfigPath))!, "ui-state.json");
         SuspendLayout();
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -56,7 +57,7 @@ internal sealed class MainForm : Form
         {
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawVariable,
             BackColor = Theme.Nav, ForeColor = Theme.Text, IntegralHeight = false,
-            AccessibleName = L.T("Navigation"), AccessibleDescription = L.T("Pages de SplitScreen (Ctrl+1 à Ctrl+6)"),
+            AccessibleName = L.T("Navigation"), AccessibleDescription = L.F("Pages de SplitScreen (Ctrl+1 à Ctrl+{0})", Order.Length),
         };
         _nav.MeasureItem += (_, e) => e.ItemHeight = LogicalToDeviceUnits(NavItemHeight + (Order[e.Index] == "options" ? NavSeparator : 0));
         _nav.DrawItem += DrawNavItem;
@@ -147,6 +148,7 @@ internal sealed class MainForm : Form
                 "hotkeys" => new HotkeysPage(_ctx),
                 "rules" => new RulesPage(_ctx),
                 "workspaces" => new WorkspacesPage(_ctx),
+                "wallpaper" => new WallpaperPage(_ctx),
                 _ => (Page)new OptionsPage(_ctx),
             };
             page.Navigate += ShowPage;
@@ -312,11 +314,11 @@ internal sealed class MainForm : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        // Ctrl+1..6 : page directe ; Ctrl+Tab / Ctrl+Maj+Tab : page suivante / précédente ; Ctrl+F : recherche.
+        // Ctrl+1..7 : page directe ; Ctrl+Tab / Ctrl+Maj+Tab : page suivante / précédente ; Ctrl+F : recherche.
         if ((keyData & Keys.Control) != 0 && (keyData & Keys.Alt) == 0)
         {
             var key = keyData & Keys.KeyCode;
-            if (key is >= Keys.D1 and <= Keys.D6) { _nav.SelectedIndex = key - Keys.D1; return true; }
+            if (key >= Keys.D1 && key < Keys.D1 + Order.Length) { _nav.SelectedIndex = key - Keys.D1; return true; }
             if (key == Keys.F) { _search.Box.Focus(); _search.Box.SelectAll(); return true; }
             if (key == Keys.Tab)
             {

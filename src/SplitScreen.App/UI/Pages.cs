@@ -83,7 +83,7 @@ internal abstract class Page : UserControl
     /// Résultat de recherche : fait défiler jusqu'au premier contrôle dont le texte contient <paramref name="text"/>
     /// et donne le focus au premier contrôle utilisable à partir de lui. Faux si rien ne correspond.
     /// </summary>
-    public bool Reveal(string text)
+    public virtual bool Reveal(string text)
     {
         var want = SettingsSearch.Fold(text);
         var hit = Descendants(this).Skip(1).FirstOrDefault(c => c.Visible &&

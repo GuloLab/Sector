@@ -17,7 +17,7 @@ namespace SplitScreen.Desktop.UI;
 /// </summary>
 internal sealed class MainWindow : Window
 {
-    private static readonly string[] Order = MainPages.Order;
+    private static readonly string[] Order = MainPages.Order(wallpaper: false);
 
     private readonly DesktopHost _host;
     private readonly ListBox _nav = new() { Background = Brushes.Transparent }, _results = new() { IsVisible = false };
@@ -48,7 +48,7 @@ internal sealed class MainWindow : Window
         SizeChanged += (_, _) => { if (WindowState == WindowState.Normal) _normal = ClientSize; };
 
         _nav.Named(L.T("Navigation"));
-        AutomationProperties.SetHelpText(_nav, L.T("Pages de SplitScreen (Ctrl+1 à Ctrl+6)"));
+        AutomationProperties.SetHelpText(_nav, L.F("Pages de SplitScreen (Ctrl+1 à Ctrl+{0})", Order.Length));
         foreach (var key in Order)
             _nav.Items.Add(new ListBoxItem { Content = MainPages.Title(key), CornerRadius = new(6), Margin = new(0, key == "options" ? 16 : 0, 0, 2) });
         _nav.SelectionChanged += (_, _) => { if (_nav.SelectedIndex >= 0) ShowPage(Order[_nav.SelectedIndex]); };

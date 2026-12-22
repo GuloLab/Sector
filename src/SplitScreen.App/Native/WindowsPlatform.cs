@@ -136,6 +136,16 @@ internal sealed class WindowsPlatform : IPlatform
 
     public bool AutoStart { get => App.AutoStart.IsEnabled(); set => App.AutoStart.Set(value); }
 
+    // ── Fond d'écran ──
+
+    public event Action? BackgroundChanged { add => _messages.BackgroundChanged += value; remove => _messages.BackgroundChanged -= value; }
+    public bool BackgroundLocked => DesktopWallpaper.Locked;
+    public DesktopBackground ReadBackground() => DesktopWallpaper.Read();
+    public void SetBackground(IReadOnlyDictionary<string, string> files) => DesktopWallpaper.Set(files);
+    public void RestoreBackground(DesktopBackground original) => DesktopWallpaper.Restore(original);
+    public IReadOnlyDictionary<string, string> ComposeBackground(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop) =>
+        WallpaperComposer.Compose(work, stop);
+
     public void Dispose()
     {
         foreach (var h in _hooks) if (h != 0) Win32.UnhookWinEvent(h);

@@ -9,7 +9,8 @@
 | `src/SplitScreen.App` | Adaptateur Windows (`Native/WindowsPlatform`, P/Invoke `DllImport` écrits à la main), superpositions, icône de notification, éditeur, fenêtre principale. | Core, Engine, WinForms |
 | `src/SplitScreen.Desktop` | Application Linux : adaptateurs X11 (`X11/X11Platform`, P/Invoke écrits à la main), KDE (`KWin/KWinPlatform`) et GNOME (`Gnome/GnomePlatform`), icône, superpositions, éditeur et fenêtre principale en Avalonia. | Core, Engine, Avalonia 12 |
 | `tests/SplitScreen.Core.Tests` | Tests unitaires xUnit du cœur. | Core |
-| `tests/SplitScreen.Engine.Tests` | Scénarios du moteur sur un bureau simulé (`FakePlatform`), déplacements immédiats et différés. | Engine |
+| `tests/SplitScreen.Engine.Tests` | Scénarios du moteur et des fonds d'écran sur un bureau simulé (`FakePlatform`), déplacements immédiats et différés. | Engine |
+| `tests/SplitScreen.App.Tests` | Composition des fonds d'écran (GDI+, WIC), vers des fichiers temporaires. Windows seulement. | App |
 
 ## Plateforme
 
@@ -158,7 +159,7 @@ ZoneEngine.StateChanged ──► TrayController (icône pause) + MainForm ─(m
 ```
 
 - **Pages** (`UI/Pages.cs`, `UI/Pages2.cs`) : Accueil, Écrans et dispositions, Raccourcis, Règles, Espaces de
-  travail, Options. Construites à la première visite (mise en page suspendue : ≤ 20 ms), rechargées à chaque
+  travail, Fonds d'écran (`UI/WallpaperPage.cs`, si la plateforme a `Wallpaper`), Options. Construites à la première visite (mise en page suspendue : ≤ 20 ms), rechargées à chaque
   `StateChanged` ; un drapeau `Loading` empêche les contrôles de réécrire la configuration pendant le rechargement.
 - **Cycle de vie** : une seule `MainForm`, libérée à la fermeture (rien ne tourne quand elle est fermée) ;
   taille, position et page dans `ui-state.json`. Relancer l'exe poste `SplitScreen.Open` à l'instance existante
@@ -205,6 +206,49 @@ StateChanged (pause, disposition, configuration) ──────────�
 - **Tests silencieux** : le message enregistré `SplitScreen.CaptionTarget` (wParam = fenêtre, 0 = premier plan)
   impose la cible du bouton et des raccourcis sans voler le focus (accepté seulement si SplitScreen est lancé avec `--verbose`, comme
   par `app-test.ps1` et `smoke-test.ps1 -Silent`) ; le bouton porte le titre `SplitScreen.CaptionButton`.
+
+## Fonds d'écran
+
+```
+AppCommands.EditWallpaper ─► StateChanged ─┐            ┌─► ComposeBackground (WallpaperComposer) ─► PNG par écran
+écrans, configuration rechargée ───────────┼─► WallpaperService ─► SetBackground / RestoreBackground (DesktopWallpaper)
+                                (500 ms) ──┘            └─► wallpaper-state.json (fond d'origine, images posées)
+WM_SETTINGCHANGE (SPI_SETDESKWALLPAPER) ─► BackgroundChanged ─► changé hors de SplitScreen ? il n'y touche plus
+```
+
+- **Calcul dans Core** (`Wallpaper.cs`) : une *surface* est une image sur un écran, étendue sur plusieurs, ou sur tous ceux
+  qui n'en ont pas d'autre. `WallpaperLogic.Plan` donne, pour chaque écran, où dessiner l'image. L'aperçu de la page et
+  l'image finale passent par ce même calcul et le même dessin.
+- **Service dans Engine** (`WallpaperService.cs`) : décide sur le thread du moteur, travaille en arrière-plan. Un nouveau
+  réglage annule la composition en cours. Une image inchangée n'est pas refaite. Un écran dont l'image est illisible garde
+  son fond, et la page dit pourquoi.
+- **Windows dans App** : `DesktopWallpaper` (COM `IDesktopWallpaper`), `WallpaperComposer` (GDI+), `WicImage` (WIC, pour les
+  formats que GDI+ ne lit pas).
+- **Fond d'origine** : lu et écrit sur disque, images copiées, avant toute modification. Désactiver le rétablit, sauf si
+  l'utilisateur en a choisi un autre dans Windows entre-temps. Quitter SplitScreen laisse le fond en place.
+- **Un seul fond pour tous les bureaux virtuels** : l'API publique ne permet pas mieux.
+
+Décisions :
+
+- **PNG, un par écran, à sa taille exacte** : seul format affiché sans perte. Un nom neuf à chaque fois.
+- **Pas d'interdiction contournée** : l'API ignore la stratégie « Empêcher de modifier l'arrière-plan » ; SplitScreen la lit
+  et s'abstient.
+- **Pas de lutte** : un changement extérieur n'est jamais écrasé. *Reprendre la main* est un geste de l'utilisateur.
+- **Une seule image source décodée à la fois** (jusqu'à 400 Mo), 100 millions de pixels au plus.
+
+Mesures (Windows 11, bac à sable, un écran ; composition sur PC, trois écrans, 24 Mpx) :
+
+- PNG affiché au pixel près ; BMP et JPEG, même à qualité 100, sont recompressés par Windows.
+- Fonctionne avec et sans droits d'administrateur.
+- Le fond survit au redémarrage de l'Explorateur, même si le fichier a disparu.
+- Le diaporama de Windows se lit, s'arrête à la pose d'une image et se rétablit avec ses options.
+- `Enable(false)` et `SetWallpaper(écran, "")` ne montrent pas la couleur unie ; d'où `SystemParametersInfo` avec un nom vide.
+- Composition : 0,75 s pour trois images différentes, 0,55 s pour la même sur chaque écran, 0,45 s pour une étendue.
+- Aperçu : 65 ms pour lire l'image, puis 8 ms par dessin.
+
+Non vérifié : l'application complète dans le bac à sable (`wallpaper-test.ps1`, dont le retour à une couleur unie), car
+Smart App Control y bloque l'exe non signé ; Windows à la une (pas de réseau dans le bac à sable), reconnu par la valeur
+`EnabledState` du registre ; plusieurs écrans réels.
 
 ## Modèle de données
 

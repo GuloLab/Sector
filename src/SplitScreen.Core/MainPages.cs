@@ -3,12 +3,14 @@ namespace SplitScreen.Core;
 /// <summary>Pages et réglages cherchables de la fenêtre principale, communs aux interfaces WinForms et Avalonia.</summary>
 public static class MainPages
 {
-    public static readonly string[] Order = ["home", "screens", "hotkeys", "rules", "workspaces", "options"];
+    /// <param name="wallpaper">La plateforme sait gérer les fonds d'écran.</param>
+    public static string[] Order(bool wallpaper) => ["home", "screens", "hotkeys", "rules", "workspaces", .. wallpaper ? ["wallpaper"] : Array.Empty<string>(), "options"];
 
     public static string Title(string key) => key switch
     {
         "home" => L.T("Accueil"), "screens" => L.T("Écrans et dispositions"), "hotkeys" => L.T("Raccourcis"),
-        "rules" => L.T("Règles par application"), "workspaces" => L.T("Espaces de travail"), _ => L.T("Options"),
+        "rules" => L.T("Règles par application"), "workspaces" => L.T("Espaces de travail"),
+        "wallpaper" => L.T("Fonds d'écran"), _ => L.T("Options"),
     };
 
     /// <summary>Choix de langue : « auto », puis chaque langue sous son propre nom (jamais traduit).</summary>
@@ -63,6 +65,12 @@ public static class MainPages
                 new(L.T("Plein écran (F11, vidéo) limité à la zone"), "options"),
                 new(L.T("Démarrer avec Windows"), "options", L.T("Démarrer SplitScreen avec Windows")),
                 new(L.T("Chercher une nouvelle version"), "options"),
+                new(L.T("Gérer les fonds d'écran"), "wallpaper"),
+                new(L.T("Image de fond d'un écran"), "wallpaper", L.T("Parcourir…")),
+                new(L.T("Image étendue sur plusieurs écrans"), "wallpaper", L.T("Une seule image étendue sur ces écrans")),
+                new(L.T("Ajustement de l'image de fond"), "wallpaper", L.T("Ajustement")),
+                new(L.T("Couleur autour de l'image de fond"), "wallpaper", L.T("Autour de l'image")),
+                new(L.T("Compensation des bords d'écran"), "wallpaper", L.T("Bords entre les écrans")),
                 new(L.T("Démarrer en administrateur"), "options", L.T("Fenêtres lancées en administrateur")),
             ]);
         else list.Add(new(L.T("Démarrer SplitScreen à l'ouverture de session"), "options"));

@@ -71,6 +71,8 @@ Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
 - **Règles par application** : ouvrez toujours votre messagerie dans la zone 2, ou laissez une application
   tranquille.
 - **Espaces de travail** : enregistrez la place de toutes vos fenêtres et retrouvez-la d'un clic ou d'un raccourci.
+- **Fonds d'écran** : une image par écran, ou une seule étendue sur plusieurs. Le fond d'avant revient quand vous
+  désactivez la fonction.
 - **Marge entre les zones** : réglable ; à 0, les fenêtres se touchent sans aucun trait.
 
 ## Bon à savoir
@@ -107,8 +109,8 @@ src/SplitScreen.Core          logique pure (zones, dispositions, configuration),
 src/SplitScreen.Engine        moteur et commandes, sans dépendance à Windows
 src/SplitScreen.App           adaptateur Windows, fenêtres et interface (WinForms)
 src/SplitScreen.Desktop       adaptateurs Linux (X11, KWin, GNOME Shell) et interface (Avalonia)
-tests/                        tests unitaires de Core et du moteur (bureau simulé)
-scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
+tests/                        tests unitaires de Core, du moteur (bureau simulé) et de la composition des fonds
+scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
 
 Sous Linux, avec le SDK .NET 10 :

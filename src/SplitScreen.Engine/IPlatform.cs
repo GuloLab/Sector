@@ -25,7 +25,9 @@ internal enum PlatformFeatures
     /// Une fenêtre agrandie peut changer de taille en le restant. Sinon (X11) elle est ramenée à sa zone à l'état normal.
     /// </summary>
     MoveMaximized = 32,
-    All = Elevation | FullscreenInZone | CaptionButton | Seamless | NativeMaximizeInZone | MoveMaximized,
+    /// <summary>Fonds d'écran : une image par écran.</summary>
+    Wallpaper = 64,
+    All = Elevation | FullscreenInZone | CaptionButton | Seamless | NativeMaximizeInZone | MoveMaximized | Wallpaper,
 }
 
 /// <summary>Moniteur physique observé.</summary>
@@ -33,6 +35,9 @@ internal sealed record MonitorInfo(nint Handle, string Id, string DeviceName, Re
 {
     /// <summary>Numéro affiché (1 = principal, puis de gauche à droite).</summary>
     public int Number { get; init; }
+    /// <summary>Taille de la dalle selon l'EDID, écran couché ; 0 si inconnue.</summary>
+    public int MmWidth { get; init; }
+    public int MmHeight { get; init; }
 }
 
 /// <summary>Minuteur répétitif sur le thread du moteur ; <see cref="Start"/> sur un minuteur lancé est sans effet.</summary>
@@ -138,4 +143,16 @@ internal interface IPlatform : IDisposable
     bool RegisterHotkey(int id, Hotkey hotkey);
     void UnregisterHotkey(int id);
     bool AutoStart { get; set; }
+
+    // ── Fond d'écran (capacité Wallpaper ; appelés hors du thread du moteur, un à la fois) ──
+
+    /// <summary>Le fond a changé, par SplitScreen ou non. Émis sur le thread du moteur.</summary>
+    event Action? BackgroundChanged { add { } remove { } }
+    /// <summary>L'administrateur du PC interdit de changer le fond.</summary>
+    bool BackgroundLocked => true;
+    DesktopBackground ReadBackground() => throw new NotSupportedException();
+    /// <summary>Écrit chaque image composée. Renvoie les écrans en échec et la raison, à montrer à l'utilisateur.</summary>
+    IReadOnlyDictionary<string, string> ComposeBackground(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop) => throw new NotSupportedException();
+    void SetBackground(IReadOnlyDictionary<string, string> files) => throw new NotSupportedException();
+    void RestoreBackground(DesktopBackground original) => throw new NotSupportedException();
 }

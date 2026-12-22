@@ -10,6 +10,7 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
 {
     public event Action<int>? Hotkey;
     public event Action? DisplayChanged;
+    public event Action? BackgroundChanged;
     public event Action? ExitRequested;
     public event Action? EditorRequested;
     public event Action? OpenRequested;
@@ -77,6 +78,9 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
                 break;
             case Win32.WM_SETTINGCHANGE when (int)m.WParam == Win32.SPI_SETWORKAREA:
                 DisplayChanged?.Invoke();
+                break;
+            case Win32.WM_SETTINGCHANGE when (int)m.WParam == Win32.SPI_SETDESKWALLPAPER:
+                BackgroundChanged?.Invoke();
                 break;
         }
         base.WndProc(ref m);

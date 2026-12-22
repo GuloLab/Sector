@@ -6,6 +6,7 @@
     <Project Path="src/SplitScreen.Engine/SplitScreen.Engine.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/SplitScreen.App.Tests/SplitScreen.App.Tests.csproj" />
     <Project Path="tests/SplitScreen.Core.Tests/SplitScreen.Core.Tests.csproj" />
     <Project Path="tests/SplitScreen.Engine.Tests/SplitScreen.Engine.Tests.csproj" />
   </Folder>

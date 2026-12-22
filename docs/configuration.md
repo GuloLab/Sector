@@ -10,7 +10,7 @@ Pour l'ouvrir : double-cliquez sur l'icône de SplitScreen dans la zone de notif
 SplitScreen* dans son menu, ou relancez simplement `SplitScreen.exe` s'il tourne déjà. La fermer ne quitte pas
 SplitScreen : seul *Quitter* l'arrête. Sa taille, sa position et la dernière page ouverte sont mémorisées.
 
-- `Ctrl+1` à `Ctrl+6` (ou `Ctrl+Tab`) changent de page.
+- `Ctrl+1` à `Ctrl+7` (ou `Ctrl+Tab`) changent de page.
 - `Ctrl+F` cherche un réglage (« marge », « démarrer »…) et vous y conduit.
 - Le thème suit le mode clair ou sombre et la couleur d'accentuation de Windows.
 - Chaque changement s'applique et s'enregistre aussitôt. Les suppressions demandent confirmation.
@@ -23,6 +23,7 @@ SplitScreen : seul *Quitter* l'arrête. Sa taille, sa position et la dernière p
 | *Raccourcis* | Voir et changer chaque raccourci : cliquez dans le champ, puis appuyez sur la combinaison. Les conflits (avec Windows, une autre action ou une autre application) sont refusés. Choisir la touche du glisser. |
 | *Règles par application* | Toujours ouvrir une application dans une zone donnée (écran, zones, agrandie ou non), ou ne jamais la gérer. Ajout depuis une fenêtre ouverte ou à la main, test des fenêtres concernées. |
 | *Espaces de travail* | Enregistrer la place de toutes les fenêtres ouvertes, la restaurer (double-clic), la remplacer, la renommer, lui donner un raccourci. |
+| *Fonds d'écran* | Une image par écran ou étendue sur plusieurs. Voir [Les fonds d'écran](#les-fonds-décran). |
 | *Options* | Effet du bouton Agrandir, applications sans le bouton « Agrandir dans la zone », plein écran dans la zone, replacement après un changement d'écrans, démarrage avec Windows et en administrateur, mises à jour, configuration, journaux, aide, version. |
 
 ## Le menu de l'icône
@@ -76,6 +77,22 @@ l'icône → *Écran N* → *Créer / modifier une disposition…*, ou `SplitScr
 - Clic droit : fusionner avec une zone voisine, ou tout réinitialiser. `Ctrl+Z` : annuler.
 - *Enregistrer et appliquer* : la disposition rejoint la liste et s'applique à l'écran.
 
+## Les fonds d'écran
+
+La page *Fonds d'écran* est désactivée au départ. L'activer reprend le fond actuel : rien ne change à l'écran.
+
+- Choisissez un écran sur la carte, puis son image. `Ctrl`+clic en choisit plusieurs ; *Une seule image étendue sur ces
+  écrans* y étale une image.
+- Formats : JPEG, PNG, BMP, GIF (première image), TIFF, WebP ; HEIC et AVIF si Windows a les extensions pour les ouvrir.
+  100 millions de pixels au plus.
+- *Réglages avancés* : ce qui entoure une image trop petite, et, pour une image étendue, la largeur des bords entre les
+  écrans et la même taille réelle sur des écrans différents.
+- Désactiver la fonction remet le fond d'avant, diaporama de Windows compris. Quitter SplitScreen garde le fond en place.
+- Si vous changez de fond dans Windows, SplitScreen n'y touche plus. *Reprendre la main* remet le vôtre.
+
+Limites : le même fond sur tous les bureaux virtuels ; avec Windows à la une, seule l'image du moment peut être remise.
+Un administrateur peut interdire de changer le fond : la page le dit.
+
 ## Fichiers
 
 | Fichier | Rôle |
@@ -83,6 +100,8 @@ l'icône → *Écran N* → *Créer / modifier une disposition…*, ou `SplitScr
 | `%APPDATA%\SplitScreen\config.json` | Configuration (copie de secours : `config.json.bak`). Relue par *Configuration → Recharger*. |
 | `%APPDATA%\SplitScreen\config.json.<date>.bak` | Fichier d'origine, gardé quand une partie de `config.json` n'a pas pu être lue. À supprimer quand vous voulez. |
 | `%APPDATA%\SplitScreen\ui-state.json` | Taille, position et page de la fenêtre SplitScreen. |
+| `%APPDATA%\SplitScreen\wallpaper-state.json` | Fond d'avant l'activation. Le supprimer empêche de le remettre. |
+| `%LOCALAPPDATA%\SplitScreen\wallpaper\` | Images préparées pour chaque écran et copies du fond d'avant. |
 | `%LOCALAPPDATA%\SplitScreen\logs\splitscreen.log` | Journal (3 fichiers de 1 Mo au plus). `--verbose` ajoute le détail. |
 
 Le démarrage avec Windows utilise la clé `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Le démarrage en
@@ -110,6 +129,21 @@ Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possib
 | `ignoredProcesses` | Exécutables jamais gérés, ex. `["obs64.exe"]` | vide |
 | `rules` | Règles par application : `{ "process": "outlook.exe", "monitor": 2, "zones": [1], "maximize": true }` ou `"action": "Ignore"` | vide |
 | `snapshots` | Espaces de travail enregistrés | vide |
+| `wallpaper` | Fonds d'écran, voir ci-dessous (Windows) | désactivé |
+
+`wallpaper` contient `enabled`, `activeProfile` et `profiles`. Un profil a un `name` et des `surfaces` :
+
+| Clé d'une surface | Rôle | Défaut |
+|---|---|---|
+| `monitors` | Identifiants d'écrans, comme dans `monitorSets`. Plusieurs : image étendue. Vide : tous les autres écrans. | vide |
+| `source` | `Image`, `Color` ou `Gradient` | `Image` |
+| `file` | Chemin de l'image | vide |
+| `colors` | `from`, `to` (`#RRGGBB`) et `angle` en degrés ; une couleur unie n'utilise que `from` | |
+| `fit` | `Fill` (remplir), `Fit` (image entière), `Stretch`, `Center` ou `Tile` | `Fill` |
+| `backdrop` | Autour de l'image : `Dominant`, `Color`, `Gradient` ou `Blur` | `Dominant` |
+| `backdropColors` | Comme `colors`, autour de l'image | |
+| `bezelMm` | Image étendue : largeur des deux bords réunis, en millimètres | `0` |
+| `physicalSize` | Image étendue : même taille réelle sur tous les écrans | `false` |
 
 ## Ligne de commande
 

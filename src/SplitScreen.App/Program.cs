@@ -110,6 +110,7 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
     private readonly ZoneEngine _engine;
     private readonly TrayController _tray;
     private readonly AppCommands _commands;
+    private readonly WallpaperService _wallpaper;
     private MainForm? _main;
     private readonly System.Windows.Forms.Timer _updateCheck = new() { Interval = 20_000 }; // une fois Windows démarré
     private bool _disposed;
@@ -119,6 +120,7 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
     public ZoneEngine Engine => _engine;
     public HotkeyManager Hotkeys => _hotkeys;
     public AppCommands Commands => _commands;
+    public WallpaperService Wallpaper => _wallpaper;
     public Icon AppIcon => _tray.AppIcon;
 
     public SplitScreenContext(string configPath)
@@ -144,6 +146,8 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
         _tray = new TrayController(this);
         _engine.Notify += msg => _tray.Balloon("SplitScreen", msg, ToolTipIcon.Warning);
         _engine.Start();
+        _wallpaper = new WallpaperService(_engine, _platform, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(configPath))!, "wallpaper-state.json"),
+            Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Log.Directory))!, "wallpaper"), SaveConfig);
 
         var problems = _hotkeys.RegisterAll(Config);
         if (problems.Count > 0) _tray.Balloon(L.T("Raccourcis"), string.Join("\n", problems.Take(4)), ToolTipIcon.Warning);
@@ -292,6 +296,7 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
             _updateCheck.Dispose();
             _main?.Dispose();
             _hotkeys.Dispose();
+            _wallpaper.Dispose();
             _engine.Dispose();
             _tray.Dispose();
             _platform.Dispose();

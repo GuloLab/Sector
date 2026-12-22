@@ -143,7 +143,28 @@ internal sealed class FakePlatform(int latency) : IPlatform
     // ── IPlatform ──
 
     public void Start() { }
-    public IReadOnlyList<MonitorInfo> Monitors() => [new MonitorInfo(1, "ECRAN", "ECRAN", Bounds, Work, 96, true) { Number = 1 }];
+    public List<MonitorInfo> Displays = [new MonitorInfo(1, "ECRAN", "ECRAN", Bounds, Work, 96, true) { Number = 1 }];
+    public IReadOnlyList<MonitorInfo> Monitors() => Displays.ToList();
+
+    // Fond d'écran : « composer » écrit un fichier vide.
+    public event Action? BackgroundChanged;
+    public bool BackgroundLocked { get; set; }
+    public DesktopBackground Background = new(new() { ["ECRAN"] = @"C:\origine.jpg" });
+    public readonly List<IReadOnlyList<WallpaperPlan>> Composed = new();
+    public DesktopBackground? Restored;
+    public int BackgroundReads;
+    public string? ComposeFailure;
+    public void ChangeBackground(string file) { foreach (var id in Background.Images.Keys.ToList()) Background.Images[id] = file; BackgroundChanged?.Invoke(); }
+    public DesktopBackground ReadBackground() { BackgroundReads++; return Background with { Images = new(Background.Images) }; }
+    public IReadOnlyDictionary<string, string> ComposeBackground(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop)
+    {
+        if (ComposeFailure is { } reason) return work.ToDictionary(w => w.Plan.MonitorId, _ => reason);
+        if (work.Count > 0) Composed.Add(work.Select(w => w.Plan).ToList());
+        foreach (var (_, file) in work) File.WriteAllText(file, "");
+        return new Dictionary<string, string>();
+    }
+    public void SetBackground(IReadOnlyDictionary<string, string> files) { foreach (var (id, f) in files) Background.Images[id] = f; BackgroundChanged?.Invoke(); }
+    public void RestoreBackground(DesktopBackground original) { Restored = original; Background = original with { Images = new(original.Images) }; }
     public nint MonitorFromWindow(nint hwnd) => 1;
     public nint MonitorFromCursor() => 1;
     public (int X, int Y) Cursor() => Pointer;

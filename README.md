@@ -70,6 +70,8 @@ You can change them in the SplitScreen window, *Shortcuts* page.
 - **Your own layouts**: an editor lets you split, resize and merge zones with the mouse.
 - **App rules**: always open your mail app in zone 2, or leave an app alone.
 - **Workspaces**: save where all your windows are and get it back with one click or a shortcut.
+- **Wallpapers**: one image per screen, or a single one across several. Your previous wallpaper comes back when you turn
+  this off.
 - **Gap between zones**: adjustable; at 0, windows touch each other with no line in between.
 
 ## Good to know
@@ -107,8 +109,8 @@ src/SplitScreen.Core          pure logic (zones, layouts, configuration, transla
 src/SplitScreen.Engine        engine and commands, with no dependency on Windows
 src/SplitScreen.App           Windows adapter, windows and user interface (WinForms)
 src/SplitScreen.Desktop       Linux adapters (X11, KWin, GNOME Shell) and user interface (Avalonia)
-tests/                        unit tests for Core and Engine (simulated desktop)
-scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
+tests/                        unit tests for Core, Engine (simulated desktop) and wallpaper composition
+scripts/                      build.ps1, test-vm.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
 
 On Linux, with the .NET 10 SDK:

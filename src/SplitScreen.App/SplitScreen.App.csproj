@@ -19,6 +19,9 @@
     <NoWarn>$(NoWarn);SYSLIB1054;CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="SplitScreen.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\SplitScreen.Core\SplitScreen.Core.csproj" />
     <ProjectReference Include="..\SplitScreen.Engine\SplitScreen.Engine.csproj" />
   </ItemGroup>

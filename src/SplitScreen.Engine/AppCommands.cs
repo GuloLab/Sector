@@ -326,6 +326,26 @@ internal sealed class AppCommands
         _engine.RaiseStateChanged();
     }
 
+    // ── Fonds d'écran (WallpaperService suit la configuration) ──
+
+    public bool HasWallpaper => Has(PlatformFeatures.Wallpaper);
+
+    public void SetWallpaperEnabled(bool on) { Config.Wallpaper.Enabled = on; Commit(); }
+
+    /// <summary>Change le réglage de chacun des écrans choisis.</summary>
+    /// <param name="extend">Une seule image étendue sur ces écrans, celle du premier.</param>
+    public void EditWallpaper(IReadOnlyList<string> screens, bool extend, Action<WallpaperSurface> change)
+    {
+        if (screens.Count == 0 || Config.Wallpaper.Active() is not { } profile) return;
+        var present = _engine.MonitorStates.Select(m => m.Id).ToList();
+        var models = screens.ToDictionary(id => id, id => (WallpaperLogic.SurfaceOf(profile, id) ?? new()).For([]));
+        foreach (var m in models.Values) change(m);
+        if (extend || models.Values.Select(m => System.Text.Json.JsonSerializer.Serialize(m)).Distinct().Count() == 1)
+            WallpaperLogic.Assign(profile, models.Keys, present, models[screens[0]], extend);
+        else foreach (var (id, m) in models) WallpaperLogic.Assign(profile, [id], present, m, extend: false);
+        Commit();
+    }
+
     // ── Système ──
 
     public bool AutoStartEnabled => _platform.AutoStart;
