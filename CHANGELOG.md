@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## Non publié
+
+### Ajouts
+- Lancer `SplitScreen.exe` ouvre sa fenêtre. Auparavant, seule une icône apparaissait près de l'horloge.
+- *Options* → *Démarrer réduit dans la zone de notification* : au démarrage de l'ordinateur, SplitScreen n'ouvre pas sa
+  fenêtre. Activé au départ, comme auparavant.
+
+### Interne (aucun changement visible)
+- `scripts/startup-test.ps1`, lancé par `test-vm.ps1` : lancement, démarrage avec Windows et en administrateur.
+
 ## 1.7.0 — 2026-12-22
 
 ### Ajouts

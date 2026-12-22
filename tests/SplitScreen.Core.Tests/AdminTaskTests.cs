@@ -14,6 +14,16 @@ public class AdminTaskTests
     public void Only_program_files_is_protected(string exe, bool expected) =>
         Assert.Equal(expected, AdminTask.IsProtected(exe, @"C:\Program Files", @"C:\Program Files (x86)\", ""));
 
+    [Theory]
+    [InlineData(false, false, false, false, true, true)]  // double-clic sur l'exe
+    [InlineData(false, true, false, false, true, false)]  // ouverture de session, réduit
+    [InlineData(false, true, false, false, false, true)]  // ouverture de session, réglage désactivé
+    [InlineData(false, false, true, false, true, false)]  // configuration de test
+    [InlineData(true, false, true, false, true, true)]    // --ui
+    [InlineData(false, false, false, true, true, false)]  // --editor
+    public void Window_opens_unless_started_at_logon(bool asked, bool atLogon, bool customConfig, bool editor, bool minimized, bool opens) =>
+        Assert.Equal(opens, Startup.OpensWindow(asked, atLogon, customConfig, editor, minimized));
+
     [Fact]
     public void Task_definition_is_escaped_and_never_stops_the_application()
     {
@@ -21,6 +31,7 @@ public class AdminTaskTests
         var x = XDocument.Parse(AdminTask.Xml(exe, @"PC\Zoé"));
         string Value(string name) => x.Descendants().First(e => e.Name.LocalName == name).Value;
         Assert.Equal(exe, Value("Command"));
+        Assert.Equal("--startup", Value("Arguments"));
         Assert.Equal(@"PC\Zoé", Value("UserId"));
         Assert.Equal("HighestAvailable", Value("RunLevel"));
         Assert.Equal("false", Value("DisallowStartIfOnBatteries"));

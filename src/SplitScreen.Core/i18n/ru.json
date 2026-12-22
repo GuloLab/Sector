@@ -98,6 +98,8 @@
   "Démarrage": "Запуск",
   "Démarrer SplitScreen avec Windows": "Запускать SplitScreen вместе с Windows",
   "Démarrer avec Windows": "Запускать вместе с Windows",
+  "Démarrer réduit dans la zone de notification": "Запускать свёрнутым в область уведомлений",
+  "Au démarrage de l'ordinateur, SplitScreen n'ouvre pas sa fenêtre : double-cliquez sur son icône pour l'afficher.": "При включении компьютера SplitScreen не открывает своё окно: дважды щёлкните его значок, чтобы показать его.",
   "Démarrer en administrateur": "Запускать от имени администратора",
   "Démarrer en administrateur (gérer les fenêtres admin)…": "Запускать от имени администратора (управлять окнами администратора)…",
   "Démarrer en administrateur…": "Запускать от имени администратора…",

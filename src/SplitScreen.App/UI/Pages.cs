@@ -661,7 +661,7 @@ internal sealed class ScreensPage : Page
 
 internal sealed partial class OptionsPage : Page
 {
-    private readonly ToggleSwitch _fs, _resnap, _autostart;
+    private readonly ToggleSwitch _fs, _resnap, _autostart, _minimized;
     private readonly List<(MaximizeMode Mode, RadioButton Radio)> _modes = new();
     private readonly ListBox _hidden;
     private readonly Label _adminState;
@@ -721,6 +721,8 @@ internal sealed partial class OptionsPage : Page
         var start = Card(L.T("Démarrage"));
         _autostart = Check(v => Cmd.SetAutoStart(v), L.T("Démarrer SplitScreen avec Windows"));
         Add(start, new SettingRow(L.T("Démarrer SplitScreen avec Windows"), null, _autostart, divider: false));
+        _minimized = Check(Cmd.SetStartMinimized, L.T("Démarrer réduit dans la zone de notification"));
+        Add(start, new SettingRow(L.T("Démarrer réduit dans la zone de notification"), L.T("Au démarrage de l'ordinateur, SplitScreen n'ouvre pas sa fenêtre : double-cliquez sur son icône pour l'afficher."), _minimized));
         _adminState = new Label { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 2, 0, 0), Anchor = AnchorStyles.Left | AnchorStyles.Right };
         _admin = Btn("", () => Ctx.ToggleElevatedTask(FindForm()));
         var adminRow = new SettingRow(L.T("Fenêtres lancées en administrateur"), null, _admin);
@@ -805,6 +807,7 @@ internal sealed partial class OptionsPage : Page
         int li = Array.FindIndex(Languages, l => l.Code == cfg.Language?.Trim().ToLowerInvariant());
         _language.SelectedIndex = li < 0 ? 0 : li;
         _autostart.Checked = Cmd.AutoStartEnabled;
+        _minimized.Checked = cfg.StartMinimized;
         _checkUpdates.Checked = cfg.CheckUpdates;
         ShowUpdate();
         _adminState.Text = WindowOps.IsProcessElevated()

@@ -28,8 +28,15 @@ internal static class AutoStart
     public static void Set(bool enabled)
     {
         using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (enabled) k.SetValue(Name, $"\"{ExePath}\"");
+        if (enabled) k.SetValue(Name, $"\"{ExePath}\" {Startup.Argument}");
         else k.DeleteValue(Name, throwOnMissingValue: false);
+    }
+
+    /// <summary>Inscription d'une version antérieure, sans argument : la fenêtre s'ouvrirait à chaque ouverture de session.</summary>
+    public static void Refresh()
+    {
+        using var k = Registry.CurrentUser.OpenSubKey(RunKey);
+        if (k?.GetValue(Name) is string s && s.Equals($"\"{ExePath}\"", StringComparison.OrdinalIgnoreCase)) Set(true);
     }
 
     // ── Tâche planifiée ──
@@ -98,7 +105,7 @@ internal static class AutoStart
     }
 
     /// <summary>
-    /// Tâche créée par une version antérieure : lui donne les réglages actuels (batterie, durée).
+    /// Tâche créée par une version antérieure : lui donne les réglages actuels (batterie, durée, argument de démarrage).
     /// </summary>
     /// <returns>Vrai si elle lance un exécutable que n'importe quel programme peut remplacer.</returns>
     public static bool CheckElevatedTask()
@@ -108,8 +115,9 @@ internal static class AutoStart
         {
             dynamic task = TaskFolder().GetTask(TaskName).Definition;
             string exe = task.Actions.Item(1).Path;
+            string? arguments = task.Actions.Item(1).Arguments;
             if (!exe.Trim('"').Equals(Path.GetFullPath(ExePath), StringComparison.OrdinalIgnoreCase)) return false;
-            if (task.Settings.StopIfGoingOnBatteries) { Register(); Log.Info("Tâche planifiée administrateur mise à jour."); }
+            if (task.Settings.StopIfGoingOnBatteries || string.IsNullOrEmpty(arguments)) { Register(); Log.Info("Tâche planifiée administrateur mise à jour."); }
             return !IsExeProtected;
         }
         catch (Exception e) when (e is IOException or COMException or UnauthorizedAccessException) { return false; } // pas de tâche

@@ -53,6 +53,7 @@ public static class MainPages
             new(L.T("Fenêtres mémorisées"), "workspaces"),
             new(L.T("Bouton Agrandir des fenêtres"), "options"),
             new(L.T("Replacer les fenêtres après un changement d'écrans"), "options"),
+            new(L.T("Démarrer réduit dans la zone de notification"), "options"),
             new(L.T("Ouvrir config.json"), "options"),
             new(L.T("Recharger la configuration"), "options"),
             new(L.T("Ouvrir les journaux"), "options"),

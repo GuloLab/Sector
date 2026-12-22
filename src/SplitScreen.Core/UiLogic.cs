@@ -68,6 +68,20 @@ public static class HotkeyLabels
     }
 }
 
+/// <summary>Ouverture de la fenêtre principale au lancement.</summary>
+public static class Startup
+{
+    /// <summary>Argument des lancements automatiques, à l'ouverture de session.</summary>
+    public const string Argument = "--startup";
+
+    /// <summary>
+    /// Lancé par l'utilisateur, SplitScreen montre sa fenêtre : l'icône de notification seule passe inaperçue. À l'ouverture de
+    /// session, c'est selon le réglage. Une configuration de test (--config) reste silencieuse.
+    /// </summary>
+    public static bool OpensWindow(bool asked, bool atLogon, bool customConfig, bool editor, bool startMinimized) =>
+        asked || (!editor && (atLogon ? !startMinimized : !customConfig));
+}
+
 /// <summary>Recherche d'un réglage dans la navigation : insensible à la casse et aux accents.</summary>
 public static class SettingsSearch
 {

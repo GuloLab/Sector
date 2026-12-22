@@ -113,6 +113,8 @@ internal sealed class TrayController : IDisposable
         }
         var autostart = new ToolStripMenuItem(L.T("Démarrer avec Windows")) { Checked = Cmd.AutoStartEnabled };
         autostart.Click += (_, _) => Cmd.SetAutoStart(!autostart.Checked);
+        var minimized = new ToolStripMenuItem(L.T("Démarrer réduit dans la zone de notification")) { Checked = Config.StartMinimized };
+        minimized.Click += (_, _) => Cmd.SetStartMinimized(!Config.StartMinimized);
         var elevated = new ToolStripMenuItem(WindowOps.IsProcessElevated()
             ? L.T("Lancé en administrateur ✓ (gère aussi les fenêtres admin)")
             : L.T("Démarrer en administrateur (gérer les fenêtres admin)…"));
@@ -124,7 +126,7 @@ internal sealed class TrayController : IDisposable
         var help = new ToolStripMenuItem(L.T("Aide — raccourcis"));
         help.Click += (_, _) => MessageBox.Show(Cmd.HelpText(), L.T("SplitScreen — raccourcis"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         var options = new ToolStripMenuItem(L.T("Options"));
-        options.DropDownItems.AddRange([fsInZone, gap, new ToolStripSeparator(), autostart, elevated, new ToolStripSeparator(), cfg, help]);
+        options.DropDownItems.AddRange([fsInZone, gap, new ToolStripSeparator(), autostart, minimized, elevated, new ToolStripSeparator(), cfg, help]);
         _menu.Items.AddRange([maxInZone, options]);
         _menu.Items.Add(new ToolStripSeparator());
 

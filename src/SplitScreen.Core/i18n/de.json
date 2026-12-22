@@ -98,6 +98,8 @@
   "Démarrage": "Start",
   "Démarrer SplitScreen avec Windows": "SplitScreen mit Windows starten",
   "Démarrer avec Windows": "Mit Windows starten",
+  "Démarrer réduit dans la zone de notification": "Minimiert im Infobereich starten",
+  "Au démarrage de l'ordinateur, SplitScreen n'ouvre pas sa fenêtre : double-cliquez sur son icône pour l'afficher.": "Beim Start des Computers öffnet SplitScreen sein Fenster nicht: Doppelklicken Sie auf das Symbol, um es anzuzeigen.",
   "Démarrer en administrateur": "Als Administrator starten",
   "Démarrer en administrateur (gérer les fenêtres admin)…": "Als Administrator starten (Administratorfenster verwalten)…",
   "Démarrer en administrateur…": "Als Administrator starten…",

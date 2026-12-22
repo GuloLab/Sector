@@ -56,12 +56,13 @@ internal sealed class DesktopHost : IAppHost
                 L.F("{0}+Espace : voir les zones · +PgSuiv : changer de disposition · clic droit sur l'icône : menu.", HotkeyLabels.Display(DefaultHotkeys.Mod)));
         if (loaded.Warnings.Count > 0) Notify(L.T("Configuration"), string.Join("\n", loaded.Warnings.Take(3)));
 
+        DesktopServices.RefreshAutoStart();
         SingleInstance.Listen(OnCommand);
         // Fermeture de session ou Ctrl+C : même sortie propre que le menu.
         _signals = [.. new[] { PosixSignal.SIGTERM, PosixSignal.SIGINT, PosixSignal.SIGHUP }.Select(s =>
             PosixSignalRegistration.Create(s, c => { c.Cancel = true; Dispatcher.UIThread.Post(Exit); }))];
         if (options.Editor) OnCommand("editor");
-        if (options.Ui) OpenMainWindow(null);
+        if (Startup.OpensWindow(options.Ui, options.Startup, options.CustomConfig, options.Editor, Config.StartMinimized)) OpenMainWindow(null);
     }
 
     private void OnCommand(string command)

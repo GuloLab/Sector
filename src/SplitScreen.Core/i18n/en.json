@@ -98,6 +98,8 @@
   "Démarrage": "Startup",
   "Démarrer SplitScreen avec Windows": "Start SplitScreen with Windows",
   "Démarrer avec Windows": "Start with Windows",
+  "Démarrer réduit dans la zone de notification": "Start minimized to the notification area",
+  "Au démarrage de l'ordinateur, SplitScreen n'ouvre pas sa fenêtre : double-cliquez sur son icône pour l'afficher.": "When the computer starts, SplitScreen does not open its window: double-click its icon to show it.",
   "Démarrer en administrateur": "Start as administrator",
   "Démarrer en administrateur (gérer les fenêtres admin)…": "Start as administrator (manage admin windows)…",
   "Démarrer en administrateur…": "Start as administrator…",

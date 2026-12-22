@@ -477,7 +477,7 @@ internal sealed class OptionsPage : Page
 
     private readonly (string Code, string Name)[] _languages = MainPages.Languages();
     private readonly List<(MaximizeMode Mode, RadioButton Radio)> _modes = [];
-    private readonly ToggleSwitch _resnap, _autostart;
+    private readonly ToggleSwitch _resnap, _autostart, _minimized;
     private readonly ComboBox _language = new() { Width = 260 };
     private readonly TextBlock _help = Ui.Text("");
     private readonly InfoBar _msg = new();
@@ -492,6 +492,7 @@ internal sealed class OptionsPage : Page
         }
         _resnap = Ui.Switch(L.T("Replacer les fenêtres dans leurs zones après un changement d'écrans"), v => { if (!Loading) Cmd.SetResnapOnDisplayChange(v); });
         _autostart = Ui.Switch(L.T("Démarrer SplitScreen à l'ouverture de session"), v => { if (!Loading) Cmd.SetAutoStart(v); });
+        _minimized = Ui.Switch(L.T("Démarrer réduit dans la zone de notification"), v => { if (!Loading) Cmd.SetStartMinimized(v); });
         var restart = Ui.Btn(L.T("Redémarrer SplitScreen"), Cmd.Restart);
         restart.IsVisible = false;
         _language.ItemsSource = _languages.Select(l => l.Name).ToList();
@@ -510,7 +511,8 @@ internal sealed class OptionsPage : Page
                 Ui.Setting(L.T("Replacer les fenêtres après un changement d'écrans"), L.T("Branchement, débranchement ou changement de résolution."), _resnap)),
             Ui.Card(Ui.Section(L.T("Langue")),
                 Ui.Setting(L.T("Langue de l'interface"), L.T("Appliquée au prochain lancement de SplitScreen."), _language), restart),
-            Ui.Card(Ui.Section(L.T("Démarrage")), Ui.Setting(L.T("Démarrer SplitScreen à l'ouverture de session"), null, _autostart)),
+            Ui.Card(Ui.Section(L.T("Démarrage")), Ui.Setting(L.T("Démarrer SplitScreen à l'ouverture de session"), null, _autostart),
+                Ui.Setting(L.T("Démarrer réduit dans la zone de notification"), L.T("Au démarrage de l'ordinateur, SplitScreen n'ouvre pas sa fenêtre : double-cliquez sur son icône pour l'afficher."), _minimized)),
             Ui.Card(Ui.Section(L.T("Configuration")), Ui.Hint(host.ConfigPath),
                 Ui.Row(Ui.Btn(L.T("Ouvrir config.json"), Cmd.OpenConfigFile), Ui.Btn(L.T("Recharger la configuration"), Cmd.ReloadConfig), Ui.Btn(L.T("Ouvrir les journaux"), Cmd.OpenLogs))),
             Ui.Card(Ui.Section(L.T("Aide — raccourcis")), _help),
@@ -524,6 +526,7 @@ internal sealed class OptionsPage : Page
         _resnap.IsChecked = Config.ResnapOnDisplayChange;
         _language.SelectedIndex = Math.Max(0, Array.FindIndex(_languages, l => l.Code == Config.Language?.Trim().ToLowerInvariant()));
         _autostart.IsChecked = Cmd.AutoStartEnabled;
+        _minimized.IsChecked = Config.StartMinimized;
         _help.Text = Cmd.HelpText().Replace("\t", "  —  ").TrimEnd();
     }
 

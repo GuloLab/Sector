@@ -18,7 +18,7 @@ internal static class Program
     {
         bool guarded = !WindowOps.IsProcessElevated() || WindowOps.RefuseUntrustedJunctions(); // avant tout accès à un fichier
         string? configPath = null, logDir = null, testWindow = null, applyTo = null;
-        bool verbose = false, noActivate = false, exit = false, editor = false, ui = false;
+        bool verbose = false, noActivate = false, exit = false, editor = false, ui = false, startup = false;
         bool? updated = null;
         int waitFor = 0;
         for (int i = 0; i < args.Length; i++)
@@ -31,6 +31,7 @@ internal static class Program
                 case "--exit": exit = true; break;
                 case "--editor": editor = true; break;
                 case "--ui": ui = true; break;
+                case Startup.Argument: startup = true; break;
                 case "--test-window" when i + 1 < args.Length: testWindow = args[++i]; break;
                 // Mise à jour (voir Updater) : réservés à SplitScreen lui-même.
                 case "--apply-update" when i + 1 < args.Length: applyTo = args[++i]; break;
@@ -59,6 +60,7 @@ internal static class Program
         if (!first && editor) return MessageWindow.PostEditor() ? 0 : 1;
         if (!first)
         {
+            if (startup) return 0; // déjà lancé : rien à montrer
             // Relancer l'exe ouvre la fenêtre de l'instance existante (une configuration de test reste silencieuse).
             if (customConfig && !ui) return 2;
             var open = MessageWindow.PostOpen();
@@ -97,7 +99,7 @@ internal static class Program
 
         using var context = new SplitScreenContext(configPath);
         if (editor) context.OpenEditor();
-        if (ui) context.OpenMainWindow(null);
+        if (Startup.OpensWindow(ui, startup, customConfig, editor, context.Config.StartMinimized)) context.OpenMainWindow(null);
         if (updated is { } ok) context.AfterUpdate(ok);
         Application.Run(context);
         Log.Info("Arrêt.");
@@ -167,6 +169,7 @@ internal sealed class SplitScreenContext : ApplicationContext, IAppHost
                 L.F("{0}+Espace : voir les zones · +PgSuiv : changer de disposition · clic droit sur l'icône : menu.", DefaultHotkeys.Mod),
                 ToolTipIcon.Info);
         if (loaded.Warnings.Count > 0) _tray.Balloon(L.T("Configuration"), string.Join("\n", loaded.Warnings.Take(3)), ToolTipIcon.Warning);
+        AutoStart.Refresh();
         _updateCheck.Tick += (_, _) => LookForUpdate();
         _updateCheck.Tick += (_, _) => CheckElevatedTask();
         _updateCheck.Start();

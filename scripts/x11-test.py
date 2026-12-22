@@ -395,6 +395,8 @@ def main():
         time.sleep(1.5)
         print(f"       mémoire : {rss} Mo dont {private} Mo privés fenêtre ouverte, {'%d dont %d' % memory(app)} refermée")
 
+    check("démarrage de session, déjà lancé : pas de fenêtre", run("--startup").wait(10) == 0 and find("SplitScreen — ") is None)
+
     # Arrêt propre, puis brutal : aucune fenêtre perdue
     activate(a)
     origin = free(a, 300, 200, 700, 500)

@@ -73,6 +73,7 @@ internal sealed class AppCommands
 
     public void SetFullscreenInZone(bool on) { Config.FullscreenInZone = on; Commit(); }
     public void SetResnapOnDisplayChange(bool on) { Config.ResnapOnDisplayChange = on; Commit(); }
+    public void SetStartMinimized(bool on) { Config.StartMinimized = on; Commit(); }
     public void SetCheckUpdates(bool on) { Config.CheckUpdates = on; Commit(); }
     public void SetUpdateFound(string? version) { if (Config.UpdateFound != version) { Config.UpdateFound = version; Commit(); } }
     public void SetLanguage(string code) { Config.Language = code; Commit(); }
