@@ -254,7 +254,9 @@ Wayland (Sway…), SplitScreen l'indique et s'arrête.
   le signale une fois ; *Démarrer en administrateur* règle le problème (confirmation UAC). `SplitScreen.exe` doit être
   dans `C:\Program Files` (par exemple `C:\Program Files\SplitScreen`) : ailleurs, n'importe quel programme pourrait le
   remplacer et obtenir les droits d'administrateur. Lancé ainsi, SplitScreen
-  ouvre `config.json` dans le Bloc-notes et les journaux dans l'Explorateur.
+  ouvre `config.json` dans le Bloc-notes et les journaux dans l'Explorateur. Il ne suit pas les redirections de dossier
+  (jonctions, `mklink /J`) créées sans droits d'administrateur : si vos réglages ou vos images passent par l'une d'elles,
+  recréez-la depuis un terminal administrateur.
 - **Taille minimale** : une fenêtre plus grande que sa zone est centrée dans la zone, avec un message.
 - **Applications qui imposent leur taille** : après 6 corrections en 2 secondes, SplitScreen les laisse
   tranquilles 5 secondes.

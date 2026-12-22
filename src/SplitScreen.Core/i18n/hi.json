@@ -645,5 +645,6 @@
   "« {0} » est déjà utilisé par le fond d'écran « {1} ».": "“{0}” पहले से वॉलपेपर “{1}” के लिए उपयोग में है।",
   "Déclencheur de fond d'écran invalide : ignoré.": "अमान्य वॉलपेपर ट्रिगर: अनदेखा किया गया।",
   "Fond d'écran : « {0} » déjà pris.": "वॉलपेपर: “{0}” पहले से उपयोग में है।",
-  "Aucune image utilisable dans cette source.": "इस स्रोत में कोई उपयोगी छवि नहीं है।"
+  "Aucune image utilisable dans cette source.": "इस स्रोत में कोई उपयोगी छवि नहीं है।",
+  "SplitScreen est lancé en administrateur, mais ce chemin passe par une redirection de dossier créée sans droits d'administrateur :\n{0}\n\nPar sécurité, SplitScreen ne la suit pas et s'arrête. Lancez-le sans droits d'administrateur, ou recréez la redirection depuis un terminal administrateur.": "SplitScreen व्यवस्थापक के रूप में चल रहा है, लेकिन यह पथ ऐसे फ़ोल्डर रीडायरेक्शन से गुज़रता है जो व्यवस्थापक अधिकारों के बिना बनाया गया था:\n{0}\n\nसुरक्षा के लिए SplitScreen उसका उपयोग नहीं करता और बंद हो जाता है। इसे व्यवस्थापक अधिकारों के बिना शुरू करें, या व्यवस्थापक टर्मिनल से रीडायरेक्शन फिर से बनाएँ।"
 }

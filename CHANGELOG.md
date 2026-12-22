@@ -39,6 +39,8 @@
 - *Démarrer en administrateur* exige que `SplitScreen.exe` soit dans `Program Files`. Ailleurs, n'importe quel programme
   pouvait le remplacer et obtenir les droits d'administrateur à l'ouverture de session. Si ce démarrage est déjà activé
   depuis un autre dossier, il continue de fonctionner, mais SplitScreen demande de déplacer le fichier.
+- Lancé en administrateur, SplitScreen ne suit plus les redirections de dossier créées sans droits d'administrateur. Un
+  programme ordinaire pouvait s'en servir pour lui faire écraser ou supprimer un fichier protégé.
 
 ### Interne (aucun changement visible)
 - `WallpaperService` dans le moteur, projet de tests `SplitScreen.App.Tests`, et `scripts/wallpaper-test.ps1`, lancé par

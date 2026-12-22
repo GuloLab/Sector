@@ -645,5 +645,6 @@
   "« {0} » est déjà utilisé par le fond d'écran « {1} ».": "„{0}“ wird bereits vom Hintergrund „{1}“ verwendet.",
   "Déclencheur de fond d'écran invalide : ignoré.": "Ungültiger Hintergrund-Auslöser: ignoriert.",
   "Fond d'écran : « {0} » déjà pris.": "Hintergrund: „{0}“ ist bereits belegt.",
-  "Aucune image utilisable dans cette source.": "Kein verwendbares Bild in dieser Quelle."
+  "Aucune image utilisable dans cette source.": "Kein verwendbares Bild in dieser Quelle.",
+  "SplitScreen est lancé en administrateur, mais ce chemin passe par une redirection de dossier créée sans droits d'administrateur :\n{0}\n\nPar sécurité, SplitScreen ne la suit pas et s'arrête. Lancez-le sans droits d'administrateur, ou recréez la redirection depuis un terminal administrateur.": "SplitScreen wird als Administrator ausgeführt, aber dieser Pfad führt über eine Ordnerumleitung, die ohne Administratorrechte erstellt wurde:\n{0}\n\nAus Sicherheitsgründen folgt SplitScreen ihr nicht und wird beendet. Starten Sie es ohne Administratorrechte oder erstellen Sie die Umleitung in einem Administratorterminal neu."
 }

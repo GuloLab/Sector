@@ -5,21 +5,27 @@
   La fenêtre du bac à sable est ouverte sur un bureau Windows caché : ni fenêtre, ni focus, ni clavier, ni souris sur le
   PC. Dans la VM, smoke-test.ps1 tourne en entier (frappes réelles et glisser avec Maj compris), puis app-test.ps1 avec
   les applications présentes : Explorateur et Edge (absents de la VM : Notepad, Calculatrice, Terminal, Brave, Chrome),
-  update-test.ps1 : la mise à jour réelle, sans réseau, enfin wallpaper-test.ps1 : les fonds d'écran.
+  update-test.ps1 : la mise à jour réelle, sans réseau, wallpaper-test.ps1 : les fonds d'écran, enfin junction-test.ps1 :
+  un dossier piégé, SplitScreen étant en administrateur.
   Prérequis : fonctionnalité Windows « Bac à sable Windows » activée, aucun bac à sable déjà ouvert.
 .PARAMETER Exe
   SplitScreen.exe autonome (la VM n'a pas .NET), tel que publié par build.ps1.
+.PARAMETER Only
+  Un seul test, par exemple junction-test.
 .PARAMETER Out
   Dossier des résultats (par défaut : un dossier temporaire).
 #>
 param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\publish\SplitScreen.exe'),
     [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) ('splitscreen-vm-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))),
-    [int]$TimeoutSec = 420,
+    [string]$Only,
+    [int]$TimeoutSec = 480,
     [switch]$Hidden # interne : le script se relance lui-même sur le bureau caché
 )
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $Out 'vm.log'
+$tests = 'smoke-test', 'app-test', 'update-test', 'wallpaper-test', 'junction-test' | Where-Object { -not $Only -or $_ -eq $Only }
+if (-not $tests) { throw "Test inconnu : $Only" }
 
 if ($Hidden) {
     # Tout passe par ce seul processus : si le serveur du bac à sable perd ses clients, il abandonne la VM sans l'arrêter.
@@ -38,7 +44,7 @@ if ($Hidden) {
         Start-Sleep -Seconds 5 # laisser le bureau de la VM finir de s'ouvrir
         # Dans la VM jetable seulement, par « wsb exec » : Smart App Control y bloque SplitScreen.exe, qui n'est pas signé.
         [void](Invoke-Wsb exec --id $id -r System -c 'cmd.exe /c reg add HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy /v VerifiedAndReputablePolicyState /t REG_DWORD /d 0 /f && CiTool.exe --refresh --json > C:\out\sac.txt 2>&1')
-        foreach ($t in 'smoke-test', 'app-test', 'update-test', 'wallpaper-test') {
+        foreach ($t in $tests) {
             [void](Invoke-Wsb exec --id $id -r ExistingLogin -c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\out\$t.ps1")
         }
     }
@@ -80,6 +86,7 @@ $guest = @{
     'app-test'   = '& C:\scripts\app-test.ps1 -Exe C:\app\SplitScreen.exe -Apps explorer.exe -Browsers msedge'
     'update-test' = '& C:\scripts\update-test.ps1 -Exe C:\app\SplitScreen.exe'
     'wallpaper-test' = '& C:\scripts\wallpaper-test.ps1 -Exe C:\app\SplitScreen.exe'
+    'junction-test' = '& C:\scripts\junction-test.ps1 -Exe C:\app\SplitScreen.exe'
 }
 foreach ($t in $guest.Keys) {
     "$($guest[$t]) *>&1 | Out-String -Width 260 | Set-Content C:\out\$t.txt -Encoding UTF8`r`n`$LASTEXITCODE | Set-Content C:\out\$t.code" |
@@ -103,7 +110,7 @@ $(Get-Folder $Out 'C:\out' 'false')
 "@ | Set-Content (Join-Path $Out 'config.xml') -Encoding UTF8
 
 $sw = [Diagnostics.Stopwatch]::StartNew()
-$runner = Get-Process -Id ([HiddenDesktop]::Start('SplitScreenTests', "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Hidden -Out `"$Out`""))
+$runner = Get-Process -Id ([HiddenDesktop]::Start('SplitScreenTests', "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Hidden -Out `"$Out`"$(if ($Only) { " -Only $Only" })"))
 if (-not $runner.WaitForExit($TimeoutSec * 1000)) {
     Write-Warning "Interrompu après $TimeoutSec s"
     # Arrêter la VM de ce test, et elle seule.
@@ -112,7 +119,7 @@ if (-not $runner.WaitForExit($TimeoutSec * 1000)) {
     Stop-Process -Id $runner.Id -Force -ErrorAction SilentlyContinue
 }
 $ok = $true
-foreach ($t in 'smoke-test', 'app-test', 'update-test', 'wallpaper-test') {
+foreach ($t in $tests) {
     $code = Get-Content (Join-Path $Out "$t.code") -ErrorAction SilentlyContinue
     if ($code -ne '0') { $ok = $false }
     Write-Host "== $t : $(if ($null -eq $code) { 'aucun résultat' } else { "code $code" })"

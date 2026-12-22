@@ -645,5 +645,6 @@
   "« {0} » est déjà utilisé par le fond d'écran « {1} ».": "«{0}» уже используется обоями «{1}».",
   "Déclencheur de fond d'écran invalide : ignoré.": "Недопустимый триггер обоев: пропущен.",
   "Fond d'écran : « {0} » déjà pris.": "Обои: «{0}» уже занято.",
-  "Aucune image utilisable dans cette source.": "В этом источнике нет подходящих изображений."
+  "Aucune image utilisable dans cette source.": "В этом источнике нет подходящих изображений.",
+  "SplitScreen est lancé en administrateur, mais ce chemin passe par une redirection de dossier créée sans droits d'administrateur :\n{0}\n\nPar sécurité, SplitScreen ne la suit pas et s'arrête. Lancez-le sans droits d'administrateur, ou recréez la redirection depuis un terminal administrateur.": "SplitScreen запущен от имени администратора, но этот путь проходит через перенаправление папки, созданное без прав администратора:\n{0}\n\nВ целях безопасности SplitScreen не следует по нему и завершает работу. Запустите его без прав администратора или создайте перенаправление заново из терминала администратора."
 }

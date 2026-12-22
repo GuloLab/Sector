@@ -645,5 +645,6 @@
   "« {0} » est déjà utilisé par le fond d'écran « {1} ».": "«{0}» مستخدم بالفعل للخلفية «{1}».",
   "Déclencheur de fond d'écran invalide : ignoré.": "مشغّل خلفية غير صالح: تم تجاهله.",
   "Fond d'écran : « {0} » déjà pris.": "الخلفية: «{0}» مستخدم بالفعل.",
-  "Aucune image utilisable dans cette source.": "لا توجد صورة صالحة في هذا المصدر."
+  "Aucune image utilisable dans cette source.": "لا توجد صورة صالحة في هذا المصدر.",
+  "SplitScreen est lancé en administrateur, mais ce chemin passe par une redirection de dossier créée sans droits d'administrateur :\n{0}\n\nPar sécurité, SplitScreen ne la suit pas et s'arrête. Lancez-le sans droits d'administrateur, ou recréez la redirection depuis un terminal administrateur.": "يعمل SplitScreen كمسؤول، لكن هذا المسار يمر عبر إعادة توجيه مجلد أُنشئت دون حقوق المسؤول:\n{0}\n\nلأسباب أمنية، لا يتبعها SplitScreen ويُغلق. شغّله دون حقوق المسؤول، أو أعد إنشاء إعادة التوجيه من نافذة أوامر بحقوق المسؤول."
 }

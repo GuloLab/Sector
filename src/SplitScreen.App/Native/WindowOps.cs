@@ -139,6 +139,27 @@ internal static class WindowOps
     }
 
     /// <summary>
+    /// Refuse, jusqu'à l'arrêt, de suivre une jonction créée sans droits d'administrateur. Les réglages, journaux et fonds
+    /// d'écran sont dans des dossiers modifiables par tout programme de l'utilisateur : lancé en administrateur, SplitScreen
+    /// pourrait sinon être mené à lire, écraser ou supprimer un fichier protégé.
+    /// </summary>
+    /// <returns>Faux si cette version de Windows ne le permet pas.</returns>
+    public static bool RefuseUntrustedJunctions()
+    {
+        const int ProcessRedirectionTrustPolicy = 16;
+        uint enforce = 1;
+        return Win32.SetProcessMitigationPolicy(ProcessRedirectionTrustPolicy, ref enforce, sizeof(uint));
+    }
+
+    /// <summary>Vrai si Windows refuse ce chemin à cause de <see cref="RefuseUntrustedJunctions"/> ; File.Exists répond seulement « absent ».</summary>
+    public static bool IsBehindUntrustedJunction(string path)
+    {
+        const int ERROR_UNTRUSTED_MOUNT_POINT = 448;
+        try { File.GetAttributes(path); return false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (e.HResult & 0xFFFF) == ERROR_UNTRUSTED_MOUNT_POINT; }
+    }
+
+    /// <summary>
     /// Ouvre un fichier ou un dossier. Lancé en administrateur, SplitScreen n'utilise pas les associations de
     /// fichiers (modifiables sans droits administrateur, l'application associée hériterait de l'élévation) :
     /// les fichiers s'ouvrent dans le Bloc-notes et les dossiers dans l'Explorateur, par leur chemin système.

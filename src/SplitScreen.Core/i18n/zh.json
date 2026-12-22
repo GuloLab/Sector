@@ -645,5 +645,6 @@
   "« {0} » est déjà utilisé par le fond d'écran « {1} ».": "“{0}”已被壁纸“{1}”使用。",
   "Déclencheur de fond d'écran invalide : ignoré.": "壁纸触发条件无效：已忽略。",
   "Fond d'écran : « {0} » déjà pris.": "壁纸：“{0}”已被占用。",
-  "Aucune image utilisable dans cette source.": "此来源中没有可用的图片。"
+  "Aucune image utilisable dans cette source.": "此来源中没有可用的图片。",
+  "SplitScreen est lancé en administrateur, mais ce chemin passe par une redirection de dossier créée sans droits d'administrateur :\n{0}\n\nPar sécurité, SplitScreen ne la suit pas et s'arrête. Lancez-le sans droits d'administrateur, ou recréez la redirection depuis un terminal administrateur.": "SplitScreen 正以管理员身份运行，但此路径经过一个在没有管理员权限的情况下创建的文件夹重定向：\n{0}\n\n出于安全考虑，SplitScreen 不会使用它并将关闭。请以非管理员身份启动，或在管理员终端中重新创建该重定向。"
 }

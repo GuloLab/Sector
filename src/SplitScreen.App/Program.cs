@@ -16,6 +16,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        bool guarded = !WindowOps.IsProcessElevated() || WindowOps.RefuseUntrustedJunctions(); // avant tout accès à un fichier
         string? configPath = null, logDir = null, testWindow = null, applyTo = null;
         bool verbose = false, noActivate = false, exit = false, editor = false, ui = false;
         bool? updated = null;
@@ -69,9 +70,18 @@ internal static class Program
             return 2;
         }
 
+        // Continuer remplacerait les réglages par ceux d'origine : le fichier paraîtrait absent.
+        if ((WindowOps.IsBehindUntrustedJunction(configPath) ? configPath : WindowOps.IsBehindUntrustedJunction(Path.Combine(logDir, "splitscreen.log")) ? logDir : null) is { } refused)
+        {
+            MessageBox.Show(L.F("SplitScreen est lancé en administrateur, mais ce chemin passe par une redirection de dossier créée sans droits d'administrateur :\n{0}\n\nPar sécurité, SplitScreen ne la suit pas et s'arrête. Lancez-le sans droits d'administrateur, ou recréez la redirection depuis un terminal administrateur.", refused),
+                "SplitScreen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 3;
+        }
+
         Log.Init(logDir);
         Log.Verbose = verbose;
         Log.Info($"Démarrage SplitScreen {Application.ProductVersion} (admin={WindowOps.IsProcessElevated()}, config={configPath})");
+        if (!guarded) Log.Warn("Cette version de Windows ne permet pas de refuser les redirections de dossier.");
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

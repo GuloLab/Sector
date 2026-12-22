@@ -324,6 +324,7 @@ verrouillage, batterie et changement de thème réels ; écrans d'échelles (DPI
 | DPI différent entre écrans | double `SetWindowPos` (déplacer puis dimensionner) |
 | Bouton de légende qui recouvre une icône (barres de titre personnalisées : Discord, Steam, VS Code) | masquage par application (clic droit), position mesurée et testée à ±2 px |
 | Fenêtres élevées (UIPI) | échec `SetWindowPos` détecté → notification unique + démarrage élevé optionnel |
+| Lancé en administrateur, SplitScreen écrit et supprime dans des dossiers modifiables par tout programme de l'utilisateur | `ProcessRedirectionTrustPolicy` au tout début de `Main` : Windows refuse les jonctions créées sans droits ; prouvé par `scripts/junction-test.ps1`. Contrôler le dossier avant chaque accès ne suffirait pas : il peut être échangé entre-temps |
 | F2 (cœur) non prouvé | `scripts/smoke-test.ps1` (fenêtre de test : F2/F3/F4, glisser) et `scripts/app-test.ps1` (Explorateur, Calculatrice UWP, Notepad, Terminal) |
 | Gestionnaires de fenêtres X11 au comportement différent | `scripts/x11-test.py` : 32 vérifications sous Xvfb, en intégration continue avec openbox et xfwm4 |
 | API des scripts KWin qui change entre deux versions de Plasma | `scripts/kwin-test.py` : vérifications dans un KWin virtuel, en intégration continue |

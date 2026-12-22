@@ -111,7 +111,7 @@ src/SplitScreen.Engine        engine and commands, with no dependency on Windows
 src/SplitScreen.App           Windows adapter, windows and user interface (WinForms)
 src/SplitScreen.Desktop       Linux adapters (X11, KWin, GNOME Shell) and user interface (Avalonia)
 tests/                        unit tests for Core, Engine (simulated desktop) and wallpaper composition
-scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
+scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
 
 On Linux, with the .NET 10 SDK:

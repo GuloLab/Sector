@@ -111,7 +111,7 @@ src/SplitScreen.Engine        moteur et commandes, sans dépendance à Windows
 src/SplitScreen.App           adaptateur Windows, fenêtres et interface (WinForms)
 src/SplitScreen.Desktop       adaptateurs Linux (X11, KWin, GNOME Shell) et interface (Avalonia)
 tests/                        tests unitaires de Core, du moteur (bureau simulé) et de la composition des fonds
-scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
+scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
 
 Sous Linux, avec le SDK .NET 10 :
