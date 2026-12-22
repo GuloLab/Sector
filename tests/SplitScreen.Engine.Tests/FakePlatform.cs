@@ -155,7 +155,10 @@ internal sealed class FakePlatform(int latency) : IPlatform
     public int BackgroundReads;
     public string? ComposeFailure;
     public void ChangeBackground(string file) { foreach (var id in Background.Images.Keys.ToList()) Background.Images[id] = file; BackgroundChanged?.Invoke(); }
-    public DesktopBackground ReadBackground() { BackgroundReads++; return Background with { Images = new(Background.Images) }; }
+    /// <summary>Comme Windows : juste après un rétablissement, le fond lu est encore l'ancien.</summary>
+    public bool SlowBackground;
+    private DesktopBackground? _stale;
+    public DesktopBackground ReadBackground() { BackgroundReads++; var b = _stale ?? Background; return b with { Images = new(b.Images) }; }
     public IReadOnlyDictionary<string, string> ComposeBackground(IReadOnlyList<(WallpaperPlan Plan, string File)> work, CancellationToken stop)
     {
         if (ComposeFailure is { } reason) return work.ToDictionary(w => w.Plan.MonitorId, _ => reason);
@@ -164,7 +167,7 @@ internal sealed class FakePlatform(int latency) : IPlatform
         return new Dictionary<string, string>();
     }
     public void SetBackground(IReadOnlyDictionary<string, string> files) { foreach (var (id, f) in files) Background.Images[id] = f; BackgroundChanged?.Invoke(); }
-    public void RestoreBackground(DesktopBackground original) { Restored = original; Background = original with { Images = new(original.Images) }; }
+    public void RestoreBackground(DesktopBackground original) { Restored = original; if (SlowBackground) _stale = Background; Background = original with { Images = new(original.Images) }; }
     public nint MonitorFromWindow(nint hwnd) => 1;
     public nint MonitorFromCursor() => 1;
     public (int X, int Y) Cursor() => Pointer;

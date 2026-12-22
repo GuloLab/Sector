@@ -223,20 +223,25 @@ internal sealed class WallpaperService : IDisposable
     {
         bool released = _state.Released;
         var shown = _state.Shown;
+        IEnumerable<string> used = [];
         await Run(() =>
         {
-            if (released || ChangedOutside(_platform.ReadBackground(), shown)) return;
-            _platform.RestoreBackground(original with
+            var now = _platform.ReadBackground();
+            used = now.Images.Values;
+            if (released || ChangedOutside(now, shown)) return;
+            var back = original with
             {
                 Images = original.Images.ToDictionary(i => i.Key, i => !File.Exists(i.Value) && File.Exists(Backup(i.Value)) ? Backup(i.Value) : i.Value),
-            });
+            };
+            _platform.RestoreBackground(back);
+            used = back.Images.Values; // et non relu : Windows répond encore l'ancien fond, et l'image rétablie serait effacée
         });
         _state = new();
         _settings = Off;
         Problems = new Dictionary<string, string>();
         File.Delete(_statePath);
         // Les copies de secours restent si le système les affiche : l'image d'origine avait disparu.
-        await Run(() => Clean(_platform.ReadBackground().Images.Values));
+        await Run(() => Clean(used));
         Log.Info("Fond d'écran d'origine rétabli.");
     }
 

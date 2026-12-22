@@ -49,16 +49,21 @@ public sealed class WallpaperServiceTests : IDisposable
         Assert.Empty(Directory.GetFiles(Images));
     }
 
-    [Fact]
-    public void The_original_image_survives_its_deletion()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_original_image_survives_its_deletion(bool slow)
     {
         var file = Path.Combine(_dir, "photo.jpg");
         File.WriteAllText(file, "photo");
-        var (p, e, _) = Start(new FakePlatform(0) { Background = new(new() { ["ECRAN"] = file }) });
+        var (p, e, _) = Start(new FakePlatform(0) { Background = new(new() { ["ECRAN"] = file }), SlowBackground = slow });
         Enable(p, e);
+        var composed = p.Background.Images["ECRAN"];
+        File.WriteAllText(composed, "composée");
         File.Delete(file);
         Enable(p, e, false);
         Assert.Equal("photo", File.ReadAllText(p.Background.Images["ECRAN"]));
+        Assert.False(File.Exists(composed));
     }
 
     [Fact]
