@@ -602,7 +602,7 @@ def installation():
 
     # Fichiers abîmés ou d'une autre version : GNOME met l'extension en erreur, SplitScreen propose de la remplacer
     with open(os.path.join(extensions, UUID, "extension.js"), "w") as f:
-        f.write("ceci n'est pas du JavaScript")
+        f.write('const e = new Error("abimee expres"); e.stack = ""; throw e;')  # sans pile : une seule ligne, ignorée à la fin
     shell.terminate()
     shell.wait(10)
     shell = start_shell()
@@ -649,7 +649,7 @@ def session(part):
 try:
     session(part)
     errors = [line for line in log_text().splitlines() if " ERR" in line or "Exception" in line]
-    errors += [line.strip() for line in open(shell_log) if UUID in line or "SplitScreen :" in line] if os.path.exists(shell_log) else []
+    errors += [line.strip() for line in open(shell_log) if (UUID in line or "SplitScreen :" in line) and "abimee expres" not in line] if os.path.exists(shell_log) else []
     check("journaux sans erreur", not errors, " | ".join(errors[:5]))
 except Exception as e:
     import traceback
@@ -674,3 +674,4 @@ finally:
     shutil.rmtree(home, ignore_errors=True)
 print(f"{part} : {len(failures)} échec(s)" + "".join("\n  - " + f for f in failures))
 sys.stdout.flush()
+sys.exit(min(len(failures), 100))
