@@ -71,7 +71,7 @@ You can change them in the SplitScreen window, *Shortcuts* page.
 - **App rules**: always open your mail app in zone 2, or leave an app alone.
 - **Workspaces**: save where all your windows are and get it back with one click or a shortcut.
 - **Wallpapers**: one image per screen, per zone, or a single one across several screens, with cropping, colours and
-  slideshows. Profiles can follow the time, the Windows theme or your screens. Your previous wallpaper comes back when you
+  slideshows, or NASA's picture of the day. Profiles can follow the time, the Windows theme or your screens. Your previous wallpaper comes back when you
   turn this off.
 - **Gap between zones**: adjustable; at 0, windows touch each other with no line in between.
 
@@ -87,7 +87,8 @@ You can change them in the SplitScreen window, *Shortcuts* page.
   SplitScreen checks the file, replaces itself and reopens with your settings. It can also check once a day at
   startup: this is off until you turn it on. Version 1.4.1 and older do not have this button: download the next
   version by hand.
-- **Privacy**: no account, no statistics. SplitScreen only connects to GitHub, for these updates.
+- **Privacy**: no account, no statistics. SplitScreen only connects to GitHub, for these
+  updates, and to the wallpaper site if you choose an online image.
 - **Your settings** are in `%APPDATA%\SplitScreen`. To uninstall: turn off starting with Windows (and as
   administrator), quit SplitScreen, then delete the zip folder, `%APPDATA%\SplitScreen` and
   `%LOCALAPPDATA%\SplitScreen`.

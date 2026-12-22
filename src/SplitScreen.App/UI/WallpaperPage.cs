@@ -20,7 +20,10 @@ internal sealed class WallpaperPage : Page
     private readonly ComboBox _profile, _unit, _shown, _when, _workspace, _target;
     private readonly ListBox _paths, _triggers;
     private readonly Control _pathButtons, _shownRow, _from, _to;
-    private readonly Label _pathHint;
+    private readonly Label _pathHint, _onlineInfo;
+    private readonly TextBox _address;
+    private readonly InfoBar _onlineMsg = Message();
+    private readonly Control _retryRow;
     private readonly FluentButton _up, _down, _deleteProfile, _unhide;
     private readonly NumericUpDown _every;
     private readonly TimeBox _at;
@@ -64,17 +67,26 @@ internal sealed class WallpaperPage : Page
 
         // ── Image ──
         _imageCard = Card(L.T("2. Choisissez l'image"));
-        Choice(_imageCard, L.T("Contenu"), null, [L.T("Images"), L.T("Dossiers"), L.T("Couleur unie"), L.T("Dégradé")], s => (int)s.Source, (s, i) => s.Source = (WallpaperSource)i);
+        Choice(_imageCard, L.T("Contenu"), null, [L.T("Images"), L.T("Dossiers"), L.T("Couleur unie"), L.T("Dégradé"), L.T("Image d'une adresse web"), L.T("Image du jour de la NASA")], s => (int)s.Source, (s, i) => s.Source = (WallpaperSource)i);
         _pathHint = Add(_imageCard, Hint(""));
+        _address = new TextBox { Width = 380, MaxLength = 2000, PlaceholderText = "https://", AccessibleName = L.T("Adresse de l'image"), RightToLeft = RightToLeft.No };
+        _address.Leave += (_, _) => SetAddress();
+        _address.KeyDown += (_, e) => { if (e.KeyCode == System.Windows.Forms.Keys.Enter) { e.SuppressKeyPress = true; SetAddress(); } };
+        Setting(_imageCard, L.T("Adresse de l'image"), L.T("Entrée : valider."), new FieldFrame(_address), s => { if (!_address.Focused) _address.Text = s.Address; }, s => s.Source == WallpaperSource.Web, divider: true);
+        _onlineInfo = Add(_imageCard, Hint(""));
+        _onlineInfo.UseMnemonic = false; // titre et crédit viennent d'Internet
+        Add(_imageCard, _onlineMsg);
+        _retryRow = Add(_imageCard, Row(Btn(L.T("Réessayer maintenant"), () => Ctx.Wallpaper.RetryOnline(Surface), glyph: Glyphs.Refresh)));
+        _sync.Add(ShowOnline);
         _paths = Add(_imageCard, Box(L.T("Images ou dossiers choisis"), 92));
         _paths.SelectedIndexChanged += (_, _) => PathButtons();
         _up = Btn(L.T("Monter"), () => Reorder(-1));
         _down = Btn(L.T("Descendre"), () => Reorder(1));
         _pathButtons = Add(_imageCard, Row(Btn(L.T("Ajouter…"), Browse, primary: true, glyph: Glyphs.Add), Btn(L.T("Retirer"), Remove, glyph: Glyphs.Delete), _up, _down));
         Switch(_imageCard, L.T("Inclure les sous-dossiers"), null, s => s.Subfolders, (s, v) => s.Subfolders = v, IsFolder);
-        Colors(_imageCard, L.T("Couleurs"), s => s.Colors, s => !HasImage(s), s => s.Source == WallpaperSource.Gradient);
+        Colors(_imageCard, L.T("Couleurs"), s => s.Colors, s => !WallpaperLogic.HasImage(s), s => s.Source == WallpaperSource.Gradient);
         Choice(_imageCard, L.T("Ajustement"), L.T("« Remplir » rogne ce qui dépasse ; « Image entière » peut laisser des bandes."),
-            [L.T("Remplir l'écran"), L.T("Image entière"), L.T("Étirer"), L.T("Centrer"), L.T("Mosaïque")], s => (int)s.Fit, (s, i) => s.Fit = (WallpaperFit)i, HasImage);
+            [L.T("Remplir l'écran"), L.T("Image entière"), L.T("Étirer"), L.T("Centrer"), L.T("Mosaïque")], s => (int)s.Fit, (s, i) => s.Fit = (WallpaperFit)i, WallpaperLogic.HasImage);
         Add(root, _imageCard);
 
         // ── Diaporama ──
@@ -110,7 +122,7 @@ internal sealed class WallpaperPage : Page
         Add(root, Row(_advanced));
 
         // ── Réglages avancés ──
-        var c = Advanced(root, L.T("Cadrage"), HasImage);
+        var c = Advanced(root, L.T("Cadrage"), WallpaperLogic.HasImage);
         Number(c, L.T("Zoom"), L.T("En pour cent."), 100, 400, s => s.Framing.Zoom, (s, v) => s.Framing.Zoom = v, divider: false);
         Number(c, L.T("Décalage horizontal"), L.T("En pour cent de la largeur ; négatif : vers la gauche."), -100, 100, s => s.Framing.X, (s, v) => s.Framing.X = v);
         Number(c, L.T("Décalage vertical"), L.T("En pour cent de la hauteur ; négatif : vers le haut."), -100, 100, s => s.Framing.Y, (s, v) => s.Framing.Y = v);
@@ -119,7 +131,7 @@ internal sealed class WallpaperPage : Page
         Switch(c, L.T("Miroir vertical"), null, s => s.Framing.FlipY, (s, v) => s.Framing.FlipY = v);
         Reset(c, s => s.Framing = new());
 
-        c = Advanced(root, L.T("Couleurs de l'image"), HasImage);
+        c = Advanced(root, L.T("Couleurs de l'image"), WallpaperLogic.HasImage);
         Choice(c, L.T("Rendu"), null, [L.T("Normal"), L.T("Niveaux de gris"), L.T("Sépia"), L.T("Inversé")], s => (int)s.Adjust.Tone, (s, i) => s.Adjust.Tone = (WallpaperTone)i);
         Number(c, L.T("Luminosité"), null, -100, 100, s => s.Adjust.Brightness, (s, v) => s.Adjust.Brightness = v);
         Number(c, L.T("Contraste"), null, -100, 100, s => s.Adjust.Contrast, (s, v) => s.Adjust.Contrast = v);
@@ -133,10 +145,10 @@ internal sealed class WallpaperPage : Page
 
         c = Advanced(root, L.T("Effets"));
         Number(c, L.T("Assombrir"), L.T("En pour cent ; rend les icônes du bureau plus lisibles."), 0, 80, s => s.Adjust.Darken, (s, v) => s.Adjust.Darken = v, divider: false);
-        Number(c, L.T("Flou"), L.T("En pour cent."), 0, 100, s => s.Adjust.Blur, (s, v) => s.Adjust.Blur = v, HasImage);
+        Number(c, L.T("Flou"), L.T("En pour cent."), 0, 100, s => s.Adjust.Blur, (s, v) => s.Adjust.Blur = v, WallpaperLogic.HasImage);
         Reset(c, s => (s.Adjust.Darken, s.Adjust.Blur) = (0, 0));
 
-        c = Advanced(root, L.T("Autour de l'image"), HasImage);
+        c = Advanced(root, L.T("Autour de l'image"), WallpaperLogic.HasImage);
         Choice(c, L.T("Remplissage"), L.T("Là où elle ne couvre pas l'écran, ou est transparente."), [L.T("Couleur dominante"), L.T("Couleur unie"), L.T("Dégradé"), L.T("Image floutée")],
             s => (int)s.Backdrop, (s, i) => s.Backdrop = (WallpaperBackdrop)i);
         Colors(c, L.T("Couleurs autour de l'image"), s => s.BackdropColors, s => s.Backdrop is WallpaperBackdrop.Color or WallpaperBackdrop.Gradient, s => s.Backdrop == WallpaperBackdrop.Gradient);
@@ -181,7 +193,6 @@ internal sealed class WallpaperPage : Page
 
     private WallpaperConfig Cfg => Ctx.Config.Wallpaper;
     private WallpaperProfile Active => Cfg.Active() ?? new();
-    private static bool HasImage(WallpaperSurface s) => s.Source is WallpaperSource.Image or WallpaperSource.Folder;
     private static bool IsFolder(WallpaperSurface s) => s.Source == WallpaperSource.Folder;
 
     // ── Lignes de réglages ──
@@ -297,6 +308,27 @@ internal sealed class WallpaperPage : Page
     // ── Images et dossiers ──
 
     private WallpaperSurface Surface => _map.Chosen.Count > 0 ? WallpaperLogic.SurfaceOf(Active, _map.Chosen[0]) ?? new() : new();
+
+    /// <summary>L'adresse n'est consultée qu'une fois validée : Entrée, ou en quittant le champ.</summary>
+    private void SetAddress()
+    {
+        var (text, now) = (_address.Text.Trim(), Surface.Address);
+        if (WallpaperOnline.Address(text) is { } address) { if (address != now) Edit(s => s.Address = address); }
+        else if (text.Length == 0) { if (now.Length > 0) Edit(s => s.Address = ""); }
+        else ShowMessage(_onlineMsg, L.T("Cette adresse ne convient pas : elle doit commencer par https:// et ne pas contenir de mot de passe."), true);
+    }
+
+    private void ShowOnline(WallpaperSurface s)
+    {
+        bool online = WallpaperOnline.IsOnline(s);
+        var (title, credit, problem, busy) = Ctx.Wallpaper.OnlineStatus(s);
+        _onlineInfo.Text = !online ? "" : busy ? L.T("Téléchargement de l'image…") : credit.Length > 0 ? L.F("{0} — Crédit : {1}", title, credit) : title;
+        _onlineInfo.Visible = _onlineInfo.Text.Length > 0;
+        if (online && !busy && problem.Length > 0) _onlineMsg.Show(problem, InfoBar.Kind.Warning);
+        else _onlineMsg.Text = "";
+        _retryRow.Visible = online && !busy && problem.Length > 0;
+    }
+
     private static List<string> PathsOf(WallpaperSurface s) => IsFolder(s) ? s.Folders : s.Files;
 
     private void Browse()
@@ -484,8 +516,11 @@ internal sealed class WallpaperPage : Page
         _extend.Enabled = chosen.Count > 1;
         foreach (var sync in _sync) sync(surface);
 
-        _pathHint.Visible = _paths.Visible = _pathButtons.Visible = HasImage(surface);
-        _pathHint.Text = IsFolder(surface) ? L.T("Sans dossier choisi, celui des images de Windows est utilisé.") : L.T("JPEG, PNG, BMP, GIF, TIFF, WebP ; HEIC et AVIF si Windows sait les ouvrir. Avec plusieurs images, elles défilent.");
+        _pathHint.Visible = WallpaperLogic.HasImage(surface);
+        _paths.Visible = _pathButtons.Visible = _pathHint.Visible && !WallpaperOnline.IsOnline(surface);
+        _pathHint.Text = surface.Source == WallpaperSource.Web ? L.T("SplitScreen se connecte à ce site une fois par jour. JPEG, PNG ou WebP, 50 Mo au plus.")
+            : surface.Source == WallpaperSource.Nasa ? L.T("SplitScreen se connecte aux sites science.nasa.gov et assets.science.nasa.gov une fois par jour. Un jour de vidéo, l'image la plus récente est gardée.")
+            : IsFolder(surface) ? L.T("Sans dossier choisi, celui des images de Windows est utilisé.") : L.T("JPEG, PNG, BMP, GIF, TIFF, WebP ; HEIC et AVIF si Windows sait les ouvrir. Avec plusieurs images, elles défilent.");
         Fill(_paths, PathsOf(surface));
         PathButtons();
 

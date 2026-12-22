@@ -87,8 +87,8 @@ La page *Fonds d'écran* est désactivée au départ. L'activer reprend le fond 
   100 millions de pixels au plus.
 - *Une image par zone* : la première zone reçoit la première image, et ainsi de suite, marges comprises. Changer de
   disposition refait le fond ; suspendre les zones, non.
-- *Contenu* : des images, des dossiers (celui des images de Windows si vous n'en choisissez aucun), une couleur ou un
-  dégradé.
+- *Contenu* : des images, des dossiers (celui des images de Windows si vous n'en choisissez aucun), une couleur, un
+  dégradé, l'image d'une adresse web ou l'image du jour de la NASA.
 - *Réglages avancés* : cadrage (zoom, décalage, rotation, miroir), couleurs (gris, sépia, inversé, luminosité, contraste,
   saturation, teinte), assombrissement et flou, ce qui entoure une image trop petite, et, pour une image étendue, la
   largeur des bords entre les écrans et la même taille réelle sur des écrans différents.
@@ -101,8 +101,18 @@ un jeu en plein écran exclusif, sur batterie et quand la session est verrouill�
 Une image illisible est passée. *Ne plus jamais l'afficher* écarte une image sans supprimer le fichier. Les images restées
 dans le nuage (OneDrive) sont ignorées, pour ne pas les télécharger.
 
+**Images en ligne** : SplitScreen ne se connecte que si le profil actif en utilise une, et une fois par jour.
+- *Image du jour de la NASA* : la page affiche son titre et son crédit. Un jour où la NASA publie une vidéo, l'image la plus
+  récente reste. L'image change au premier moment possible après 6 h, heure universelle (7 h ou 8 h à Paris).
+- *Image d'une adresse web* : l'adresse commence par `https://` et donne directement une image JPEG, PNG ou WebP de 50 Mo au
+  plus. Elle est redemandée chaque jour, puisqu'elle peut changer.
+- Le site voit votre adresse IP, comme pour toute page visitée ; SplitScreen ne lui envoie ni cookie ni identifiant.
+- En cas d'échec, la dernière image reçue reste, et la page dit pourquoi. Nouvel essai le lendemain, ou une demi-heure plus
+  tard si le site n'a pas répondu. *Réessayer maintenant* n'attend pas.
+
 **Profils** : chacun regroupe tous les réglages de la page et peut avoir un raccourci. Un profil s'exporte et s'importe en
-JSON, sans les images ; à l'import, les chemins réseau sont retirés.
+JSON, sans les images ; à l'import, les chemins réseau sont retirés. Les images en ligne
+ne sont ni exportées ni importées : c'est à vous de les choisir.
 
 **Déclencheurs** : ils appliquent un profil quand l'état du PC change : écrans branchés, thème de Windows, plage horaire,
 espace de travail restauré. Le premier de la liste qui correspond l'emporte. Un profil choisi à la main reste jusqu'au
@@ -122,7 +132,7 @@ Un administrateur peut interdire de changer le fond : la page le dit.
 | `%APPDATA%\SplitScreen\config.json.<date>.bak` | Fichier d'origine, gardé quand une partie de `config.json` n'a pas pu être lue. À supprimer quand vous voulez. |
 | `%APPDATA%\SplitScreen\ui-state.json` | Taille, position et page de la fenêtre SplitScreen. |
 | `%APPDATA%\SplitScreen\wallpaper-state.json` | Fond d'avant l'activation et avancement des diaporamas. Le supprimer empêche de remettre ce fond. |
-| `%LOCALAPPDATA%\SplitScreen\wallpaper\` | Images préparées pour chaque écran et copies du fond d'avant. |
+| `%LOCALAPPDATA%\SplitScreen\wallpaper\` | Images préparées pour chaque écran et copies du fond d'avant. Sous-dossier `en-ligne` : dernière image reçue de chaque source en ligne. |
 | `%LOCALAPPDATA%\SplitScreen\logs\splitscreen.log` | Journal (3 fichiers de 1 Mo au plus). `--verbose` ajoute le détail. |
 
 Le démarrage avec Windows utilise la clé `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Le démarrage en
@@ -167,7 +177,8 @@ Tout se règle depuis la fenêtre SplitScreen ; l'édition manuelle reste possib
 |---|---|---|
 | `monitors` | Identifiants d'écrans, comme dans `monitorSets`. Plusieurs : image étendue. Vide : tous les autres écrans. | vide |
 | `perZone` | Une image par zone de la disposition | `false` |
-| `source` | `Image`, `Folder`, `Color` ou `Gradient` | `Image` |
+| `source` | `Image`, `Folder`, `Color`, `Gradient`, `Web` (image de `address`) ou `Nasa` (image du jour) | `Image` |
+| `address` | Adresse `https://` de l'image, pour la source `Web` | vide |
 | `files` | Chemins des images ; plusieurs : diaporama, ou une par zone | vide |
 | `folders`, `subfolders` | Chemins des dossiers (vide : images de Windows) ; sous-dossiers compris | vide, `true` |
 | `slideshow` | `minutes` (1 à 43200) ou `at` (`"08:00"`, chaque jour), `atStart`, `order` (`Random`, `Name`, `Date`), `matchOrientation`, `minWidth`, `pauseFullscreen`, `pauseBattery`, `pauseLocked` | 30 min, au hasard |

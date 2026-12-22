@@ -172,7 +172,7 @@ internal sealed class TrayController : IDisposable
         root.DropDownItems.Add(new ToolStripSeparator());
         foreach (var (id, file, rotates) in service.Images())
         {
-            var item = new ToolStripMenuItem(L.F("Écran {0}", Engine.MonitorStates.First(m => m.Id == id).Info.Number) + " · " + Path.GetFileName(file));
+            var item = new ToolStripMenuItem(L.F("Écran {0}", Engine.MonitorStates.First(m => m.Id == id).Info.Number) + " · " + service.NameOf(file).Replace("&", "&&"));
             item.DropDownItems.Add(L.T("Ouvrir l'emplacement"), null, (_, _) => Cmd.OpenWallpaperFolder(file));
             if (rotates) item.DropDownItems.Add(L.T("Ne plus jamais l'afficher"), null, (_, _) => Cmd.ExcludeWallpaper(file));
             root.DropDownItems.Add(item);

@@ -436,4 +436,143 @@ public sealed class WallpaperServiceTests : IDisposable
         public void Exit() { }
         public void Restart() { }
     }
+
+    // ── Images en ligne ──
+
+    private readonly List<string> _asked = [];
+    private Func<string, Task<OnlineImage>> _server = key => Task.FromResult(new OnlineImage([1], ".jpg", "Titre", "Ann"));
+    private string[] Received => Directory.Exists(Path.Combine(Images, "en-ligne")) ? Directory.GetFiles(Path.Combine(Images, "en-ligne")) : [];
+
+    private (FakePlatform P, ZoneEngine E, WallpaperService S) Online(WallpaperSource source = WallpaperSource.Nasa, FakePlatform? p = null, bool enabled = true, params WallpaperSurface[] more)
+    {
+        p ??= new FakePlatform(0);
+        var cfg = new AppConfig();
+        cfg.Wallpaper.Enabled = enabled;
+        cfg.Wallpaper.Profiles.Add(new() { Name = "x", Surfaces = [new() { Source = source, Address = "https://exemple.fr/a.jpg" }, .. more] });
+        var e = new ZoneEngine(cfg, p);
+        var s = new WallpaperService(e, p, StatePath, Images, () => _saved++) { Run = Now, Now = () => p.Clock.AddMinutes(_skipped), Zone = TimeZoneInfo.Utc, Pictures = Photos,
+            Download = (key, _) => { _asked.Add(key); return _server(key); } };
+        p.Advance(2000);
+        return (p, e, s);
+    }
+
+    private static WallpaperOnlineException Failure(bool answered) => new("échec", answered);
+
+    [Fact]
+    public void Online_image_is_asked_once_a_day_and_replaces_the_previous_one()
+    {
+        var (p, e, s) = Online();
+        var first = Assert.Single(Received);
+        Assert.Equal(first, Assert.Single(p.Composed[^1]).Cells[0].File);
+        Assert.Equal(("Titre", "Ann", "", false), s.OnlineStatus(e.Config.Wallpaper.Profiles[0].Surfaces[0]));
+        Assert.Equal("Titre", s.NameOf(first));
+        e.RaiseStateChanged(); p.ChangeDisplays(); Edit(p, e, WallpaperFit.Fit); p.Advance(17 * 60 * 60_000); // de midi à 5 h
+        Assert.Equal(["nasa"], _asked);
+        p.Advance(61 * 60_000);
+        Assert.Equal(["nasa", "nasa"], _asked);
+        Assert.NotEqual(first, Assert.Single(Received));
+        Assert.Equal(Received[0], Assert.Single(p.Composed[^1]).Cells[0].File);
+    }
+
+    [Theory]
+    [InlineData(WallpaperSource.Image, true)]
+    [InlineData(WallpaperSource.Color, true)]
+    [InlineData(WallpaperSource.Nasa, false)]
+    [InlineData(WallpaperSource.Web, false)]
+    public void No_connection_without_an_online_source_in_use(WallpaperSource source, bool enabled)
+    {
+        var (p, e, _) = Online(source, enabled: enabled);
+        e.Config.Wallpaper.Profiles.Add(new() { Name = "autre", Surfaces = [new() { Source = WallpaperSource.Nasa }] });
+        e.RaiseStateChanged(); p.Advance(48 * 60 * 60_000);
+        Assert.Empty(_asked);
+    }
+
+    [Fact]
+    public void A_restart_does_not_ask_again()
+    {
+        var (p, _, s) = Online(WallpaperSource.Web);
+        var shown = p.Background.Images["ECRAN"];
+        s.Dispose();
+        Online(WallpaperSource.Web, p);
+        Assert.Equal(["https://exemple.fr/a.jpg"], _asked);
+        Assert.Single(Received);
+        Assert.Single(p.Composed);
+        Assert.Equal(shown, p.Background.Images["ECRAN"]);
+    }
+
+    [Fact]
+    public void A_refusal_waits_for_tomorrow_and_silence_for_half_an_hour()
+    {
+        _server = _ => throw Failure(answered: true);
+        var (p, e, s) = Online();
+        var surface = e.Config.Wallpaper.Profiles[0].Surfaces[0];
+        Assert.Equal("échec", s.Problems["ECRAN"]);
+        Assert.Equal(@"C:\origine.jpg", p.Background.Images["ECRAN"]);
+        p.Advance(10 * 60 * 60_000);
+        Assert.Single(_asked);
+        _server = _ => throw Failure(answered: false);
+        s.RetryOnline(surface); p.Advance(1000);
+        Assert.Equal(2, _asked.Count);
+        p.Advance(29 * 60_000);
+        Assert.Equal(2, _asked.Count);
+        _server = _ => Task.FromResult(new OnlineImage([1], ".png", "", ""));
+        p.Advance(2 * 60_000);
+        Assert.Equal(3, _asked.Count);
+        Assert.Empty(s.Problems);
+        Assert.Equal(Assert.Single(Received), Assert.Single(p.Composed[^1]).Cells[0].File);
+    }
+
+    [Fact]
+    public void A_failure_keeps_yesterdays_image()
+    {
+        var (p, e, s) = Online();
+        var file = Assert.Single(Received);
+        p.Sizes = _ => null; // reçue, mais illisible
+        p.Advance(19 * 60 * 60_000);
+        Assert.Equal(2, _asked.Count);
+        Assert.Equal(file, Assert.Single(Received));
+        Assert.Equal(file, Assert.Single(p.Composed[^1]).Cells[0].File);
+        Assert.NotEmpty(s.OnlineStatus(e.Config.Wallpaper.Profiles[0].Surfaces[0]).Problem);
+    }
+
+    [Fact]
+    public void A_slow_server_does_not_hold_the_other_screens()
+    {
+        var answer = new TaskCompletionSource<OnlineImage>();
+        _server = _ => answer.Task;
+        var platform = new FakePlatform(0);
+        platform.Displays.Add(new MonitorInfo(2, "AUTRE", "AUTRE", new(1920, 0, 3840, 1080), new(1920, 0, 3840, 1080), 96, false) { Number = 2 });
+        platform.Background.Images["AUTRE"] = "";
+        var (p, e, s) = Online(p: platform, more: new WallpaperSurface { Monitors = ["AUTRE"], File = "b.jpg" });
+        Assert.Equal("AUTRE", Assert.Single(p.Composed[^1]).MonitorId);
+        Assert.Empty(s.Problems);
+        Assert.True(s.OnlineStatus(e.Config.Wallpaper.Profiles[0].Surfaces[0]).Busy);
+        Enable(p, e, false); // désactivée pendant l'attente : rien n'est gardé
+        answer.SetResult(new([1], ".jpg", "", ""));
+        p.Advance(1000);
+        Assert.Empty(Received);
+        Assert.False(File.Exists(StatePath));
+        Assert.Equal(@"C:\origine.jpg", p.Background.Images["ECRAN"]);
+    }
+
+    [Fact]
+    public void Choosing_an_online_source_after_a_change_in_the_system_takes_back_control()
+    {
+        var (p, e, s) = Online(WallpaperSource.Color);
+        p.ChangeBackground(@"C:\autre.jpg"); p.Advance(1000);
+        Assert.True(s.Released);
+        e.Config.Wallpaper.Profiles[0].Surfaces[0].Source = WallpaperSource.Nasa;
+        e.RaiseStateChanged(); p.Advance(3000);
+        Assert.False(s.Released);
+        Assert.StartsWith(Images, p.Background.Images["ECRAN"]);
+    }
+
+    [Fact]
+    public void A_background_chosen_in_the_system_stops_the_connections()
+    {
+        var (p, _, s) = Online();
+        p.ChangeBackground(@"C:\autre.jpg"); p.Advance(48 * 60 * 60_000);
+        Assert.True(s.Released);
+        Assert.Single(_asked);
+    }
 }

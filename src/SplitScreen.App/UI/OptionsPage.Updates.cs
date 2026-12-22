@@ -30,7 +30,7 @@ internal sealed partial class OptionsPage
         if (_download is not null) return;
         var version = Updater.Waiting(Ctx.Config);
         _updateText.Text = version is null
-            ? L.T("SplitScreen ne se connecte à Internet que pour chercher ou télécharger une nouvelle version, sur GitHub, quand vous le demandez ici.")
+            ? L.T("SplitScreen ne cherche ou ne télécharge une nouvelle version, sur GitHub, que quand vous le demandez ici.")
             : L.F("SplitScreen {0} est disponible.", version);
         _install.Visible = version is not null;
         _releasePage.Visible = version is not null || _updateFailed;

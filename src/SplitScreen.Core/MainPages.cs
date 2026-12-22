@@ -67,6 +67,8 @@ public static class MainPages
                 new(L.T("Chercher une nouvelle version"), "options"),
                 new(L.T("Gérer les fonds d'écran"), "wallpaper"),
                 new(L.T("Image de fond d'un écran"), "wallpaper", L.T("Contenu")),
+                new(L.T("Image de fond prise sur le web"), "wallpaper", L.T("Contenu")),
+                new(L.T("Image du jour de la NASA"), "wallpaper", L.T("Contenu")),
                 new(L.T("Une image de fond par zone"), "wallpaper", L.T("Une image par zone")),
                 new(L.T("Diaporama du fond d'écran"), "wallpaper", L.T("Changer d'image toutes les")),
                 new(L.T("Ordre des images du diaporama"), "wallpaper", L.T("Ordre des images")),

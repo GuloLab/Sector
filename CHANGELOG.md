@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## Non publié
+
+### Ajouts
+- Fonds d'écran, images en ligne : l'image astronomique du jour de la NASA, avec son titre et son crédit, ou l'image d'une
+  adresse HTTPS. SplitScreen ne se connecte que si vous choisissez l'une d'elles, une fois par jour. Sans connexion, la
+  dernière image reçue reste en place.
+
 ## 1.6.0 — 2026-12-22
 
 ### Ajouts

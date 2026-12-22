@@ -227,6 +227,9 @@ Registre HKCU\Control Panel\Desktop ─► BackgroundChanged ─► changé hors
 - **Service dans Engine** (`WallpaperService.cs`) : décide sur le thread du moteur, travaille en arrière-plan. Un nouveau
   réglage annule la composition en cours. Une image inchangée n'est pas refaite. Un écran dont l'image est illisible garde
   son fond, et la page dit pourquoi.
+- **Images en ligne** : `WallpaperOnline.cs` (Core) télécharge et contrôle, `WallpaperService` décide quand et garde la
+  dernière image dans `wallpaper\en-ligne`. Le téléchargement est à part de la composition : un site lent ne retient pas les
+  autres écrans, et l'image est appliquée une fois sur le disque.
 - **Windows dans App** : `DesktopWallpaper` (COM `IDesktopWallpaper`), `WallpaperComposer` (GDI+), `WicImage` (WIC, pour les
   formats que GDI+ ne lit pas).
 - **Fond d'origine** : lu et écrit sur disque, images copiées, avant toute modification. Désactiver le rétablit, sauf si
@@ -246,6 +249,16 @@ Décisions :
   attend 500 ms, Windows pouvant répondre l'ancienne image juste après.
 - **Profil importé = donnée non fiable** : valeurs bornées, chemins réseau retirés (les ouvrir enverrait l'identité Windows
   de l'utilisateur au serveur désigné).
+- **Aucune connexion sans choix explicite** : seul `Arm` lance un téléchargement, donc jamais fonction désactivée, fond repris
+  dans Windows ou source absente du profil actif et des écrans présents. L'import et l'export retirent les sources en ligne.
+- **Une réponse par jour et par source**, bonne ou mauvaise ; nouvel essai après 30 minutes seulement si le serveur n'a pas
+  répondu. Le jour commence à 6 h UTC, la NASA publiant en principe vers minuit, heure de
+  Washington. L'image de la NASA demande deux
+  requêtes : la liste, puis l'image.
+- **NASA** : `science.nasa.gov/wp-json/wp/v2/apod-basic`, sans clé, qui remplace `api.nasa.gov/planetary/apod`, retiré en
+  2026. L'image doit venir d'un hôte `.nasa.gov`. Sept jours sont demandés d'un coup, certains n'ayant qu'une vidéo.
+- **Image reçue = donnée non fiable** : HTTPS seul, redirections comprises, 50 Mo et 2 minutes au plus ; format reconnu à la
+  signature (JPEG, PNG, WebP), nom de fichier choisi ici, titre et crédit réduits à du texte simple.
 - **Une seule image source décodée à la fois** (jusqu'à 400 Mo), 100 millions de pixels au plus.
 
 Mesures (Windows 11, bac à sable, un écran ; composition sur PC, trois écrans, 24 Mpx) :
@@ -264,7 +277,7 @@ Mesures (Windows 11, bac à sable, un écran ; composition sur PC, trois écrans
 - Au repos, diaporama armé : 0 ms de processeur en 5 s, et autant de mémoire que fonction désactivée (56 Mo).
 
 Vérifié dans le bac à sable par `wallpaper-test.ps1` : activation, retouches, diaporama, image par zone, changement
-extérieur, retour au fond d'origine. Vérifié sur trois écrans réels (2560, 3440 et 2560 px de large) : activation sans
+extérieur, image en ligne sans réseau, retour au fond d'origine. Vérifié sur trois écrans réels (2560, 3440 et 2560 px de large) : activation sans
 changement visible, une image par écran, image étendue, effets, diaporama à la minute, retour au fond d'origine. Non
 vérifié : Windows à la une (pas de réseau dans le bac à sable), reconnu par la valeur `EnabledState` du registre ;
 verrouillage, batterie et changement de thème réels ; écrans d'échelles (DPI) différentes.
@@ -291,7 +304,7 @@ verrouillage, batterie et changement de thème réels ; écrans d'échelles (DPI
 
 ## Mise à jour
 
-- `Updates` (`SplitScreen.Core/Updates.cs`) : seul code réseau. HTTPS vers le dépôt GuloLab/SplitScreen, sur demande ou au
+- `Updates` (`SplitScreen.Core/Updates.cs`) : seul code réseau avec `WallpaperOnline` (voir « Fonds d'écran »). HTTPS vers le dépôt GuloLab/SplitScreen, sur demande ou au
   démarrage si `checkUpdates` est vrai. L'adresse du zip est construite ici, jamais reprise de la réponse ; numéro de
   version de forme stricte, tailles bornées, empreinte SHA-256 contrôlée en mémoire avant toute écriture.
 - `ExeSwap` (même fichier) : pose `SplitScreen.update.exe`, échange, retour en arrière. Aucun nom du zip ne devient un

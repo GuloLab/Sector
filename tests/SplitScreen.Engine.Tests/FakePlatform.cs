@@ -92,7 +92,7 @@ internal sealed class FakePlatform(int latency) : IPlatform
     {
         for (long end = _now + ms; _now < end;)
         {
-            _now++;
+            _now = Math.Clamp(_queue.Select(q => q.Due).Concat(_timers.Select(t => t.Due)).DefaultIfEmpty(end).Min(), _now + 1, end); // droit à la prochaine échéance
             foreach (var item in _queue.Where(q => q.Due <= _now).ToList()) { _queue.Remove(item); item.Run(); }
             foreach (var t in _timers.Where(t => t.Due <= _now).ToList()) t.Fire();
         }

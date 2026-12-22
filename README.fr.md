@@ -72,7 +72,7 @@ Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
   tranquille.
 - **Espaces de travail** : enregistrez la place de toutes vos fenêtres et retrouvez-la d'un clic ou d'un raccourci.
 - **Fonds d'écran** : une image par écran, par zone, ou une seule étendue sur plusieurs écrans, avec cadrage, couleurs et
-  diaporama. Des profils peuvent suivre l'heure, le thème de Windows ou vos écrans. Le fond d'avant revient quand vous
+  diaporama, ou l'image du jour de la NASA. Des profils peuvent suivre l'heure, le thème de Windows ou vos écrans. Le fond d'avant revient quand vous
   désactivez la fonction.
 - **Marge entre les zones** : réglable ; à 0, les fenêtres se touchent sans aucun trait.
 
@@ -88,7 +88,8 @@ Ils se changent dans la fenêtre SplitScreen, page *Raccourcis*.
   SplitScreen contrôle le fichier, se remplace, puis se rouvre avec vos réglages. Il peut aussi vérifier une fois par
   jour, au démarrage : c'est désactivé tant que vous ne l'activez pas. Les versions 1.4.1 et antérieures n'ont pas ce
   bouton : téléchargez la suivante à la main.
-- **Confidentialité** : ni compte, ni statistiques. SplitScreen ne se connecte qu'à GitHub, pour ces mises à jour.
+- **Confidentialité** : ni compte, ni statistiques. SplitScreen ne se connecte qu'à GitHub, pour ces mises à
+  jour, et au site de l'image si vous choisissez un fond d'écran en ligne.
 - **Vos réglages** sont dans `%APPDATA%\SplitScreen`. Pour désinstaller : désactivez le démarrage avec Windows (et
   en administrateur), quittez SplitScreen, puis supprimez le dossier du zip, `%APPDATA%\SplitScreen` et
   `%LOCALAPPDATA%\SplitScreen`.

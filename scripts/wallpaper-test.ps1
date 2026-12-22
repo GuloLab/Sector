@@ -170,6 +170,14 @@ $rest = Get-Rest
 Test-Ok ($rest.Cpu -lt 50) "H : au repos, $($rest.Cpu) ms de processeur en 5 s ; $($rest.Memory) Mo, contre $($idle.Memory) Mo fonction désactivée"
 Stop-App
 
+# I : image de la NASA, sans réseau : le fond reste, l'application aussi
+$before = Get-Desktop
+Start-App { param($c) $s = $c.wallpaper.profiles[0].surfaces[0]; $s.source = 'Nasa'; $s.perZone = $false; $s.adjust.darken = 0 }
+Test-Ok (Wait-Until { Select-String $log -Pattern 'Image en ligne : ' -Encoding UTF8 -Quiet } 30) "I : l'échec du téléchargement est noté"
+Start-Sleep -Seconds 2
+Test-Ok ((Get-Desktop) -eq $before -and -not $script:app.HasExited) "I : sans réseau, le fond reste [$(Get-Desktop)]"
+Stop-App
+
 if ($script:fails) { '    journal :'; Get-Content $log -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Last 40 | ForEach-Object { "    | $_" } }
 "fonds d'écran : $script:fails échec(s)"
 exit [int]($script:fails -gt 0)

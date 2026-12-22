@@ -6,7 +6,8 @@ using System.Text.RegularExpressions;
 namespace SplitScreen.Core;
 
 public enum WallpaperFit { Fill, Fit, Stretch, Center, Tile }
-public enum WallpaperSource { Image, Folder, Color, Gradient }
+/// <summary><c>Web</c> : image à une adresse ; <c>Nasa</c> : image astronomique du jour. Voir <see cref="WallpaperOnline"/>.</summary>
+public enum WallpaperSource { Image, Folder, Color, Gradient, Web, Nasa }
 /// <summary>Ce qui se voit là où l'image ne couvre pas l'écran.</summary>
 public enum WallpaperBackdrop { Dominant, Color, Gradient, Blur }
 
@@ -83,6 +84,8 @@ public sealed class WallpaperSurface
     /// <summary>Vide : le dossier Images de Windows.</summary>
     public List<string> Folders { get; set; } = new();
     public bool Subfolders { get; set; } = true;
+    /// <summary>Adresse HTTPS de l'image.</summary>
+    public string Address { get; set; } = "";
     public WallpaperSlideshow Slideshow { get; set; } = new();
     public WallpaperColors Colors { get; set; } = new();
     public WallpaperFit Fit { get; set; } = WallpaperFit.Fill;
@@ -110,7 +113,7 @@ public sealed class WallpaperSurface
     internal WallpaperSurface Look()
     {
         var copy = For([]);
-        (copy.Files, copy.Folders, copy.Slideshow) = ([], [], new());
+        (copy.Files, copy.Folders, copy.Address, copy.Slideshow) = ([], [], "", new());
         return copy;
     }
 }
@@ -204,6 +207,7 @@ public static partial class WallpaperLogic
                 others |= wasOthers;
                 s.Files = Paths(s.Files);
                 s.Folders = Paths(s.Folders);
+                s.Address = WallpaperOnline.Address(s.Address) ?? "";
                 s.Colors = Clean(s.Colors);
                 s.BackdropColors = Clean(s.BackdropColors);
                 s.BezelMm = double.IsFinite(s.BezelMm) ? Math.Clamp(s.BezelMm, 0, 200) : 0;
@@ -254,7 +258,8 @@ public static partial class WallpaperLogic
 
     public static string Export(WallpaperProfile profile)
     {
-        var copy = new WallpaperProfile { Name = profile.Name, Surfaces = profile.Surfaces }; // le raccourci reste propre à ce PC
+        var copy = new WallpaperProfile { Name = profile.Name, Surfaces = profile.Surfaces.Select(s => s.For(s.Monitors)).ToList() }; // le raccourci reste propre à ce PC
+        foreach (var s in copy.Surfaces) s.Address = ""; // refusée à l'import, et peut contenir un code d'accès
         return JsonSerializer.Serialize(copy, ConfigStore.Json);
     }
 
@@ -262,7 +267,8 @@ public static partial class WallpaperLogic
 
     /// <summary>
     /// Lit un profil reçu d'ailleurs. Donnée non fiable : valeurs bornées, et chemins de ce PC seulement, car ouvrir un chemin
-    /// réseau enverrait l'identité Windows de l'utilisateur à un serveur choisi par un autre.
+    /// réseau enverrait l'identité Windows de l'utilisateur à un serveur choisi par un autre. Aucune image en ligne non plus :
+    /// se connecter est un choix de l'utilisateur, fait dans la page.
     /// </summary>
     public static WallpaperProfile? Import(string json)
     {
@@ -278,6 +284,8 @@ public static partial class WallpaperLogic
         {
             s.Files.RemoveAll(f => !LocalPath().IsMatch(f));
             s.Folders.RemoveAll(f => !LocalPath().IsMatch(f));
+            if (WallpaperOnline.IsOnline(s)) (s.Source, s.Files) = (WallpaperSource.Image, []);
+            s.Address = "";
         }
         return profile.Surfaces.Count > 0 ? profile : null;
     }
@@ -361,9 +369,12 @@ public static partial class WallpaperLogic
         return zones.Select((r, i) => new WallpaperSlot($"{id}#{i}", new(r.Left - o.Left, r.Top - o.Top, r.Width, r.Height), i, zones.Count)).ToList();
     }
 
+    /// <summary>La source donne une image, et non une couleur ou un dégradé.</summary>
+    public static bool HasImage(WallpaperSurface s) => s.Source is not (WallpaperSource.Color or WallpaperSource.Gradient);
+
     /// <summary>Emplacements d'images des écrans présents ; aucun pour une couleur ou un dégradé.</summary>
     public static IReadOnlyList<(WallpaperSurface Surface, WallpaperSlot Slot)> Slots(WallpaperProfile profile, IReadOnlyList<WallpaperScreen> screens) =>
-        Groups(profile, screens).Where(g => g.Surface.Source is WallpaperSource.Image or WallpaperSource.Folder).SelectMany(g =>
+        Groups(profile, screens).Where(g => HasImage(g.Surface)).SelectMany(g =>
         {
             var (w, h, _) = Canvas(g.Members, g.Surface.PhysicalSize, g.Surface.BezelMm);
             return SlotsOf(g.Surface, g.Members, w, h).Select(s => (g.Surface, s));
@@ -374,7 +385,7 @@ public static partial class WallpaperLogic
         s.Source == WallpaperSource.Folder || (s.Source == WallpaperSource.Image && s.Files.Count > (s.PerZone ? slot.Count : 1));
 
     /// <summary>Image d'un emplacement dont les images ne défilent pas : la zone n° i reçoit l'image i, en boucle.</summary>
-    public static string Fixed(WallpaperSurface s, WallpaperSlot slot) => s.Files.Count == 0 ? "" : s.Files[s.PerZone ? slot.Index % s.Files.Count : 0];
+    public static string Fixed(WallpaperSurface s, WallpaperSlot slot) => s.Source != WallpaperSource.Image || s.Files.Count == 0 ? "" : s.Files[s.PerZone ? slot.Index % s.Files.Count : 0];
 
     /// <param name="image">Image d'un emplacement ; null : l'écran est laissé de côté.</param>
     public static IReadOnlyList<WallpaperPlan> Plan(WallpaperProfile profile, IReadOnlyList<WallpaperScreen> screens, Func<WallpaperSurface, WallpaperSlot, string?>? image = null)
@@ -384,7 +395,7 @@ public static partial class WallpaperLogic
         {
             var (width, height, views) = Canvas(members, surface.PhysicalSize, surface.BezelMm);
             var cells = new List<WallpaperCell>();
-            if (surface.Source is WallpaperSource.Image or WallpaperSource.Folder)
+            if (HasImage(surface))
             {
                 var files = SlotsOf(surface, members, width, height).Select(s => (s.Area, File: (image ?? Fixed)(surface, s))).ToList();
                 if (files.Any(f => f.File is null)) continue;

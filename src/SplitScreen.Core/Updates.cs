@@ -12,7 +12,7 @@ public sealed class UpdateException(string message, Exception? cause = null) : E
 public sealed record Package(string Address, int Size, string Sha256);
 
 /// <summary>Versions de SplitScreen publiées sur GitHub : les chercher, puis télécharger celle que l'utilisateur accepte.
-/// Seul code réseau de SplitScreen.</summary>
+/// Avec <see cref="WallpaperOnline"/>, seul code réseau de SplitScreen.</summary>
 public static partial class Updates
 {
     private const string Page = "https://github.com/GuloLab/SplitScreen/releases";

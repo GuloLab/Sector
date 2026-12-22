@@ -34,6 +34,9 @@ internal sealed class WallpaperService : IDisposable
     /// <summary>Image choisie par un diaporama pour un emplacement.</summary>
     private sealed record Current(string File, DateTimeOffset Since);
 
+    /// <summary>Dernière image reçue d'une source en ligne, et jour de la dernière réponse. <c>Problem</c> : ce jour-là a échoué.</summary>
+    private sealed record Online(string File, DateOnly Day, string Title, string Credit, string Problem);
+
     /// <summary>Mémoire entre deux lancements (wallpaper-state.json).</summary>
     private sealed class State
     {
@@ -51,6 +54,8 @@ internal sealed class WallpaperService : IDisposable
         public string? Workspace { get; set; }
         /// <summary>État du PC à la dernière évaluation des déclencheurs.</summary>
         public string? Moment { get; set; }
+        /// <summary>Source en ligne → image. Remplacé et jamais modifié : lu aussi en arrière-plan.</summary>
+        public Dictionary<string, Online> Online { get; set; } = new();
     }
 
     private readonly ZoneEngine _engine;
@@ -68,6 +73,11 @@ internal sealed class WallpaperService : IDisposable
     private int _step;
     private bool _starting = true;
     private string? _rules;
+
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Dictionary<string, DateTimeOffset> _retry = new(); // sources en ligne restées sans réponse
+    private string? _fetching;
+
     // Utilisés seulement par le travail en arrière-plan, un à la fois.
     private readonly Dictionary<string, (List<string> Files, int At)> _history = new();
     private readonly Dictionary<string, (int, int)> _sizes = new(StringComparer.OrdinalIgnoreCase);
@@ -79,6 +89,10 @@ internal sealed class WallpaperService : IDisposable
     internal TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
     /// <summary>Dossier d'un diaporama qui n'en cite aucun.</summary>
     internal string Pictures { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+
+    /// <summary>Télécharge une image en ligne ; remplacée dans les tests.</summary>
+    internal Func<string, CancellationToken, Task<OnlineImage>> Download { get; init; } = (key, stop) => WallpaperOnline.GetAsync(key, stop);
+    private string OnlineFolder => Path.Combine(_folder, "en-ligne");
 
     /// <summary>Écrans dont le fond n'a pas pu être composé → raison.</summary>
     public IReadOnlyDictionary<string, string> Problems { get; private set; } = new Dictionary<string, string>();
@@ -149,7 +163,8 @@ internal sealed class WallpaperService : IDisposable
 
     /// <summary>Image d'un emplacement ; null si le diaporama n'en a pas encore choisi.</summary>
     public string? FileOf(WallpaperSurface surface, WallpaperSlot slot) =>
-        !WallpaperLogic.Rotates(surface, slot) ? WallpaperLogic.Fixed(surface, slot)
+        WallpaperOnline.IsOnline(surface) ? OnlineFile(surface)
+        : !WallpaperLogic.Rotates(surface, slot) ? WallpaperLogic.Fixed(surface, slot)
         : _state.Slots.GetValueOrDefault(Key(Config.Active()?.Name ?? "", slot.Id)) is { } c && Is(c, surface, Pictures) ? c.File : null;
 
     /// <summary>Images affichées, écran par écran. <c>Rotates</c> : elle vient d'un diaporama.</summary>
@@ -202,6 +217,13 @@ internal sealed class WallpaperService : IDisposable
         var now = Now();
         var next = WallpaperShow.NextBoundary(Config.Triggers, now, Zone);
         var conditions = _platform.Conditions;
+        string? ask = null;
+        foreach (var key in WallpaperLogic.Slots(profile, Screens()).Select(x => WallpaperOnline.KeyOf(x.Surface)).OfType<string>().Distinct())
+        {
+            var due = OnlineDue(key, now);
+            if (due <= now) ask ??= key; // les suivantes une fois celle-ci reçue
+            else if (next is null || due < next) next = due;
+        }
         foreach (var (surface, slot) in WallpaperLogic.Slots(profile, Screens()).Where(x => WallpaperLogic.Rotates(x.Surface, x.Slot)))
         {
             var show = surface.Slideshow;
@@ -210,10 +232,13 @@ internal sealed class WallpaperService : IDisposable
             if (due <= now && show.PauseFullscreen && _platform.ExclusiveFullscreenRunning()) due = now.AddMinutes(1);
             if (next is null || due < next) next = due;
         }
-        if (next is not { } at) return;
-        if (at < _notBefore) at = _notBefore;
-        _due = _platform.CreateTimer((int)Math.Clamp((at - now).TotalMilliseconds + 1, 50, TimeSpan.FromHours(24).TotalMilliseconds), OnDue);
-        _due.Start();
+        if (next is { } at)
+        {
+            if (at < _notBefore) at = _notBefore;
+            _due = _platform.CreateTimer((int)Math.Clamp((at - now).TotalMilliseconds + 1, 50, TimeSpan.FromHours(24).TotalMilliseconds), OnDue);
+            _due.Start();
+        }
+        if (ask is not null && _fetching is null) Fetch(ask);
     }
 
     private void OnDue()
@@ -313,6 +338,93 @@ internal sealed class WallpaperService : IDisposable
         return _sizes[file] = size;
     }
 
+    // ── Images en ligne ──
+
+    private string? OnlineFile(WallpaperSurface s) =>
+        WallpaperOnline.KeyOf(s) is { } key && _state.Online.GetValueOrDefault(key) is { File.Length: > 0 } o && File.Exists(o.File) ? o.File : null;
+
+    /// <summary>Une réponse par jour, bonne ou mauvaise. Sans réponse, nouvel essai plus tard.</summary>
+    private DateTimeOffset OnlineDue(string key, DateTimeOffset now) =>
+        _state.Online.GetValueOrDefault(key) is { } o && o.Day >= WallpaperOnline.Day(now) ? WallpaperOnline.NextDay(now) : _retry.GetValueOrDefault(key);
+
+    /// <summary>Où en est la source en ligne d'une surface, pour la page. <c>Problem</c> : l'image du jour manque.</summary>
+    public (string Title, string Credit, string Problem, bool Busy) OnlineStatus(WallpaperSurface surface)
+    {
+        var key = WallpaperOnline.KeyOf(surface);
+        var o = key is null ? null : _state.Online.GetValueOrDefault(key);
+        return (o?.Title ?? "", o?.Credit ?? "", o?.Problem ?? "", key is not null && key == _fetching);
+    }
+
+    /// <summary>Nom à afficher pour une image : son titre si elle vient d'Internet.</summary>
+    public string NameOf(string file) => _state.Online.Values.FirstOrDefault(o => o.File == file) is { Title.Length: > 0 } o ? o.Title : Path.GetFileName(file);
+
+    /// <summary>Nouvel essai demandé par l'utilisateur, même si le serveur a déjà répondu aujourd'hui.</summary>
+    public void RetryOnline(WallpaperSurface surface)
+    {
+        if (WallpaperOnline.KeyOf(surface) is not { } key || _fetching is not null) return;
+        _retry.Remove(key);
+        if (_state.Online.TryGetValue(key, out var o)) _state.Online = new(_state.Online) { [key] = o with { Day = default } };
+        if (_work is null) Arm(); // sinon, à la fin du travail en cours
+    }
+
+    /// <summary>
+    /// Demande une image, sans retenir la composition des autres écrans : elle est appliquée une fois sur le disque. Appelée
+    /// seulement par <see cref="Arm"/>, donc jamais si la fonction est désactivée ou si l'utilisateur a repris la main.
+    /// </summary>
+    private async void Fetch(string key)
+    {
+        _fetching = key;
+        var now = Now();
+        var old = _state.Online.GetValueOrDefault(key) ?? new("", default, "", "", "");
+        Online? next = null;
+        _engine.RaiseStateChanged();
+        try
+        {
+            var image = await Download(key, _stop.Token);
+            var file = Path.Combine(OnlineFolder, $"{Guid.NewGuid():N}{image.Extension}");
+            bool good = false;
+            await Run(() =>
+            {
+                Directory.CreateDirectory(OnlineFolder);
+                File.WriteAllBytes(file, image.Data);
+                good = _platform.ImageSize(file) is not null;
+            });
+            next = good ? new(file, WallpaperOnline.Day(now), image.Title, image.Credit, "") : old with { Day = WallpaperOnline.Day(now), Problem = L.T("L'image reçue est illisible ou trop grande. Prochain essai demain.") };
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (ex is WallpaperOnlineException) Log.Warn("Image en ligne : " + ex.Message);
+            else Log.Error("Image en ligne", ex);
+            bool answered = ex is WallpaperOnlineException { Answered: true };
+            if (!answered) _retry[key] = now.AddMinutes(30);
+            next = old with { Day = answered ? WallpaperOnline.Day(now) : old.Day, Problem = ex.Message };
+        }
+        _fetching = null;
+        if (_disposed) return;
+        if (next is not null && Config.Enabled) // désactivée entre-temps : rien à garder
+        {
+            var used = Config.Profiles.SelectMany(p => p.Surfaces).Select(WallpaperOnline.KeyOf).Append(key).ToHashSet();
+            _state.Online = _state.Online.Where(o => used.Contains(o.Key) && o.Key != key).Append(new(key, next)).ToDictionary();
+            SaveState();
+        }
+        await Run(CleanOnline);
+        if (_disposed) return;
+        _wanted = "?";
+        OnStateChanged();
+        _engine.RaiseStateChanged();
+    }
+
+    private void CleanOnline()
+    {
+        if (!Directory.Exists(OnlineFolder)) return;
+        var keep = _state.Online.Values.Select(o => o.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in Directory.EnumerateFiles(OnlineFolder))
+            if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(f), "N", out _) && !keep.Contains(f))
+                try { File.Delete(f); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Debug("Image en ligne gardée : " + ex.Message); }
+    }
+
     // ── Déclencheurs ──
 
     private void OnSnapshotRestored(string name)
@@ -356,7 +468,9 @@ internal sealed class WallpaperService : IDisposable
 
     /// <summary>Un fond différent de celui posé par SplitScreen, sur un écran où il en avait posé un.</summary>
     private bool ChangedOutside(DesktopBackground now, IReadOnlyDictionary<string, Shown> shown) =>
-        now.Images.Any(i => shown.ContainsKey(i.Key) && !i.Value.StartsWith(_folder, StringComparison.OrdinalIgnoreCase));
+        now.Images.Any(i => shown.ContainsKey(i.Key) && !Ours(i.Value));
+
+    private bool Ours(string file) => file.StartsWith(_folder, StringComparison.OrdinalIgnoreCase);
 
     private async void OnBackgroundChanged()
     {
@@ -447,6 +561,7 @@ internal sealed class WallpaperService : IDisposable
         var before = new Dictionary<string, Shown>(_state.Shown);
         var shown = new Dictionary<string, Shown>();
         var problems = new Dictionary<string, string>();
+        var waiting = new List<string>(); // image en ligne pas encore reçue
         // Reprise si une image du diaporama se révèle abîmée : la page lit les emplacements pendant ce temps, d'où les copies.
         (slots, cursors) = (new(slots), new(cursors));
         await Run(() =>
@@ -458,14 +573,18 @@ internal sealed class WallpaperService : IDisposable
                 var rotating = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var plans = WallpaperLogic.Plan(profile, screens, (s, slot) =>
                 {
+                    if (WallpaperOnline.IsOnline(s)) return OnlineFile(s);
                     if (!WallpaperLogic.Rotates(s, slot)) return WallpaperLogic.Fixed(s, slot);
                     if (slots.GetValueOrDefault(Key(profile.Name, slot.Id)) is not { } c || !Is(c, s, Pictures) || _bad.Contains(c.File) || excluded.Contains(c.File) || !File.Exists(c.File)) return null; // disque absent : garder le fond
                     rotating.Add(c.File);
                     return c.File;
                 });
                 problems.Clear();
+                waiting.Clear();
                 foreach (var s in screens.Where(s => WallpaperLogic.SurfaceOf(profile, s.Id) is not null && plans.All(p => p.MonitorId != s.Id)))
-                    problems[s.Id] = L.T("Aucune image utilisable dans cette source.");
+                    if (WallpaperLogic.SurfaceOf(profile, s.Id) is not { } surface || !WallpaperOnline.IsOnline(surface)) problems[s.Id] = L.T("Aucune image utilisable dans cette source.");
+                    else if (OnlineStatus(surface).Problem is { Length: > 0 } problem) problems[s.Id] = problem;
+                    else waiting.Add(s.Id);
                 var todo = new List<(WallpaperPlan Plan, string File)>();
                 var keys = new Dictionary<string, string>();
                 foreach (var p in plans)
@@ -488,7 +607,7 @@ internal sealed class WallpaperService : IDisposable
             }
             if (ready.Count > 0) _platform.SetBackground(ready.ToDictionary(r => r.Key, r => r.Value.File));
             foreach (var (id, s) in ready) shown[id] = s;
-            foreach (var id in problems.Keys) if (before.TryGetValue(id, out var old)) shown[id] = old; // le fond actuel reste
+            foreach (var id in problems.Keys.Concat(waiting)) if (before.TryGetValue(id, out var old) && Ours(now.Images.GetValueOrDefault(id, ""))) shown[id] = old; // le fond actuel reste
         });
         (_state.Slots, _state.Cursors) = (slots, cursors);
         foreach (var (id, reason) in problems)
@@ -527,7 +646,7 @@ internal sealed class WallpaperService : IDisposable
         Problems = new Dictionary<string, string>();
         File.Delete(_statePath);
         // Les copies de secours restent si le système les affiche : l'image d'origine avait disparu.
-        await Run(() => Clean(used));
+        await Run(() => { Clean(used); CleanOnline(); });
         Log.Info("Fond d'écran d'origine rétabli.");
     }
 
@@ -574,6 +693,7 @@ internal sealed class WallpaperService : IDisposable
         _platform.ConditionsChanged -= OnConditionsChanged;
         _engine.SnapshotRestored -= OnSnapshotRestored;
         _due?.Dispose();
+        _stop.Cancel();
         _work?.Cancel();
         _timer.Dispose();
     }
