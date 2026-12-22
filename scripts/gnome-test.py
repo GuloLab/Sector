@@ -597,6 +597,21 @@ def installation():
     time.sleep(0.7)
     mod("2")
     check_rect("réactivée : raccourci", a, Z[1])
+    run("--exit").wait(10)
+    app.wait(10)
+
+    # Fichiers abîmés ou d'une autre version : GNOME met l'extension en erreur, SplitScreen propose de la remplacer
+    with open(os.path.join(extensions, UUID, "extension.js"), "w") as f:
+        f.write("ceci n'est pas du JavaScript")
+    shell.terminate()
+    shell.wait(10)
+    shell = start_shell()
+    check("extension abîmée : en erreur", try_ev(f"return Main.extensionManager.lookup('{UUID}')?.state") == 3)
+    app = run()
+    dialog("proposer la mise à jour", [(SHIFT, KEYS["Tab"]), (KEYS["Return"],)])
+    check("extension abîmée : remplacée", wait(same, 5)[0])
+    dialog("rouvrir la session après la mise à jour", [(KEYS["Return"],)])
+    check("extension remplacée : SplitScreen attend la session suivante", app.wait(10) == 3, f"code {app.returncode}")
 
 
 PARTS = {"placement": placement, "glisser": glisser, "ecrans": ecrans, "repos": repos, "arret": arret}

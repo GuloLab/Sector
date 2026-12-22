@@ -208,4 +208,16 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal("ancienne", File.ReadAllText(Exe));
         Assert.Equal(["app/SplitScreen.exe"], AllFiles());
     }
+
+    [Fact]
+    public void EchangeInterrompu_LAncienneVersionEstToujoursLa()
+    {
+        ExeSwap.Extract(Zip(("SplitScreen.exe", "nouvelle")), Exe).Dispose();
+        Directory.CreateDirectory(ExeSwap.PreviousOf(Exe)); // échoue après la copie, avant l'échange
+        Assert.ThrowsAny<Exception>(() => ExeSwap.Apply(Exe));
+        Assert.Equal("ancienne", File.ReadAllText(Exe));
+        Directory.Delete(ExeSwap.PreviousOf(Exe));
+        Assert.True(ExeSwap.CleanUp(Exe));
+        Assert.Equal(["app/SplitScreen.exe"], AllFiles());
+    }
 }

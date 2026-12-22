@@ -33,6 +33,12 @@ internal abstract class Page : UserControl
         ResumeLayout(true);
     }
 
+    /// <summary>Retire et libère tous les contrôles : libérer pendant un foreach en saute un sur deux, Clear seul n'en libère aucun.</summary>
+    protected static void Empty(Control parent)
+    {
+        while (parent.Controls.Count > 0) parent.Controls[^1].Dispose(); // Dispose le retire de son parent
+    }
+
     private static IEnumerable<Control> Descendants(Control c)
     {
         yield return c;
@@ -397,7 +403,7 @@ internal sealed class HomePage : Page
         }
 
         _keys.SuspendLayout();
-        _keys.Controls.Clear();
+        Empty(_keys);
         _keys.RowCount = 0;
         foreach (var a in HotkeyLabels.Essentials)
         {
@@ -416,8 +422,7 @@ internal sealed class HomePage : Page
         {
             _spacesSignature = sig;
             _spaces.SuspendLayout();
-            foreach (Control c in _spaces.Controls) c.Dispose();
-            _spaces.Controls.Clear();
+            Empty(_spaces);
             _spaces.RowCount = 0;
             if (snaps.Count == 0)
             {
@@ -454,8 +459,7 @@ internal sealed class HomePage : Page
     private void BuildCards(List<MonitorState> mons)
     {
         _cards.SuspendLayout();
-        foreach (Control c in _cards.Controls) c.Dispose();
-        _cards.Controls.Clear();
+        Empty(_cards);
         _cardParts.Clear();
         foreach (var m in mons)
         {
@@ -574,8 +578,7 @@ internal sealed class ScreensPage : Page
             _layoutSignature = sig;
             var focusedId = (_gallery.Controls.OfType<LayoutThumb>().FirstOrDefault(t => t.Focused))?.Definition.Id;
             _gallery.SuspendLayout();
-            foreach (Control c in _gallery.Controls) c.Dispose();
-            _gallery.Controls.Clear();
+            Empty(_gallery);
             foreach (var l in all)
             {
                 var t = new LayoutThumb(l) { ContextMenuStrip = _thumbMenu };

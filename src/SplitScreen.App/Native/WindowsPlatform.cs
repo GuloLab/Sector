@@ -97,9 +97,9 @@ internal sealed class WindowsPlatform : IPlatform
 
     public MoveResult SetRect(nint hwnd, RectI rect, bool force = false) => WindowOps.SetRect(hwnd, rect, force);
     public MoveResult PlaceVisible(nint hwnd, RectI visible) => WindowOps.PlaceVisible(hwnd, visible);
-    public void Maximize(nint hwnd) => Win32.ShowWindow(hwnd, Win32.SW_MAXIMIZE);
-    public void Restore(nint hwnd) => Win32.ShowWindow(hwnd, Win32.SW_RESTORE);
-    public void Unminimize(nint hwnd) => Win32.ShowWindow(hwnd, Win32.SW_SHOWNOACTIVATE);
+    public void Maximize(nint hwnd) => WindowOps.Show(hwnd, Win32.SW_MAXIMIZE);
+    public void Restore(nint hwnd) => WindowOps.Show(hwnd, Win32.SW_RESTORE);
+    public void Unminimize(nint hwnd) => WindowOps.Show(hwnd, Win32.SW_SHOWNOACTIVATE);
     public void Activate(nint hwnd) => Win32.Activate(hwnd);
     public void SetSeamless(nint hwnd, bool on) => Win32.SetSeamless(hwnd, on);
 

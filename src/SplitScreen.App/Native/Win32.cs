@@ -127,6 +127,20 @@ internal static class Win32
     [DllImport("user32.dll")] public static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll")] public static extern bool IsWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern bool IsHungAppWindow(nint hwnd);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)] private static extern nint SendMessageTimeout(nint hwnd, int msg, nint wParam, nint lParam, uint flags, uint timeoutMs, out nint result);
+
+    /// <summary>
+    /// À vérifier avant de déplacer la fenêtre d'une autre application : Windows attend sa réponse sans limite, et SplitScreen
+    /// se figerait avec elle. <see cref="IsHungAppWindow"/> ne la reconnaît qu'après 5 s ; on attend donc jusque-là, au plus.
+    /// </summary>
+    public static bool Responds(nint hwnd)
+    {
+        const uint abortIfHung = 2;
+        const int timedOut = 1460;
+        if (IsHungAppWindow(hwnd)) return false;
+        if (SendMessageTimeout(hwnd, 0 /* WM_NULL */, 0, 0, abortIfHung, 5000, out _) != 0) return true;
+        return Marshal.GetLastWin32Error() != timedOut && !IsHungAppWindow(hwnd); // autre échec (fenêtre administrateur) : l'appel suivant le dira
+    }
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern nint GetWindowLongPtr(nint hwnd, int index);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(nint hwnd, StringBuilder sb, int max);
@@ -248,9 +262,12 @@ internal static class Win32
     /// <summary>Met une fenêtre au premier plan, avec contournement du verrou de premier plan.</summary>
     public static void Activate(nint hwnd)
     {
+        if (!Responds(hwnd)) return;
         if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
         if (SetForegroundWindow(hwnd)) return;
-        uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), out _);
+        nint foreground = GetForegroundWindow();
+        if (!Responds(foreground)) return; // s'attacher à elle nous bloquerait
+        uint fgThread = GetWindowThreadProcessId(foreground, out _);
         uint me = GetCurrentThreadId();
         if (fgThread != me) AttachThreadInput(me, fgThread, true);
         BringWindowToTop(hwnd);

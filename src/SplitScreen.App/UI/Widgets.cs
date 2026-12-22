@@ -973,7 +973,7 @@ internal static class TextPrompt
         var box = new TextBox { Text = initial, Width = 360, AccessibleName = label };
         layout.Controls.Add(box);
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Annuler", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var cancel = new Button { Text = L.T("Annuler"), DialogResult = DialogResult.Cancel, AutoSize = true };
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) };
         buttons.Controls.AddRange([cancel, ok]);
         layout.Controls.Add(buttons);

@@ -343,7 +343,7 @@ internal sealed class RulesPage : Page
             int count = MonitorByNumber(monitorNumber) is { } m && !m.Layout.IsFull ? m.Layout.Zones.Count : 4;
             var selected = _draft?.Zones ?? [];
             count = Math.Clamp(Math.Max(count, selected.DefaultIfEmpty(1).Max()), 1, 9);
-            _zones.Controls.Clear();
+            Empty(_zones);
             for (int z = 1; z <= count; z++)
             {
                 var cb = new CheckBox { Text = z.ToString(), AutoSize = true, Checked = selected.Contains(z), Margin = new Padding(0, 3, 10, 3), AccessibleName = L.F("Zone {0}", z) };

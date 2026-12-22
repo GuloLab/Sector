@@ -10,12 +10,13 @@ namespace SplitScreen.App.Native;
 internal static class WindowOps
 {
     private static readonly uint OwnPid = (uint)Environment.ProcessId;
-    private static readonly Dictionary<uint, string> ProcessNames = new();
+    /// <summary>Par fenêtre et non par processus seul : Windows redonne vite le numéro d'un processus terminé.</summary>
+    private static readonly Dictionary<(nint Window, uint Process), string> ProcessNames = new();
 
     public static string ProcessName(nint hwnd)
     {
         Win32.GetWindowThreadProcessId(hwnd, out uint pid);
-        if (ProcessNames.TryGetValue(pid, out var name)) return name;
+        if (ProcessNames.TryGetValue((hwnd, pid), out var name)) return name;
         if (ProcessNames.Count > 512) ProcessNames.Clear();
         name = "";
         nint h = Win32.OpenProcess(Win32.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
@@ -29,7 +30,7 @@ internal static class WindowOps
             }
             finally { Win32.CloseHandle(h); }
         }
-        return ProcessNames[pid] = name;
+        return ProcessNames[(hwnd, pid)] = name;
     }
 
     public static bool IsOwnProcess(nint hwnd)
@@ -97,6 +98,7 @@ internal static class WindowOps
     /// le déplacement (Chromium en plein écran).</param>
     public static MoveResult SetRect(nint hwnd, RectI r, bool force = false)
     {
+        if (!Win32.Responds(hwnd)) return MoveResult.Failed;
         uint flags = Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE | Win32.SWP_NOOWNERZORDER;
         if (force) flags |= Win32.SWP_NOSENDCHANGING;
         bool ok = Win32.SetWindowPos(hwnd, 0, r.Left, r.Top, r.Width, r.Height, flags);
@@ -104,13 +106,16 @@ internal static class WindowOps
         return Marshal.GetLastWin32Error() == Win32.ERROR_ACCESS_DENIED ? MoveResult.AccessDenied : MoveResult.Failed;
     }
 
+    /// <summary>Change l'état d'une fenêtre (agrandie, réduite, normale), si son application répond.</summary>
+    public static void Show(nint hwnd, int command) { if (Win32.Responds(hwnd)) Win32.ShowWindow(hwnd, command); }
+
     /// <summary>
     /// Place une fenêtre à l'état normal pour que sa partie visible couvre <paramref name="visible"/>.
     /// Deux passes si le DPI change en route (les bordures invisibles dépendent du DPI).
     /// </summary>
     public static MoveResult PlaceVisible(nint hwnd, RectI visible)
     {
-        if (Win32.IsIconic(hwnd) || Win32.IsZoomed(hwnd)) Win32.ShowWindow(hwnd, Win32.SW_RESTORE);
+        if (Win32.IsIconic(hwnd) || Win32.IsZoomed(hwnd)) Show(hwnd, Win32.SW_RESTORE);
         var margins = FrameMargins(hwnd);
         var res = SetRect(hwnd, PlacementMath.WindowRectForVisible(visible, margins));
         if (res != MoveResult.Ok) return res;

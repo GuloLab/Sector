@@ -86,6 +86,15 @@ internal static unsafe class Xlib
         // Generic
         [FieldOffset(32)] public int Extension;
         [FieldOffset(36)] public int EvType;
+        [FieldOffset(48)] public nint Cookie;
+    }
+
+    /// <summary>Contenu d'un événement brut d'XInput 2, lu par <see cref="XGetEventData"/>.</summary>
+    [StructLayout(LayoutKind.Explicit)]
+    public struct XIRawEvent
+    {
+        /// <summary>Numéro du bouton.</summary>
+        [FieldOffset(56)] public int Detail;
     }
 
     [StructLayout(LayoutKind.Sequential)]
