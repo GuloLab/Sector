@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 1.8.1 — 2026-12-22
 
 ### Corrections
 - Bouton « Agrandir dans la zone » : il ne reste plus affiché quand sa fenêtre est réduite, masquée ou remplacée par une

@@ -8,7 +8,7 @@
     <RootNamespace>Sector.Desktop</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>1.8.0</Version>
+    <Version>1.8.1</Version>
     <Product>Sector</Product>
     <Description>Écrans virtuels et zones (Linux, macOS)</Description>
     <!-- Les P/Invoke utilisent le marshalling classique ; l'application ne se lance que sur le système de son adaptateur. -->
