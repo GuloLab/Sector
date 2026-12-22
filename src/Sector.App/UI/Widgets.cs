@@ -6,50 +6,48 @@ using Sector.Engine;
 namespace Sector.App.UI;
 
 /// <summary>
-/// Système visuel (Fluent, Windows 11) : toutes les couleurs, polices et mesures de l'interface viennent d'ici.
-/// Le mode clair/sombre suit Windows (<c>Application.SetColorMode(System)</c>) ; l'accent est celui de Windows
-/// s'il reste lisible (contraste ≥ 4,5:1 sur les cartes), sinon le bleu Windows par défaut.
+/// Système visuel officiel Sector (S-Interlock) : toutes les couleurs, polices et mesures de l'interface viennent d'ici.
+/// Le mode clair/sombre suit Windows (<c>Application.SetColorMode(System)</c>) avec la palette Sarcelle / Jade / Graphite
+/// (contrastes ≥ 4,5:1 sur toutes les surfaces).
 /// </summary>
 internal static class Theme
 {
     public static bool Dark => Application.IsDarkModeEnabled;
 
-    private static readonly Color[]? Palette = ReadAccentPalette();
-
-    /// <summary>Accent de base (remplissage des zones, icône) : Sarcelle Sector en repli.</summary>
-    public static Color Accent => Palette?[3] ?? Color.FromArgb(15, 118, 110);
+    /// <summary>Accent de base (remplissage des zones, icône) : Jade #14B8A6 (sombre) / Sarcelle #0F766E (clair).</summary>
+    public static Color Accent => Dark ? Color.FromArgb(20, 184, 166) : Color.FromArgb(15, 118, 110);
     /// <summary>Accent lisible : texte, liens, contours de sélection, fond des boutons principaux.</summary>
-    public static Color AccentText => Dark ? Readable(Palette?[1], Color.FromArgb(0x2D, 0xD4, 0xBF)) : Readable(Palette?[4], Color.FromArgb(0x0F, 0x76, 0x6E));
-    public static Color AccentHover => Blend(AccentText, Dark ? Color.Black : Color.White, 0.1);
-    public static Color AccentPressed => Blend(AccentText, Dark ? Color.Black : Color.White, 0.2);
+    public static Color AccentText => Dark ? Color.FromArgb(45, 212, 191) : Color.FromArgb(15, 118, 110);
+    public static Color AccentHover => Blend(AccentText, Dark ? Color.Black : Color.White, 0.12);
+    public static Color AccentPressed => Blend(AccentText, Dark ? Color.Black : Color.White, 0.22);
     /// <summary>Texte posé sur l'accent.</summary>
-    public static Color OnAccent => Contrast(AccentText, Color.White) >= Contrast(AccentText, Color.Black) ? Color.White : Color.Black;
+    public static Color OnAccent => Contrast(AccentText, Color.White) >= Contrast(AccentText, Color.FromArgb(17, 19, 21)) ? Color.White : Color.FromArgb(17, 19, 21);
 
-    public static Color Window => Dark ? Color.FromArgb(32, 32, 32) : Color.FromArgb(243, 243, 243);
-    public static Color Nav => Window;
+    public static Color Window => Dark ? Color.FromArgb(17, 19, 21) : Color.FromArgb(248, 250, 252);
+    public static Color Nav => Dark ? Color.FromArgb(20, 23, 27) : Color.FromArgb(241, 245, 249);
     public static Color Content => Window;
-    public static Color NavHover => Dark ? Color.FromArgb(45, 45, 45) : Color.FromArgb(234, 234, 234);
-    public static Color NavSelected => Dark ? Color.FromArgb(50, 50, 50) : Color.FromArgb(234, 234, 234);
-    public static Color Card => Dark ? Color.FromArgb(43, 43, 43) : Color.White;
-    public static Color CardHover => Dark ? Color.FromArgb(50, 50, 50) : Color.FromArgb(249, 249, 249);
-    public static Color Border => Dark ? Color.FromArgb(58, 58, 58) : Color.FromArgb(229, 229, 229);
-    public static Color Divider => Dark ? Color.FromArgb(54, 54, 54) : Color.FromArgb(237, 237, 237);
+    public static Color NavHover => Dark ? Color.FromArgb(27, 32, 39) : Color.FromArgb(226, 232, 240);
+    public static Color NavSelected => Dark ? Color.FromArgb(30, 38, 44) : Color.FromArgb(228, 243, 240);
+    public static Color Card => Dark ? Color.FromArgb(23, 27, 32) : Color.White;
+    public static Color CardHover => Dark ? Color.FromArgb(28, 34, 41) : Color.FromArgb(248, 250, 252);
+    public static Color Border => Dark ? Color.FromArgb(37, 45, 54) : Color.FromArgb(226, 232, 240);
+    public static Color Divider => Dark ? Color.FromArgb(32, 39, 48) : Color.FromArgb(226, 232, 240);
     /// <summary>Bouton secondaire, champ de saisie.</summary>
-    public static Color Subtle => Dark ? Color.FromArgb(55, 55, 55) : Color.FromArgb(251, 251, 251);
-    public static Color SubtleHover => Dark ? Color.FromArgb(62, 62, 62) : Color.FromArgb(245, 245, 245);
-    public static Color SubtlePressed => Dark ? Color.FromArgb(48, 48, 48) : Color.FromArgb(240, 240, 240);
-    public static Color ControlBorder => Dark ? Color.FromArgb(70, 70, 70) : Color.FromArgb(209, 209, 209);
-    public static Color Text => Dark ? Color.White : Color.FromArgb(26, 26, 26);
-    public static Color Muted => Dark ? Color.FromArgb(200, 200, 200) : Color.FromArgb(95, 95, 95);
-    public static Color Disabled => Dark ? Color.FromArgb(120, 120, 120) : Color.FromArgb(160, 160, 160);
-    public static Color Danger => Dark ? Color.FromArgb(255, 153, 164) : Color.FromArgb(196, 43, 28);
-    public static Color DangerFill => Dark ? Color.FromArgb(68, 39, 38) : Color.FromArgb(253, 231, 233);
-    public static Color Ok => Dark ? Color.FromArgb(108, 203, 95) : Color.FromArgb(15, 123, 15);
-    public static Color OkFill => Dark ? Color.FromArgb(57, 61, 27) : Color.FromArgb(223, 246, 221);
-    public static Color Warning => Dark ? Color.FromArgb(252, 225, 0) : Color.FromArgb(138, 83, 0);
-    public static Color WarningFill => Dark ? Color.FromArgb(67, 53, 25) : Color.FromArgb(255, 244, 206);
-    public static Color ScreenFill => Dark ? Color.FromArgb(58, 58, 58) : Color.FromArgb(236, 236, 236);
-    public static Color ZoneFill => Color.FromArgb(Dark ? 90 : 60, Accent);
+    public static Color Subtle => Dark ? Color.FromArgb(30, 36, 43) : Color.White;
+    public static Color SubtleHover => Dark ? Color.FromArgb(39, 48, 58) : Color.FromArgb(241, 245, 249);
+    public static Color SubtlePressed => Dark ? Color.FromArgb(25, 31, 38) : Color.FromArgb(226, 232, 240);
+    public static Color ControlBorder => Dark ? Color.FromArgb(48, 58, 70) : Color.FromArgb(203, 213, 225);
+    public static Color Text => Dark ? Color.FromArgb(248, 250, 252) : Color.FromArgb(17, 19, 21);
+    public static Color Muted => Dark ? Color.FromArgb(148, 163, 184) : Color.FromArgb(71, 85, 105);
+    public static Color Disabled => Dark ? Color.FromArgb(100, 116, 139) : Color.FromArgb(148, 163, 184);
+    public static Color Danger => Dark ? Color.FromArgb(252, 165, 165) : Color.FromArgb(220, 38, 38);
+    public static Color DangerFill => Dark ? Color.FromArgb(63, 29, 33) : Color.FromArgb(254, 226, 226);
+    public static Color Ok => Dark ? Color.FromArgb(52, 211, 153) : Color.FromArgb(4, 120, 87);
+    public static Color OkFill => Dark ? Color.FromArgb(18, 54, 42) : Color.FromArgb(209, 250, 229);
+    public static Color Warning => Dark ? Color.FromArgb(253, 224, 71) : Color.FromArgb(180, 83, 9);
+    public static Color WarningFill => Dark ? Color.FromArgb(59, 49, 22) : Color.FromArgb(254, 243, 199);
+    public static Color ScreenFill => Dark ? Color.FromArgb(30, 36, 43) : Color.FromArgb(226, 232, 240);
+    public static Color ZoneFill => Dark ? Color.FromArgb(56, 20, 184, 166) : Color.FromArgb(46, 15, 118, 110);
 
     // Test ciblé plutôt que d'énumérer FontFamily.Families (toutes les polices installées).
     internal static bool HasFont(string name)
@@ -79,23 +77,8 @@ internal static class Theme
 
     public static double Contrast(Color a, Color b) => ColorContrast.Ratio(a.R, a.G, a.B, b.R, b.G, b.B);
 
-    private static Color Readable(Color? candidate, Color fallback) =>
-        candidate is { } c && Contrast(c, Card) >= 4.5 && Contrast(c, Window) >= 4.5 ? c : fallback;
-
     public static Color Blend(Color a, Color b, double t) =>
         Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
-
-    /// <summary>Palette d'accent de Windows (8 nuances, de la plus claire à la plus sombre) ; null si absente.</summary>
-    private static Color[]? ReadAccentPalette()
-    {
-        try
-        {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent");
-            if (key?.GetValue("AccentPalette") is not byte[] { Length: >= 32 } p) return null;
-            return Enumerable.Range(0, 8).Select(i => Color.FromArgb(p[i * 4], p[i * 4 + 1], p[i * 4 + 2])).ToArray();
-        }
-        catch (Exception) { return null; }
-    }
 
     /// <summary>Rectangle aux coins arrondis (rayon en pixels).</summary>
     public static GraphicsPath Round(RectangleF r, float radius)

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
@@ -166,7 +167,18 @@ internal sealed class App(Options options) : Application
     public override void Initialize()
     {
         Name = "Sector";
-        Styles.Add(new FluentTheme());
+        var theme = new FluentTheme();
+        theme.Palettes[ThemeVariant.Dark] = new ColorPaletteResources
+        {
+            Accent = Color.Parse("#14B8A6"),
+            RegionColor = Color.Parse("#111315"),
+        };
+        theme.Palettes[ThemeVariant.Light] = new ColorPaletteResources
+        {
+            Accent = Color.Parse("#0F766E"),
+            RegionColor = Color.Parse("#F8FAFC"),
+        };
+        Styles.Add(theme);
         // SECTOR_THEME=light|dark (ou ancien SPLITSCREEN_THEME) : force un thème (captures de test).
         RequestedThemeVariant = (Environment.GetEnvironmentVariable("SECTOR_THEME") ?? Environment.GetEnvironmentVariable("SPLITSCREEN_THEME"))?.ToLowerInvariant() switch
         {

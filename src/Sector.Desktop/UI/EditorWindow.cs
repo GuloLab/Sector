@@ -89,8 +89,8 @@ internal sealed class EditorWindow : Window
     /// <summary>Dessin des zones et souris ; toujours de gauche à droite, comme l'écran qu'il représente.</summary>
     private sealed class Canvas : Control
     {
-        private static readonly IBrush Back = new SolidColorBrush(Color.FromRgb(20, 22, 28));
-        private static readonly IPen Edge = new Pen(new SolidColorBrush(Color.FromRgb(180, 210, 255)), 2);
+        private static readonly IBrush Back = new SolidColorBrush(Color.FromRgb(17, 19, 21));
+        private static readonly IPen Edge = new Pen(new SolidColorBrush(Color.FromRgb(45, 212, 191)), 2);
         private static readonly Cursor Cut = new(StandardCursorType.Cross), EastWest = new(StandardCursorType.SizeWestEast), NorthSouth = new(StandardCursorType.SizeNorthSouth);
         private readonly EditorWindow _owner;
 

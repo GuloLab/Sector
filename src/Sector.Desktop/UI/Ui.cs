@@ -12,17 +12,11 @@ namespace Sector.Desktop.UI;
 /// <summary>Fabrique des contrôles : l'organisation des pages Windows, avec le thème et les contrôles standard d'Avalonia.</summary>
 internal static class Ui
 {
-    /// <summary>Accent du bureau s'il est lisible sous du texte blanc, sinon le bleu de Sector.</summary>
-    public static IBrush Accent { get; } = AccentBrush();
-    public static readonly IBrush Screen = new SolidColorBrush(Color.FromArgb(60, 128, 128, 128));
-    public static readonly IBrush Nav = new SolidColorBrush(Color.FromArgb(16, 128, 128, 128));
-    private static readonly IBrush CardBack = new SolidColorBrush(Color.FromArgb(22, 128, 128, 128)), CardBorder = new SolidColorBrush(Color.FromArgb(60, 128, 128, 128));
-
-    private static IBrush AccentBrush()
-    {
-        var c = Application.Current?.PlatformSettings?.GetColorValues().AccentColor1 ?? default;
-        return new SolidColorBrush(c.A > 0 && ColorContrast.Ratio(c.R, c.G, c.B, 255, 255, 255) >= 4.5 ? c : Color.FromRgb(15, 118, 110));
-    }
+    /// <summary>Accent officiel Sector (Sarcelle #0F766E, contraste 5,47:1 sous du texte blanc).</summary>
+    public static IBrush Accent { get; } = new SolidColorBrush(Color.FromRgb(15, 118, 110));
+    public static readonly IBrush Screen = new SolidColorBrush(Color.FromArgb(72, 100, 116, 139));
+    public static readonly IBrush Nav = new SolidColorBrush(Color.FromArgb(24, 100, 116, 139));
+    private static readonly IBrush CardBack = new SolidColorBrush(Color.FromArgb(28, 100, 116, 139)), CardBorder = new SolidColorBrush(Color.FromArgb(76, 100, 116, 139));
 
     // ── Textes ──
 

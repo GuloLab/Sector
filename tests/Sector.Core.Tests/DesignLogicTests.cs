@@ -50,7 +50,12 @@ public class DesignLogicTests
     {
         Assert.Equal(21, ColorContrast.Ratio(0, 0, 0, 255, 255, 255), 1);
         Assert.Equal(1, ColorContrast.Ratio(90, 90, 90, 90, 90, 90), 3);
-        Assert.True(ColorContrast.Ratio(0x00, 0x5F, 0xB8, 255, 255, 255) >= 4.5); // accent de repli, thème clair
-        Assert.True(ColorContrast.Ratio(0x5F, 0x5F, 0x5F, 0xF3, 0xF3, 0xF3) >= 4.5); // texte secondaire sur le fond
+        // Palette officielle Sector (Sarcelle / Jade / Graphite / Ardoise)
+        Assert.True(ColorContrast.Ratio(0x0F, 0x76, 0x6E, 0xFF, 0xFF, 0xFF) >= 4.5); // #0F766E sur blanc
+        Assert.True(ColorContrast.Ratio(0x0F, 0x76, 0x6E, 0xF8, 0xFA, 0xFC) >= 4.5); // #0F766E sur #F8FAFC
+        Assert.True(ColorContrast.Ratio(0x2D, 0xD4, 0xBF, 0x17, 0x1B, 0x20) >= 4.5); // #2DD4BF sur #171B20
+        Assert.True(ColorContrast.Ratio(0x2D, 0xD4, 0xBF, 0x11, 0x13, 0x15) >= 4.5); // #2DD4BF sur #111315
+        Assert.True(ColorContrast.Ratio(0x94, 0xA3, 0xB8, 0x17, 0x1B, 0x20) >= 4.5); // #94A3B8 sur #171B20
+        Assert.True(ColorContrast.Ratio(0x47, 0x55, 0x69, 0xF8, 0xFA, 0xFC) >= 4.5); // #475569 sur #F8FAFC
     }
 }

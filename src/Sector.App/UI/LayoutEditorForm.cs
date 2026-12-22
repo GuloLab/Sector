@@ -40,6 +40,10 @@ internal sealed class LayoutEditorForm : Form
         _ctx = ctx;
         _monitor = ms;
         Text = L.F("Sector — disposition de l'{0}", L.Language == "fr" ? ms.Label.ToLowerInvariant() : ms.Label);
+        Icon = ctx.AppIcon;
+        Font = Theme.Body;
+        BackColor = Theme.Window;
+        ForeColor = Theme.Text;
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         RightToLeft = L.RightToLeft ? RightToLeft.Yes : RightToLeft.No;
@@ -72,7 +76,7 @@ internal sealed class LayoutEditorForm : Form
             Text = L.T("Clic : couper verticalement · Maj+clic : couper horizontalement · glisser un trait : redimensionner · clic droit : fusionner · Ctrl+Z : annuler"),
         };
 
-        _canvas = new Canvas { Dock = DockStyle.Fill, BackColor = Color.FromArgb(40, 42, 50) };
+        _canvas = new Canvas { Dock = DockStyle.Fill, BackColor = Color.FromArgb(17, 19, 21) };
         _canvas.Paint += (_, e) => PaintCanvas(e.Graphics);
         _canvas.MouseDown += OnMouseDown;
         _canvas.MouseMove += OnMouseMove;
@@ -192,8 +196,15 @@ internal sealed class LayoutEditorForm : Form
         Add(L.T("Fusionner avec la zone du dessous"), Direction.Down);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.T("Tout réinitialiser (une seule zone)"), null, (_, _) => _draft.Reset());
+        FluentMenu.Apply(menu);
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
         menu.Show(_canvas, at);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Native.Win32.SetCaptionColor(Handle, Theme.Window);
     }
 
     private void Hint(string text) => _status.Text = text;
@@ -204,10 +215,10 @@ internal sealed class LayoutEditorForm : Form
     {
         g.Clear(_canvas.BackColor);
         var a = Area;
-        using var bg = new SolidBrush(Color.FromArgb(20, 22, 28));
+        using var bg = new SolidBrush(Color.FromArgb(23, 27, 32));
         g.FillRectangle(bg, a);
-        using var fill = new SolidBrush(Color.FromArgb(0, 90, 170));
-        using var border = new Pen(Color.FromArgb(180, 210, 255), 2);
+        using var fill = new SolidBrush(Color.FromArgb(15, 118, 110));
+        using var border = new Pen(Color.FromArgb(45, 212, 191), 2);
         using var big = new Font("Segoe UI", 20, FontStyle.Bold);
         using var small = new Font("Segoe UI", 9);
         var wa = _monitor.Info.WorkArea;

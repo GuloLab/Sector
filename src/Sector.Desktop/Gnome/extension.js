@@ -57,7 +57,7 @@ export default class SectorExtension extends Extension {
         this._stacks = [];
         this._message = '';
         this._messageArea = [0, 0, 0, 0];
-        this._accent = '#0067c0';
+        this._accent = '#0f766e';
         this._signals = [];
         const on = (object, signal, f) => this._signals.push([object, object.connect(signal, f)]);
         on(global.display, 'window-created', (d, w) => this._add(w));
@@ -299,18 +299,18 @@ export default class SectorExtension extends Extension {
                 const side = Math.min(z.r[2], z.r[3]);
                 const text = z.t ? [label(z.t, Math.max(12, Math.min(22, side / 18)))] : [];
                 area([z.r[0] + 2, z.r[1] + 2, z.r[2] - 4, z.r[3] - 4],
-                    `background-color: ${z.on ? this._accent : '#1c1e26'}; border: ${z.on ? 3 : 2}px solid ${z.on ? 'white' : '#96a0b4'};`,
+                    `background-color: ${z.on ? this._accent : '#111315'}; border: ${z.on ? 3 : 2}px solid ${z.on ? '#2dd4bf' : '#64748b'};`,
                     [label(z.n, Math.max(6, side / 4)), ...text]).opacity = 209;
             }
             if (s.t) {
                 const title = label(s.t, Math.max(16, s.r[3] / 36));
-                title.style += ' background-color: #0a0a0e; padding: 6px 16px;';
+                title.style += ' background-color: #111315; padding: 6px 16px;';
                 area(s.r, `padding-top: ${Math.round(s.r[3] * 0.06)}px;`, [title], Clutter.ActorAlign.START).opacity = 209;
             }
         }
         if (this._message) {
             const line = label(this._message, 18);
-            line.style += ' background-color: #1c1e26; padding: 9px 18px;';
+            line.style += ' background-color: #111315; padding: 9px 18px;';
             area(this._messageArea, `padding-top: ${Math.max(0, Math.round(this._messageArea[3] * 0.82) - 20)}px;`, [line], Clutter.ActorAlign.START).opacity = 235;
         }
         for (const s of this._stacks) {

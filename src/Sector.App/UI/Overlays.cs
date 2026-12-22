@@ -101,12 +101,12 @@ internal sealed class ZoneOverlayForm : OverlayWindow
         var g = e.Graphics;
         g.Clear(Key);
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        using var fill = new SolidBrush(Color.FromArgb(28, 30, 38));
-        // Zone visée : remplie de l'accent (lisible sous le blanc) avec un libellé d'action explicite.
-        var accent = Theme.Contrast(Theme.Accent, Color.White) >= 3 ? Theme.Accent : Color.FromArgb(0, 95, 184);
+        using var fill = new SolidBrush(Color.FromArgb(17, 19, 21));
+        // Zone visée : remplie du sarcelle Sector (contraste 5,47:1 sous le blanc) avec bordure jade.
+        var accent = Color.FromArgb(15, 118, 110);
         using var hi = new SolidBrush(accent);
-        using var border = new Pen(Color.FromArgb(150, 160, 180), 2);
-        using var hiBorder = new Pen(Color.White, 3);
+        using var border = new Pen(Color.FromArgb(100, 116, 139), 2);
+        using var hiBorder = new Pen(Color.FromArgb(45, 212, 191), 3);
         using var text = new SolidBrush(Color.White);
         for (int i = 0; i < _zones.Count; i++)
         {
@@ -133,8 +133,10 @@ internal sealed class ZoneOverlayForm : OverlayWindow
             using var f = PixelFont(Math.Max(16, _bounds.Height / 36f), FontStyle.Bold);
             var size = g.MeasureString(_caption, f);
             var box = new Rectangle((int)((_bounds.Width - size.Width) / 2 - 16), (int)(_bounds.Height * 0.06), (int)size.Width + 32, (int)size.Height + 12);
-            using var bg = new SolidBrush(Color.FromArgb(10, 10, 14));
+            using var bg = new SolidBrush(Color.FromArgb(17, 19, 21));
+            using var titleBorder = new Pen(Color.FromArgb(20, 184, 166), 1);
             g.FillRectangle(bg, box);
+            g.DrawRectangle(titleBorder, box);
             g.DrawString(_caption, f, text, box.Left + 16, box.Top + 6);
         }
     }
@@ -209,7 +211,7 @@ internal sealed class Osd : IDisposable
 
         public OsdForm()
         {
-            BackColor = Color.FromArgb(24, 26, 32);
+            BackColor = Color.FromArgb(17, 19, 21);
             Opacity = 0.92;
         }
 
@@ -265,7 +267,7 @@ internal sealed class StackBadges : IDisposable
 
         public BadgeForm()
         {
-            BackColor = Color.FromArgb(0, 103, 192);
+            BackColor = Color.FromArgb(15, 118, 110);
             Opacity = 0.85;
         }
 

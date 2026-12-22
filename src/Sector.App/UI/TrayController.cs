@@ -308,7 +308,7 @@ internal static class FluentMenu
         }
     }
 
-    internal static Color Back => Theme.Dark ? Color.FromArgb(44, 44, 44) : Color.FromArgb(249, 249, 249);
+    internal static Color Back => Theme.Dark ? Color.FromArgb(23, 27, 32) : Color.White;
 
     private sealed class FluentMenuRenderer() : ToolStripProfessionalRenderer(new Palette())
     {
@@ -333,7 +333,7 @@ internal static class FluentMenu
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = new RectangleF(4, 1, e.Item.Width - 8, e.Item.Height - 2);
             using var path = Theme.Round(r, e.ToolStrip?.LogicalToDeviceUnits(Theme.ControlRadius) ?? 4);
-            using var b = new SolidBrush(Theme.Dark ? Color.FromArgb(58, 58, 58) : Color.FromArgb(234, 234, 234));
+            using var b = new SolidBrush(Theme.Dark ? Color.FromArgb(37, 45, 54) : Color.FromArgb(228, 243, 240));
             g.FillPath(b, path);
         }
 

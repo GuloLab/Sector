@@ -195,7 +195,7 @@ Item {
     property var stacks: []      // { x, y, n: nombre de fenêtres }
     property string message: ""
     property var messageArea: [0, 0, 0, 0]
-    property color accent: "#0067c0"
+    property color accent: "#0f766e"
 
     component Overlay: Window {
         transientParent: null
@@ -221,8 +221,8 @@ Item {
                     x: info.r[0] - screen.info.r[0] + 2; y: info.r[1] - screen.info.r[1] + 2
                     width: info.r[2] - 4; height: info.r[3] - 4
                     opacity: 0.82
-                    color: info.on ? root.accent : "#1c1e26"
-                    border.color: info.on ? "white" : "#96a0b4"
+                    color: info.on ? root.accent : "#111315"
+                    border.color: info.on ? "#2dd4bf" : "#64748b"
                     border.width: info.on ? 3 : 2
                     Text {
                         id: number
@@ -240,7 +240,7 @@ Item {
                 visible: screen.info.t !== ""
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: parent.height * 0.06; width: title.width + 32; height: title.height + 12
-                color: "#0a0a0e"; opacity: 0.82
+                color: "#111315"; opacity: 0.88
                 Text {
                     id: title
                     anchors.centerIn: parent
@@ -256,7 +256,7 @@ Item {
             width: line.width + 36; height: line.height + 18
             x: root.messageArea[0] + (root.messageArea[2] - width) / 2
             y: root.messageArea[1] + root.messageArea[3] * 0.82 - height / 2
-            Rectangle { anchors.fill: parent; color: "#1c1e26"; opacity: 0.92 }
+            Rectangle { anchors.fill: parent; color: "#111315"; opacity: 0.92 }
             Text { id: line; anchors.centerIn: parent; text: root.message; color: "white"; font.bold: true; font.pixelSize: 18 }
         }
     }

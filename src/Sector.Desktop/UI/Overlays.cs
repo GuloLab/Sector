@@ -11,8 +11,8 @@ namespace Sector.Desktop.UI;
 /// <summary>Zones affichées, message bref et pastilles de pile, dessinés en pixels du bureau.</summary>
 internal sealed class Overlays : IDisposable
 {
-    private static readonly IBrush Back = new SolidColorBrush(Color.FromRgb(28, 30, 38)), Dark = new SolidColorBrush(Color.FromRgb(10, 10, 14));
-    private static readonly IPen Border = new Pen(new SolidColorBrush(Color.FromRgb(150, 160, 180)), 2), ActiveBorder = new Pen(Brushes.White, 3);
+    private static readonly IBrush Back = new SolidColorBrush(Color.FromRgb(17, 19, 21)), Dark = new SolidColorBrush(Color.FromRgb(17, 19, 21));
+    private static readonly IPen Border = new Pen(new SolidColorBrush(Color.FromRgb(100, 116, 139)), 2), ActiveBorder = new Pen(new SolidColorBrush(Color.FromRgb(45, 212, 191)), 3);
 
     private readonly Dictionary<string, OverlayWindow> _zones = new();
     private readonly Dictionary<(string, int), OverlayWindow> _badges = new();
