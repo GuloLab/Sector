@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>GuloLab/GuloLab//renovate/default"],
+  "packageRules": [
+    {
+      "description": "Jamais exécuté par la CI",
+      "matchPackageNames": ["coverlet.collector"],
+      "automerge": false
+    },
+    {
+      "description": "Le rendu visuel n'est pas contrôlé par la CI",
+      "matchPackageNames": ["Avalonia*"],
+      "matchUpdateTypes": ["minor"],
+      "automerge": false
+    }
+  ]
+}

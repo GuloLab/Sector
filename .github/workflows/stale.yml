@@ -1,0 +1,28 @@
+name: Stale
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  # Lancé à la main : simulation, rien n'est modifié.
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          debug-only: ${{ github.event_name == 'workflow_dispatch' }}
+          days-before-issue-stale: 60
+          days-before-pr-stale: 30
+          days-before-close: 14
+          # Une PR Renovate fermée sans fusion ferait ignorer la mise à jour.
+          exempt-issue-labels: dependencies,security,pinned
+          exempt-pr-labels: dependencies,security,pinned
+          stale-issue-message: "No activity for 60 days. This issue will be closed in 14 days unless someone comments."
+          stale-pr-message: "No activity for 30 days. This pull request will be closed in 14 days unless there is new activity."
