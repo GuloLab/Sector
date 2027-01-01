@@ -291,13 +291,18 @@ impl KWinPlatform {
             "loadDeclarativeScript",
             &(qml_path.to_string_lossy().as_ref(), plugin.as_str()),
         );
-        let _ = fs::remove_file(&qml_path);
-        let id: i32 = load_res
-            .map_err(|e| format!("KWin loadDeclarativeScript : {e}"))?
-            .body()
-            .deserialize()
-            .map_err(|e| format!("KWin id : {e}"))?;
+        let id: i32 = match load_res
+            .map_err(|e| format!("KWin loadDeclarativeScript : {e}"))
+            .and_then(|r| r.body().deserialize().map_err(|e| format!("KWin id : {e}")))
+        {
+            Ok(id) => id,
+            Err(e) => {
+                let _ = fs::remove_file(&qml_path);
+                return Err(e);
+            }
+        };
         if id < 0 {
+            let _ = fs::remove_file(&qml_path);
             return Err("KWin a refusé le script.".to_string());
         }
         let _ = conn.call_method(
@@ -309,19 +314,22 @@ impl KWinPlatform {
         );
         Log::info("Script KWin chargé.");
 
-        // Attendre le premier état du bureau (max 10 s).
+        // Attendre le premier état du bureau (max 10 s), puis supprimer le fichier QML temporaire.
         let (lock, cvar) = &*shared;
         let deadline = Instant::now() + Duration::from_secs(10);
         let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
         while !g.ready {
             let rem = deadline.saturating_duration_since(Instant::now());
             if rem.is_zero() {
+                drop(g);
+                let _ = fs::remove_file(&qml_path);
                 return Err("KWin n'a pas envoyé l'état initial du bureau.".to_string());
             }
             let (ng, _) = cvar.wait_timeout(g, rem).unwrap_or_else(|e| e.into_inner());
             g = ng;
         }
         drop(g);
+        let _ = fs::remove_file(&qml_path);
 
         if keys.as_ref().is_none_or(|k| !k.has_key_state()) {
             Log::warn(
@@ -364,10 +372,13 @@ impl KWinPlatform {
                 }
             }
         }
+        let ev = {
+            let (lock, _) = &*self.shared;
+            let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
+            g.state.drain_events()
+        };
         self.flush_orders();
-        let (lock, _) = &*self.shared;
-        let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
-        g.state.drain_events()
+        ev
     }
 
     pub fn next_deadline(&self) -> Option<Instant> {

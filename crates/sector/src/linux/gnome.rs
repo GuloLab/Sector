@@ -463,9 +463,12 @@ impl GnomePlatform {
                 self.grab(id, hk);
             }
         }
+        let ev = {
+            let mut g = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
+            g.state.drain_events()
+        };
         self.flush_orders();
-        let mut g = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
-        g.state.drain_events()
+        ev
     }
 
     pub fn next_deadline(&self) -> Option<Instant> {
