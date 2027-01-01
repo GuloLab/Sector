@@ -13,53 +13,64 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: 10.0.x
-      # La solution contient l'application : elle est compilée avec les tests.
-      - run: dotnet build Sector.slnx -c Release
-      - run: dotnet test Sector.slnx -c Release --no-build -- RunConfiguration.TreatNoTestsAsError=true
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo build --release -p sector
+      - name: Compile Windows installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $fallback = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+            if (Test-Path $fallback) { $iscc = Get-Item $fallback }
+          }
+          if (-not $iscc) { throw 'ISCC.exe introuvable' }
+          & $iscc.FullName installer\sector.iss
+          Get-Item target\release\Sector.exe, target\installer\Sector-*-win-x64-setup.exe | Select-Object Name, Length
 
-  portable:
+  linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: 10.0.x
-      - run: dotnet test tests/Sector.Core.Tests -c Release -- RunConfiguration.TreatNoTestsAsError=true
-      - run: dotnet test tests/Sector.Engine.Tests -c Release -- RunConfiguration.TreatNoTestsAsError=true
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
 
   # L'application Linux réelle, dans un serveur X invisible.
   x11:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-      - run: dotnet publish src/Sector.Desktop -c Release -r linux-x64 --self-contained false -o out
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb dbus openbox xfwm4 python3-xlib x11-xserver-utils libice6 libsm6 libxi6 libxcursor1 libfontconfig1 fonts-dejavu-core
-      - run: /usr/bin/python3 scripts/x11-test.py out openbox
-      - run: /usr/bin/python3 scripts/x11-test.py out xfwm4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb dbus openbox xfwm4 python3-xlib x11-xserver-utils fonts-dejavu-core
+      - run: cargo build --release -p sector
+      - run: /usr/bin/python3 scripts/x11-test.py target/release openbox
+      - run: /usr/bin/python3 scripts/x11-test.py target/release xfwm4
+
   kwin:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-      - run: dotnet publish src/Sector.Desktop -c Release -r linux-x64 --self-contained false -o out
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends kwin-wayland kwin-style-breeze xwayland qt6-wayland libkscreen-bin konsole dbus python3-dbus python3-gi libice6 libsm6 libxi6 libxcursor1 libfontconfig1 fonts-dejavu-core
-      - run: /usr/bin/python3 scripts/kwin-test.py out
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends kwin-wayland kwin-style-breeze xwayland qt6-wayland libkscreen-bin konsole dbus python3-dbus python3-gi fonts-dejavu-core
+      - run: cargo build --release -p sector
+      - run: /usr/bin/python3 scripts/kwin-test.py target/release
 
   gnome:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-      - run: dotnet publish src/Sector.Desktop -c Release -r linux-x64 --self-contained false -o out
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gnome-shell gnome-text-editor xwayland dbus dbus-daemon python3-dbus libglib2.0-bin libice6 libsm6 libxi6 libxcursor1 libfontconfig1 fonts-dejavu-core
-      - run: /usr/bin/python3 scripts/gnome-test.py out
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gnome-shell gnome-text-editor xwayland dbus dbus-daemon python3-dbus libglib2.0-bin fonts-dejavu-core
+      - run: cargo build --release -p sector
+      - run: /usr/bin/python3 scripts/gnome-test.py target/release

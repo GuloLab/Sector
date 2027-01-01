@@ -25,8 +25,7 @@ follows the Windows display language; you can change it in *Options*.
 
 ## Try it in one minute
 
-1. [Download the zip](https://github.com/GuloLab/Sector/releases/latest), unzip it anywhere, then run
-   `Sector.exe`.
+1. [Download the Windows installer](https://github.com/GuloLab/Sector/releases/latest) (`Sector-*-win-x64-setup.exe`, ~3.2 MiB) or the portable zip, then launch `Sector.exe` (standalone native binary, ~4.4 MiB, no .NET runtime required).
 2. The Sector window opens, and an icon appears near the clock (under the ^ arrow if it is hidden). Each screen is
    now split into **4 zones**. Closing the window does not stop Sector.
 3. Drag a window while holding `Shift`: the zones appear. Drop it on a zone: the window moves there.
@@ -104,27 +103,25 @@ You can change them in the Sector window, *Shortcuts* page.
 
 ## Building from source
 
-Requirements: Windows 11 x64 and the .NET 10 SDK. Double-click `build.bat`: it tests, publishes
-`publish\Sector.exe` (self-contained executable), then starts it. `scripts\build.ps1` does the same without
-restarting it.
+Requirements: Windows 11 x64, Rust stable (`cargo`), and optionally Inno Setup 6 for the installer. Run `.\scripts\build.ps1 -Installer`: it runs `clippy`, unit tests, builds `publish\Sector.exe` (standalone native binary with static CRT), and compiles `target\installer\Sector-2.0.0-win-x64-setup.exe`.
 
 ```
-src/Sector.Core          pure logic (zones, layouts, configuration, translations), tested
-src/Sector.Engine        engine and commands, with no dependency on Windows
-src/Sector.App           Windows adapter, windows and user interface (WinForms)
-src/Sector.Desktop       Linux adapters (X11, KWin, GNOME Shell) and user interface (Avalonia)
-tests/                        unit tests for Core, Engine (simulated desktop) and wallpaper composition
-scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, startup-test.ps1, caption-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
+crates/sector-core       pure logic (zones, layouts, configuration, i18n, updates, wallpaper math)
+crates/sector-engine     engine, hotkeys, drag detector, wallpaper service, platform traits
+crates/sector            Windows daemon (windows-rs + ephemeral WRY/WebView2 UI) & Linux daemon (x11rb/zbus + ephemeral X11 UI)
+installer/sector.iss     Windows installer (Inno Setup 6)
+src/, tests/             legacy .NET 10 implementation (kept until sign-off)
+scripts/                 build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, startup-test.ps1, caption-test.ps1, installer-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
 
-On Linux, with the .NET 10 SDK:
+On Linux, with Rust stable:
 
 ```
-dotnet publish src/Sector.Desktop -c Release -r linux-x64 --self-contained -o publish/linux
-./publish/linux/Sector
+cargo build --release -p sector
+./target/release/Sector
 ```
 
-`python3 scripts/x11-test.py publish/linux openbox` tests that version in an invisible X server (packages `xvfb`, `dbus`,
+`python3 scripts/x11-test.py target/release openbox` tests that version in an invisible X server (packages `xvfb`, `dbus`,
 `openbox`, `python3-xlib` and `x11-xserver-utils`). `python3 scripts/kwin-test.py publish/linux` does the same in an invisible KDE
 Plasma 6 session, and `python3 scripts/gnome-test.py publish/linux` in an invisible GNOME Shell (packages listed at
 the top of each script).

@@ -23,8 +23,7 @@ la sienne.
 
 ## Essayer en une minute
 
-1. [Téléchargez le zip](https://github.com/GuloLab/Sector/releases/latest), décompressez-le où vous
-   voulez, puis lancez `Sector.exe`.
+1. [Téléchargez l'installeur Windows](https://github.com/GuloLab/Sector/releases/latest) (`Sector-*-win-x64-setup.exe`, ~3,2 Mio) ou le zip portable, puis lancez `Sector.exe` (binaire natif autonome, ~4,4 Mio, sans runtime .NET).
 2. La fenêtre Sector s'ouvre, et une icône apparaît près de l'horloge (dans la flèche ^ si elle est masquée).
    Chaque écran est maintenant découpé en **4 zones**. Fermer la fenêtre n'arrête pas Sector.
 3. Faites glisser une fenêtre en maintenant `Maj` : les zones s'affichent. Relâchez sur une zone : la fenêtre s'y
@@ -105,26 +104,25 @@ Ils se changent dans la fenêtre Sector, page *Raccourcis*.
 
 ## Construire depuis les sources
 
-Prérequis : Windows 11 x64 et le SDK .NET 10. Double-cliquez sur `build.bat` : il teste, publie
-`publish\Sector.exe` (exécutable autonome) puis le lance. `scripts\build.ps1` fait la même chose sans relancer.
+Prérequis : Windows 11 x64, Rust stable (`cargo`), et en option Inno Setup 6 pour l'installeur. Lancez `.\scripts\build.ps1 -Installer` : il exécute `clippy`, les tests unitaires, compile `publish\Sector.exe` (exécutable natif autonome avec CRT statique) et génère `target\installer\Sector-2.0.0-win-x64-setup.exe`.
 
 ```
-src/Sector.Core          logique pure (zones, dispositions, configuration), testée
-src/Sector.Engine        moteur et commandes, sans dépendance à Windows
-src/Sector.App           adaptateur Windows, fenêtres et interface (WinForms)
-src/Sector.Desktop       adaptateurs Linux (X11, KWin, GNOME Shell) et interface (Avalonia)
-tests/                        tests unitaires de Core, du moteur (bureau simulé) et de la composition des fonds
-scripts/                      build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, startup-test.ps1, caption-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
+crates/sector-core       logique pure (zones, dispositions, configuration, i18n, mises à jour, fond d'écran)
+crates/sector-engine     moteur, raccourcis, détection de glisser, service fond d'écran, traits plateforme
+crates/sector            démon Windows (windows-rs + UI éphémère WRY/WebView2) et démon Linux (x11rb/zbus + UI éphémère X11)
+installer/sector.iss     installeur Windows (Inno Setup 6)
+src/, tests/             implémentation .NET 10 historique (conservée jusqu'à validation)
+scripts/                 build.ps1, test-vm.ps1, test-linux.ps1, smoke-test.ps1, app-test.ps1, update-test.ps1, wallpaper-test.ps1, junction-test.ps1, startup-test.ps1, caption-test.ps1, installer-test.ps1, x11-test.py, kwin-test.py, gnome-test.py
 ```
 
-Sous Linux, avec le SDK .NET 10 :
+Sous Linux, avec Rust stable :
 
 ```
-dotnet publish src/Sector.Desktop -c Release -r linux-x64 --self-contained -o publish/linux
-./publish/linux/Sector
+cargo build --release -p sector
+./target/release/Sector
 ```
 
-`python3 scripts/x11-test.py publish/linux openbox` teste cette version dans un serveur X invisible (paquets `xvfb`, `dbus`,
+`python3 scripts/x11-test.py target/release openbox` teste cette version dans un serveur X invisible (paquets `xvfb`, `dbus`,
 `openbox`, `python3-xlib` et `x11-xserver-utils`). `python3 scripts/kwin-test.py publish/linux` fait de même dans une session
 KDE Plasma 6 invisible, et `python3 scripts/gnome-test.py publish/linux` dans un GNOME Shell invisible (paquets indiqués
 au début de chaque script).

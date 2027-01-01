@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sector</title>
+<style>
+:root {
+  --bg: #f4f6f8;
+  --nav: #eef1f5;
+  --card: #ffffff;
+  --text: #111827;
+  --muted: #5b6472;
+  --border: #d9e0e7;
+  --accent: #0f766e;
+  --accent-hi: #14b8a6;
+  --accent-soft: rgba(15,118,110,0.12);
+  --danger: #dc2626;
+  --warn: #d97706;
+  --radius: 10px;
+}
+[data-theme="dark"] {
+  --bg: #14171a;
+  --nav: #1b1f24;
+  --card: #21262c;
+  --text: #f3f4f6;
+  --muted: #9ca3af;
+  --border: #303741;
+  --accent: #14b8a6;
+  --accent-hi: #2dd4bf;
+  --accent-soft: rgba(20,184,166,0.16);
+  --danger: #f87171;
+  --warn: #fbbf24;
+}
+@media (forced-colors: active) {
+  .card, button, input, select { border: 1px solid CanvasText; }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  background: var(--bg); color: var(--text); font-size: 14px;
+  overflow: hidden;
+}
+.app { display: flex; height: 100vh; }
+nav.sidebar {
+  width: 260px; flex-shrink: 0; background: var(--nav);
+  border-inline-end: 1px solid var(--border);
+  display: flex; flex-direction: column; padding: 14px 10px; gap: 6px;
+}
+.brand {
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px 10px;
+  font-weight: 700; font-size: 16px;
+}
+.brand-dot {
+  width: 22px; height: 22px; border-radius: 6px;
+  background: linear-gradient(135deg, #0f766e, #14b8a6);
+  display: grid; place-items: center; color: #fff; font-size: 12px;
+}
+.search {
+  width: 100%; padding: 8px 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  font-size: 13px; margin-bottom: 6px;
+}
+.search-results {
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  max-height: 220px; overflow-y: auto; margin-bottom: 6px;
+}
+.search-results button {
+  width: 100%; text-align: start; padding: 8px 10px; border: 0; background: transparent;
+  color: var(--text); cursor: pointer; display: flex; justify-content: space-between; gap: 8px;
+}
+.search-results button:hover { background: var(--accent-soft); }
+.nav-item {
+  width: 100%; text-align: start; padding: 10px 12px; border-radius: 8px;
+  border: 0; background: transparent; color: var(--text); cursor: pointer;
+  display: flex; align-items: center; gap: 10px; font-size: 14px;
+}
+.nav-item:hover { background: rgba(127,127,127,0.10); }
+.nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav-sep { height: 1px; background: var(--border); margin: 6px 8px; }
+.nav-spacer { flex: 1; }
+main {
+  flex: 1; overflow-y: auto; padding: 26px 32px;
+}
+h1 { margin: 0 0 6px; font-size: 26px; font-weight: 700; }
+.subtitle { color: var(--muted); margin: 0 0 20px; }
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px 18px; margin-bottom: 14px;
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.row + .row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.muted { color: var(--muted); font-size: 12.5px; }
+.badge {
+  display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--accent-soft); color: var(--accent);
+}
+.badge.warn { background: rgba(217,119,6,0.15); color: var(--warn); }
+button.btn {
+  padding: 7px 14px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--card); color: var(--text); cursor: pointer; font-size: 13px;
+}
+button.btn:hover { background: rgba(127,127,127,0.12); }
+button.btn.primary {
+  background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
+}
+button.btn.primary:hover { filter: brightness(1.08); }
+button.btn.danger { color: var(--danger); border-color: var(--danger); }
+select, input[type="text"], input[type="number"], input[type="color"] {
+  padding: 6px 10px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font-size: 13px;
+}
+input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+.kbd {
+  display: inline-block; padding: 2px 8px; border-radius: 5px;
+  border: 1px solid var(--border); background: var(--bg); font-family: ui-monospace, monospace; font-size: 12px;
+}
+.preview-box {
+  position: relative; width: 100%; aspect-ratio: 16/9; max-height: 280px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--bg); overflow: hidden;
+  user-select: none;
+}
+.preview-zone {
+  position: absolute; border: 2px solid var(--accent); background: var(--accent-soft);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; font-weight: 700; color: var(--accent); gap: 6px;
+}
+.preview-zone.selected { background: rgba(20,184,166,0.28); border-color: var(--accent-hi); }
+.mini-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.mini-actions button { padding: 2px 6px; font-size: 11px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: start; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.toast {
+  position: fixed; bottom: 18px; inset-inline-end: 22px; background: var(--text); color: var(--bg);
+  padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none;
+  transition: opacity .2s;
+}
+.toast.show { opacity: .95; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar" aria-label="Navigation">
+    <div class="brand">
+      <div class="brand-dot" aria-hidden="true">⊞</div>
+      <span>Sector</span>
+      <span id="status-pill" class="badge" style="margin-inline-start:auto;font-size:11px">Actif</span>
+    </div>
+    <input id="search" class="search" type="search" placeholder="Rechercher un réglage…" aria-label="Rechercher un réglage">
+    <div id="search-results" class="search-results" hidden></div>
+    <div id="nav-list"></div>
+    <div class="nav-spacer"></div>
+    <div id="nav-options"></div>
+  </nav>
+  <main id="content" tabindex="-1"></main>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+let STATE = __INITIAL_STATE__;
+let SELECTED_ZONE = 0;
+let DRAFT = null; // { monitorId, layoutId, name, zones: [{l,t,r,b}] }
+let CAPTURING_ACTION = null;
+
+const send = (cmd, payload = {}) => {
+  if (window.ipc && window.ipc.postMessage) {
+    window.ipc.postMessage(JSON.stringify({ cmd, ...payload }));
+  }
+};
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function normalize(s) {
+  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function applyShell() {
+  document.documentElement.dataset.theme = STATE.dark ? 'dark' : 'light';
+  document.documentElement.dir = STATE.rtl ? 'rtl' : 'ltr';
+  document.documentElement.lang = STATE.config.language || 'fr';
+  const pill = document.getElementById('status-pill');
+  pill.textContent = STATE.paused ? 'En pause' : 'Actif';
+  pill.className = 'badge' + (STATE.paused ? ' warn' : '');
+  const s = document.getElementById('search');
+  s.placeholder = STATE.labels.searchPlaceholder || 'Rechercher un réglage…';
+}
+
+function renderNav() {
+  const nav = document.getElementById('nav-list');
+  const opt = document.getElementById('nav-options');
+  nav.innerHTML = ''; opt.innerHTML = '';
+  for (const item of STATE.pages) {
+    const btn = document.createElement('button');
+    btn.className = 'nav-item' + (STATE.page === item.key ? ' active' : '');
+    btn.setAttribute('aria-current', STATE.page === item.key ? 'page' : 'false');
+    btn.innerHTML = `<span aria-hidden="true">${item.icon}</span><span>${escapeHtml(item.title)}</span>`;
+    btn.onclick = () => send('navigate', { page: item.key });
+    if (item.key === 'options') {
+      const sep = document.createElement('div');
+      sep.className = 'nav-sep';
+      opt.appendChild(sep);
+      opt.appendChild(btn);
+    } else {
+      nav.appendChild(btn);
+    }
+  }
+}
+
+function renderSearch() {
+  const q = normalize(document.getElementById('search').value.trim());
+  const box = document.getElementById('search-results');
+  if (!q) { box.hidden = true; box.innerHTML = ''; return; }
+  const hits = (STATE.searchEntries || []).filter(e =>
+    normalize(e.label).includes(q) || normalize(e.keywords || '').includes(q)
+  ).slice(0, 12);
+  if (!hits.length) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = hits.map(h =>
+    `<button type="button" data-page="${escapeHtml(h.page)}"><span>${escapeHtml(h.label)}</span><span class="muted">${escapeHtml(h.pageTitle)}</span></button>`
+  ).join('');
+  box.querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      document.getElementById('search').value = '';
+      box.hidden = true;
+      send('navigate', { page: b.dataset.page });
+    };
+  });
+}
+
+function renderHome() {
+  const c = STATE.config;
+  const activeCount = STATE.monitors.filter(m => !m.suspended && m.layoutId !== 'full').length;
+  return `
+    <h1>${escapeHtml(STATE.labels.homeTitle || 'Accueil')}</h1>
+    <p class="subtitle">Sector ${escapeHtml(STATE.version)} · ${activeCount} écran(s) géré(s)</p>
+    <div class="card">
+      <div class="row">
+        <div>
+          <strong>${STATE.paused ? 'Moteur en pause' : 'Moteur actif'}</strong>
+          <div class="muted">${STATE.elevated ? 'Exécuté en administrateur' : 'Exécuté en utilisateur standard'}</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="send('showZones')">Afficher les zones</button>
+          <button class="btn primary" onclick="send('setPaused', { paused: ${!STATE.paused} })">${STATE.paused ? 'Reprendre' : 'Mettre en pause'}</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid-2">
+      ${STATE.monitors.map(m => `
+        <div class="card">
+          <strong>${escapeHtml(m.label)}</strong>
+          <div class="muted" style="margin:4px 0 10px">Disposition : ${escapeHtml(m.layoutName)} · ${m.zones.length} zone(s)</div>
+          <div class="preview-box" style="max-height:140px">
+            ${m.zones.map((z, i) => `<div class="preview-zone" style="left:${z.l*100}%;top:${z.t*100}%;width:${(z.r-z.l)*100}%;height:${(z.b-z.t)*100}%">${i+1}</div>`).join('')}
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="btn" onclick="send('flashMonitor', { monitorId: '${escapeHtml(m.id)}' })">Montrer</button>
+            <button class="btn" onclick="openEditor('${escapeHtml(m.id)}', '${escapeHtml(m.layoutId)}')">Modifier</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="card">
+      <div class="row">
+        <div><strong>Marge entre zones</strong><div class="muted">Espace actuel : ${c.gap} px</div></div>
+        <div><strong>Bouton Agrandir</strong><div class="muted">${escapeHtml(c.maximizeMode)}</div></div>
+        <div><strong>Fonds d'écran</strong><div class="muted">${c.wallpaper.enabled ? 'Activés' : 'Désactivés'}</div></div>
+      </div>
+    </div>
+  `;
+}
+
+function openEditor(monitorId, layoutId) {
+  const m = STATE.monitors.find(x => x.id === monitorId) || STATE.monitors[0];
+  if (!m) return;
+  const srcLayout = STATE.layouts.find(l => l.id === layoutId) || STATE.layouts.find(l => l.id === m.layoutId);
+  const zones = srcLayout ? srcLayout.zones.map(z => ({ l: z.l, t: z.t, r: z.r, b: z.b })) : [{ l: 0, t: 0, r: 1, b: 1 }];
+  DRAFT = {
+    monitorId: m.id,
+    layoutId: (srcLayout && !srcLayout.builtIn) ? srcLayout.id : '',
+    name: (srcLayout && !srcLayout.builtIn) ? srcLayout.name : ((srcLayout?.name || 'Disposition') + ' (copie)'),
+    zones
+  };
+  SELECTED_ZONE = 0;
+  send('navigate', { page: 'screens' });
+  render();
+}
+
+function splitDraft(vertical) {
+  if (!DRAFT || !DRAFT.zones[SELECTED_ZONE]) return;
+  const z = DRAFT.zones[SELECTED_ZONE];
+  if (vertical) {
+    const mid = Math.round(((z.l + z.r) / 2) * 100) / 100;
+    if (mid - z.l < 0.08 || z.r - mid < 0.08) return;
+    DRAFT.zones.splice(SELECTED_ZONE, 1, { l: z.l, t: z.t, r: mid, b: z.b }, { l: mid, t: z.t, r: z.r, b: z.b });
+  } else {
+    const mid = Math.round(((z.t + z.b) / 2) * 100) / 100;
+    if (mid - z.t < 0.08 || z.b - mid < 0.08) return;
+    DRAFT.zones.splice(SELECTED_ZONE, 1, { l: z.l, t: z.t, r: z.r, b: mid }, { l: z.l, t: mid, r: z.r, b: z.b });
+  }
+  render();
+}
+
+function deleteDraftZone() {
+  if (!DRAFT || DRAFT.zones.length <= 1) return;
+  DRAFT.zones.splice(SELECTED_ZONE, 1);
+  SELECTED_ZONE = Math.max(0, SELECTED_ZONE - 1);
+  render();
+}
+
+function saveDraft() {
+  if (!DRAFT) return;
+  send('saveLayout', {
+    monitorId: DRAFT.monitorId,
+    layoutId: DRAFT.layoutId,
+    name: DRAFT.name,
+    zones: DRAFT.zones
+  });
+  DRAFT = null;
+  toast('Disposition enregistrée');
+}
+
+function renderScreens() {
+  const editorHtml = DRAFT ? `
+    <div class="card" style="border-color:var(--accent)">
+      <div class="row" style="margin-bottom:10px">
+        <strong>Éditeur visuel de disposition</strong>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="text" value="${escapeHtml(DRAFT.name)}" oninput="DRAFT.name=this.value" aria-label="Nom de la disposition">
+          <button class="btn" onclick="splitDraft(true)">Couper |</button>
+          <button class="btn" onclick="splitDraft(false)">Couper —</button>
+          <button class="btn danger" onclick="deleteDraftZone()">Supprimer zone</button>
+          <button class="btn primary" onclick="saveDraft()">Enregistrer</button>
+          <button class="btn" onclick="DRAFT=null;render()">Fermer</button>
+        </div>
+      </div>
+      <div class="preview-box">
+        ${DRAFT.zones.map((z, i) => `
+          <div class="preview-zone ${i === SELECTED_ZONE ? 'selected' : ''}"
+               style="left:${z.l*100}%;top:${z.t*100}%;width:${(z.r-z.l)*100}%;height:${(z.b-z.t)*100}%"
+               onclick="SELECTED_ZONE=${i};render()">
+            <span>Zone ${i+1}</span>
+            <span class="muted">${Math.round((z.r-z.l)*100)}% × ${Math.round((z.b-z.t)*100)}%</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  return `
+    <h1>Écrans et dispositions</h1>
+    <p class="subtitle">Choisissez la disposition de chaque écran ou créez la vôtre.</p>
+    ${editorHtml}
+    ${STATE.monitors.map(m => `
+      <div class="card">
+        <div class="row">
+          <div>
+            <strong>${escapeHtml(m.label)}</strong>
+            <div class="muted">Identifiant : ${escapeHtml(m.id)} · ${m.dpi} ppp</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select aria-label="Disposition" onchange="send('setLayout', { monitorId: '${escapeHtml(m.id)}', layoutId: this.value })">
+              ${STATE.layouts.map(l => `<option value="${escapeHtml(l.id)}" ${l.id === m.layoutId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('')}
+            </select>
+            <button class="btn" onclick="send('toggleZones', { monitorId: '${escapeHtml(m.id)}' })">${m.suspended ? 'Réactiver zones' : 'Suspendre'}</button>
+            <button class="btn" onclick="send('flashMonitor', { monitorId: '${escapeHtml(m.id)}' })">Montrer</button>
+            <button class="btn primary" onclick="openEditor('${escapeHtml(m.id)}', '${escapeHtml(m.layoutId)}')">Éditer…</button>
+          </div>
+        </div>
+      </div>
+    `).join('')}
+    <div class="card">
+      <strong>Dispositions personnalisées</strong>
+      <div style="margin-top:8px">
+        ${STATE.layouts.filter(l => !l.builtIn).map(l => `
+          <div class="row">
+            <span>${escapeHtml(l.name)} <span class="muted">(${l.zones.length} zones)</span></span>
+            <div style="display:flex;gap:6px">
+              <button class="btn" onclick="openEditor('${escapeHtml(STATE.monitors[0]?.id || '')}', '${escapeHtml(l.id)}')">Modifier</button>
+              <button class="btn danger" onclick="send('deleteLayout', { layoutId: '${escapeHtml(l.id)}' })">Supprimer</button>
+            </div>
+          </div>
+        `).join('') || '<div class="muted">Aucune disposition personnalisée pour le moment.</div>'}
+      </div>
+    </div>
+  `;
+}
+
+function renderHotkeys() {
+  return `
+    <h1>Raccourcis clavier</h1>
+    <p class="subtitle">Cliquez sur un raccourci puis appuyez sur la nouvelle combinaison.</p>
+    <div class="card">
+      <table>
+        <thead><tr><th>Action</th><th>Raccourci</th><th>État</th><th></th></tr></thead>
+        <tbody>
+          ${STATE.hotkeys.map(h => `
+            <tr>
+              <td>${escapeHtml(h.label)}</td>
+              <td><span class="kbd">${CAPTURING_ACTION === h.action ? 'Appuyez…' : escapeHtml(h.display || 'Aucun')}</span></td>
+              <td>${h.problem ? `<span class="badge warn">${escapeHtml(h.problem)}</span>` : '<span class="muted">OK</span>'}</td>
+              <td style="text-align:end">
+                <button class="btn" onclick="CAPTURING_ACTION='${escapeHtml(h.action)}';render()">Modifier</button>
+                <button class="btn" onclick="send('setHotkey', { action: '${escapeHtml(h.action)}', value: '' })">Effacer</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div style="margin-top:12px">
+        <button class="btn" onclick="send('resetHotkeys')">Réinitialiser tous les raccourcis</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderRules() {
+  return `
+    <h1>Règles par application</h1>
+    <p class="subtitle">Placez automatiquement certaines applications ou ignorez-les.</p>
+    <div class="card">
+      <div class="row">
+        <input id="rule-proc" type="text" placeholder="Ex. code.exe">
+        <select id="rule-action">
+          <option value="Zone">Placer dans une zone</option>
+          <option value="Ignore">Ignorer</option>
+        </select>
+        <input id="rule-zone" type="number" min="1" max="16" value="1" style="width:72px">
+        <button class="btn primary" onclick="send('addRule', { process: document.getElementById('rule-proc').value, action: document.getElementById('rule-action').value, zone: Number(document.getElementById('rule-zone').value) - 1 })">Ajouter</button>
+      </div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Application / Filtre</th><th>Action</th><th></th></tr></thead>
+        <tbody>
+          ${STATE.rules.map((r, i) => `
+            <tr>
+              <td>${escapeHtml(r.label)}</td>
+              <td>${escapeHtml(r.actionText)}</td>
+              <td style="text-align:end"><button class="btn danger" onclick="send('deleteRule', { index: ${i} })">Supprimer</button></td>
+            </tr>
+          `).join('') || '<tr><td colspan="3" class="muted">Aucune règle définie.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderWorkspaces() {
+  return `
+    <h1>Espaces de travail</h1>
+    <p class="subtitle">Enregistrez et restaurez la disposition complète de vos fenêtres ouvertes.</p>
+    <div class="card">
+      <div class="row">
+        <input id="ws-name" type="text" placeholder="Nom (ex. Dev)">
+        <input id="ws-hk" type="text" placeholder="Raccourci optionnel">
+        <button class="btn primary" onclick="send('saveSnapshot', { name: document.getElementById('ws-name').value || 'Espace', hotkey: document.getElementById('ws-hk').value })">Enregistrer l'espace actuel</button>
+      </div>
+    </div>
+    <div class="card">
+      ${STATE.snapshots.map((s, i) => `
+        <div class="row">
+          <div>
+            <strong>${escapeHtml(s.name)}</strong>
+            <div class="muted">${s.count} fenêtre(s) ${s.hotkey ? '· ' + escapeHtml(s.hotkey) : ''}</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn primary" onclick="send('restoreSnapshot', { index: ${i} })">Restaurer</button>
+            <button class="btn" onclick="send('replaceSnapshot', { index: ${i} })">Remplacer</button>
+            <button class="btn danger" onclick="send('deleteSnapshot', { index: ${i} })">Supprimer</button>
+          </div>
+        </div>
+      `).join('') || '<div class="muted">Aucun espace enregistré.</div>'}
+    </div>
+  `;
+}
+
+function renderWallpaper() {
+  const wp = STATE.config.wallpaper;
+  const prof = wp.profiles.find(p => p.name === wp.activeProfile) || wp.profiles[0] || { name: 'Par défaut', surfaces: [] };
+  const surf = (prof.surfaces && prof.surfaces[0]) || { source: 'Image', fit: 'Fill', files: [], perZone: false, adjust: { darken: 0, blur: 0 }, colors: { from: '#1e293b', to: '#0f766e', angle: 135 } };
+  return `
+    <h1>Fonds d'écran</h1>
+    <p class="subtitle">Composez des fonds d'écran par écran ou par zone, avec diaporama ou couleur unie.</p>
+    <div class="card">
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:10px">
+          <input type="checkbox" ${wp.enabled ? 'checked' : ''} onchange="send('setWallpaperEnabled', { enabled: this.checked })">
+          <strong>Activer la gestion des fonds d'écran</strong>
+        </label>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="send('wallpaperStep', { delta: -1 })">Précédent</button>
+          <button class="btn" onclick="send('wallpaperStep', { delta: 1 })">Suivant</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div><strong>Source</strong></div>
+        <select onchange="send('setWallpaperSource', { source: this.value })">
+          ${['Image','Folder','Color','Gradient','Nasa','Bing','Wikimedia'].map(s => `<option value="${s}" ${surf.source === s ? 'selected' : ''}>${s}</option>`).join('')}
+        </select>
+      </div>
+      <div class="row">
+        <div><strong>Ajustement</strong></div>
+        <select onchange="send('setWallpaperFit', { fit: this.value })">
+          ${['Fill','Fit','Stretch','Center','Tile','Span'].map(f => `<option value="${f}" ${surf.fit === f ? 'selected' : ''}>${f}</option>`).join('')}
+        </select>
+      </div>
+      <div class="row">
+        <div><strong>Image</strong><div class="muted">${escapeHtml((surf.files || [])[0] || 'Aucune image choisie')}</div></div>
+        <button class="btn" onclick="send('pickWallpaperFile')">Choisir une image…</button>
+      </div>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:10px">
+          <input type="checkbox" ${surf.perZone ? 'checked' : ''} onchange="send('setWallpaperPerZone', { enabled: this.checked })">
+          <span>Une image par zone</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px">
+          <span>Assombrir</span>
+          <input type="range" min="0" max="80" value="${surf.adjust?.darken || 0}" onchange="send('setWallpaperDarken', { value: Number(this.value) })">
+        </label>
+      </div>
+    </div>
+  `;
+}
+
+function renderOptions() {
+  const c = STATE.config;
+  return `
+    <h1>Options</h1>
+    <p class="subtitle">Comportement global, démarrage, langue et mises à jour.</p>
+    <div class="card">
+      <div class="row">
+        <div><strong>Bouton Agrandir</strong></div>
+        <select onchange="send('setMaximizeMode', { mode: this.value })">
+          ${STATE.maximizeModes.map(m => `<option value="${escapeHtml(m.value)}" ${c.maximizeMode === m.value ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:10px">
+          <input type="checkbox" ${c.fullscreenInZone ? 'checked' : ''} onchange="send('setFullscreenInZone', { enabled: this.checked })">
+          <span>Plein écran (F11, vidéo) dans la zone</span>
+        </label>
+      </div>
+      <div class="row">
+        <div><strong>Marge entre zones</strong></div>
+        <select onchange="send('setGap', { gap: Number(this.value) })">
+          ${[0,4,8,12,16,24].map(g => `<option value="${g}" ${c.gap === g ? 'selected' : ''}>${g} px</option>`).join('')}
+        </select>
+      </div>
+      <div class="row">
+        <div><strong>Langue</strong></div>
+        <select onchange="send('setLanguage', { language: this.value })">
+          ${STATE.languages.map(l => `<option value="${escapeHtml(l.code)}" ${c.language === l.code ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:10px">
+          <input type="checkbox" ${STATE.autoStart ? 'checked' : ''} onchange="send('setAutoStart', { enabled: this.checked })">
+          <span>Démarrer avec Windows</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:10px">
+          <input type="checkbox" ${c.startMinimized ? 'checked' : ''} onchange="send('setStartMinimized', { enabled: this.checked })">
+          <span>Démarrer réduit</span>
+        </label>
+      </div>
+      <div class="row">
+        <div><strong>Configuration et journaux</strong></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" onclick="send('openConfig')">Ouvrir config.json</button>
+          <button class="btn" onclick="send('reloadConfig')">Recharger</button>
+          <button class="btn" onclick="send('openLogs')">Journaux</button>
+          <button class="btn" onclick="send('toggleAdminTask')">${STATE.elevated ? 'Tâche admin active' : 'Mode administrateur…'}</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div>
+          <strong>Mises à jour & À propos</strong>
+          <div class="muted">Sector ${escapeHtml(STATE.version)} · Licence GPL-3.0-only</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="send('checkUpdates')">Vérifier les mises à jour</button>
+          <button class="btn danger" onclick="send('exit')">Quitter Sector</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function render() {
+  applyShell();
+  renderNav();
+  const main = document.getElementById('content');
+  switch (STATE.page) {
+    case 'screens': main.innerHTML = renderScreens(); break;
+    case 'hotkeys': main.innerHTML = renderHotkeys(); break;
+    case 'rules': main.innerHTML = renderRules(); break;
+    case 'workspaces': main.innerHTML = renderWorkspaces(); break;
+    case 'wallpaper': main.innerHTML = renderWallpaper(); break;
+    case 'options': main.innerHTML = renderOptions(); break;
+    default: main.innerHTML = renderHome(); break;
+  }
+}
+
+window.__sectorState = (next) => {
+  STATE = next;
+  render();
+};
+
+document.getElementById('search').addEventListener('input', renderSearch);
+document.addEventListener('keydown', (e) => {
+  if (CAPTURING_ACTION) {
+    if (e.key === 'Escape') { CAPTURING_ACTION = null; render(); return; }
+    if (['Control','Alt','Shift','Meta'].includes(e.key)) return;
+    e.preventDefault();
+    const parts = [];
+    if (e.ctrlKey) parts.push('Ctrl');
+    if (e.altKey) parts.push('Alt');
+    if (e.shiftKey) parts.push('Shift');
+    if (e.metaKey) parts.push('Win');
+    parts.push(e.key.length === 1 ? e.key.toUpperCase() : e.key);
+    send('setHotkey', { action: CAPTURING_ACTION, value: parts.join('+') });
+    CAPTURING_ACTION = null;
+    render();
+    return;
+  }
+  if (e.ctrlKey && e.key.toLowerCase() === 'f') {
+    e.preventDefault();
+    document.getElementById('search').focus();
+  } else if (e.ctrlKey && /^[1-7]$/.test(e.key)) {
+    const idx = Number(e.key) - 1;
+    if (STATE.pages[idx]) {
+      e.preventDefault();
+      send('navigate', { page: STATE.pages[idx].key });
+    }
+  }
+});
+
+render();
+</script>
+</body>
+</html>

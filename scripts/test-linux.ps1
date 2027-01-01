@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Lance les tests Linux de l'intégration continue sur ce PC, dans WSL : X11 (openbox, xfwm4), KDE Plasma 6 et GNOME.
 .DESCRIPTION
@@ -17,6 +17,7 @@
 param(
     [ValidateSet('x11-openbox', 'x11-xfwm4', 'kwin', 'gnome', 'gnome51')]
     [string[]]$Only = @('x11-openbox', 'x11-xfwm4', 'kwin', 'gnome', 'gnome51'),
+    [string]$Exe,
     [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) ('sector-linux-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)))
 )
 $ErrorActionPreference = 'Stop'
@@ -25,9 +26,16 @@ $env:WSL_UTF8 = '1'
 if ((wsl.exe -l -q) -notcontains 'SplitScreen-L1') { throw 'Distribution WSL « SplitScreen-L1 » absente (voir Get-Help).' }
 $null = New-Item -ItemType Directory -Force $Out
 $Out = (Resolve-Path $Out).ProviderPath
-# Autonome : les Ubuntu de test n'ont pas .NET.
-dotnet publish (Join-Path $root 'src/Sector.Desktop') -c Release -r linux-x64 --self-contained true -o (Join-Path $Out 'app') --nologo -v q
-if ($LASTEXITCODE -ne 0) { throw 'Publication Linux en échec' }
+$appDir = New-Item -ItemType Directory -Force (Join-Path $Out 'app')
+if ($Exe) {
+    Copy-Item $Exe (Join-Path $appDir 'Sector') -Force
+} else {
+    $env:CARGO_TARGET_DIR = '/tmp/sector-linux-target'
+    wsl.exe -d SplitScreen-L1 -- env CARGO_TARGET_DIR=/tmp/sector-linux-target cargo build --release -p sector --manifest-path ((wsl.exe -d SplitScreen-L1 -- wslpath $root.Replace('\', '/')) + '/Cargo.toml')
+    if ($LASTEXITCODE -ne 0) { throw 'Compilation Linux Rust en échec' }
+    wsl.exe -d SplitScreen-L1 -- cp /tmp/sector-linux-target/release/Sector ((wsl.exe -d SplitScreen-L1 -- wslpath $appDir.FullName.Replace('\', '/')) + '/Sector')
+    if ($LASTEXITCODE -ne 0) { throw 'Copie du binaire Linux en échec' }
+}
 
 # Lancé par « unshare -m » : les montages disparaissent avec lui, même interrompu.
 $bash = @'

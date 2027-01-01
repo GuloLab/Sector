@@ -1,6 +1,18 @@
 # Architecture — Sector
 
-## Modules
+## Modules Rust (2.0.0 — architecture S2)
+
+| Crate / Dossier | Rôle | Dépendances clés |
+|---|---|---|
+| `crates/sector-core` | Cœur pur : géométrie, dispositions, calcul des zones, voisinage, état de fenêtre, raccourcis, configuration JSON/JSONC + migration `SplitScreen`, 9 langues `i18n` embarquées, logique fond d'écran & mise à jour. | `serde`, `serde_json`, `sha2`, `ureq` (`native-tls` Win / `rustls` non-Win), `zip` |
+| `crates/sector-engine` | Moteur (`ZoneEngine`), `HotkeyManager`, `DragDetector`, `WallpaperService`, `AppCommands`, journal, traits `Platform` et `AppHost`. | `sector-core`, `chrono` |
+| `crates/sector` (Windows) | Démon natif Win32 (`windows-rs 0.62`, CRT statique `+crt-static`), `CaptionButton`, `Overlays`, `Tray`, `Wallpaper` SIMD (`fast_image_resize` + `rayon`), `Updater`, `ProcessRedirectionTrustPolicy` et UI éphémère `wry 0.58` (WebView2, données dans `%LOCALAPPDATA%\Sector\WebView2`). | `sector-core`, `sector-engine`, `windows`, `wry`, `fast_image_resize`, `image`, `rayon` |
+| `crates/sector` (Linux) | Démon natif X11 (`x11rb`: RandR, EDID, XInput2, XShape, `XGrabKey`), KWin Wayland (`zbus` + `sector.qml`), GNOME Wayland (`zbus` + `extension.js`), instance unique (`flock` + socket Unix), boucle `poll()` zéro réveil au repos et fenêtre UI enfant éphémère (`--ui-window`). | `sector-core`, `sector-engine`, `x11rb`, `zbus`, `libc` |
+| `installer/sector.iss` | Installeur Windows Inno Setup 6 (`Sector-<ver>-win-x64-setup.exe`), 8 langues, arrêt propre `--exit` avant mise à niveau/désinstallation. | Inno Setup 6 |
+
+> Les projets `.NET 10` d'origine (`src/`, `tests/`, `Sector.slnx`) sont conservés à titre de référence jusqu'à validation finale.
+
+## Modules .NET (référence historique 1.8.1)
 
 | Projet | Rôle | Dépendances |
 |---|---|---|

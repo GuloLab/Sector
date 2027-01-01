@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Lance les tests sur bureau réel dans le Bac à sable Windows (VM jetable), sans rien afficher ni gêner l'utilisateur.
 .DESCRIPTION
@@ -18,16 +18,20 @@
 #>
 param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\publish\Sector.exe'),
+    [string]$Setup,
     [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) ('sector-vm-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))),
-    [string]$Only,
+    [string[]]$Only,
     [int]$TimeoutSec = 540,
     [switch]$Hidden # interne : le script se relance lui-même sur le bureau caché
 )
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $Out 'vm.log'
 # caption-test avant les tests qui laissent des notifications : elles prennent le premier plan.
-$tests = 'smoke-test', 'app-test', 'caption-test', 'update-test', 'wallpaper-test', 'junction-test', 'startup-test' | Where-Object { -not $Only -or $_ -eq $Only }
-if (-not $tests) { throw "Test inconnu : $Only" }
+$allTests = @('smoke-test', 'app-test', 'caption-test', 'update-test', 'wallpaper-test', 'junction-test', 'startup-test')
+if ($Setup) { $allTests += 'installer-test' }
+$Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$tests = $allTests | Where-Object { -not $Only -or $Only -contains $_ }
+if (-not $tests) { throw "Test inconnu : $($Only -join ', ')" }
 
 if ($Hidden) {
     # Tout passe par ce seul processus : si le serveur du bac à sable perd ses clients, il abandonne la VM sans l'arrêter.
@@ -41,8 +45,28 @@ if ($Hidden) {
         if (-not $id) { throw 'VM non démarrée' }
         $id | Set-Content (Join-Path $Out 'vm.id')
         # Sans redirection : « connect » ouvre la session et ne rendrait la main qu'à sa fermeture.
-        Start-Process $wsb -ArgumentList "connect --id $id"
-        foreach ($i in 1..30) { [void](Invoke-Wsb exec --id $id -r ExistingLogin -c 'cmd.exe /c exit 0'); if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 1 }
+        foreach ($i in 1..25) {
+            [void](Invoke-Wsb exec --id $id -r System -c 'cmd.exe /c sc query TermService | findstr RUNNING')
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 1
+        }
+        $conn = Start-Process $wsb -ArgumentList "connect --id $id" -PassThru
+        $ready = $false
+        foreach ($i in 1..80) {
+            [void](Invoke-Wsb exec --id $id -r ExistingLogin -c 'cmd.exe /c exit 0')
+            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            if ($i -eq 20 -or $i -eq 40 -or $i -eq 60) {
+                $procs = (Get-Process 'WindowsSandboxRemoteSession' -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id)" }) -join ','
+                $exitStr = if ($conn.HasExited) { "exited($($conn.ExitCode))" } else { 'running' }
+                Write-Log "diag iter=$i conn=$exitStr remoteSession=[$procs]"
+                [void](Invoke-Wsb exec --id $id -r System -c 'quser')
+                Get-Process 'WindowsSandboxRemoteSession' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Seconds 2
+                $conn = Start-Process $wsb -ArgumentList "connect --id $id" -PassThru
+            }
+            Start-Sleep -Seconds 1
+        }
+        if (-not $ready) { throw 'Session ExistingLogin indisponible dans la VM' }
         Start-Sleep -Seconds 5 # laisser le bureau de la VM finir de s'ouvrir
         # Dans la VM jetable seulement, par « wsb exec » : Smart App Control y bloque Sector.exe, qui n'est pas signé.
         [void](Invoke-Wsb exec --id $id -r System -c 'cmd.exe /c reg add HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy /v VerifiedAndReputablePolicyState /t REG_DWORD /d 0 /f && CiTool.exe --refresh --json > C:\out\sac.txt 2>&1')
@@ -51,7 +75,10 @@ if ($Hidden) {
         }
     }
     catch { Write-Log "ERREUR $_" }
-    finally { if ($id) { [void](Invoke-Wsb stop --id $id) } }
+    finally {
+        if ($id) { [void](Invoke-Wsb stop --id $id) }
+        Get-Process 'WindowsSandboxRemoteSession' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    }
     exit
 }
 
@@ -92,6 +119,13 @@ $guest = @{
     'startup-test' = '& C:\scripts\startup-test.ps1 -Exe C:\app\Sector.exe'
     'caption-test' = '& C:\scripts\caption-test.ps1 -Exe C:\app\Sector.exe'
 }
+$setupMap = ''
+if ($Setup) {
+    if (-not (Test-Path $Setup)) { throw "Installeur introuvable : $Setup" }
+    $Setup = (Resolve-Path $Setup).Path
+    $setupName = Split-Path $Setup -Leaf
+    $guest['installer-test'] = "& C:\scripts\installer-test.ps1 -Setup C:\setup\$setupName"
+}
 foreach ($t in $guest.Keys) {
     # Écrit au fil de l'eau : un script interrompu laisse ce qu'il a déjà dit, et son erreur.
     "try { $($guest[$t]) *>&1 | Out-File C:\out\$t.txt -Encoding UTF8 -Width 260 } catch { `$_ | Out-File C:\out\$t.txt -Encoding UTF8 -Append; `$LASTEXITCODE = 1 }`r`n`$LASTEXITCODE | Set-Content C:\out\$t.code" |
@@ -100,6 +134,7 @@ foreach ($t in $guest.Keys) {
 function Get-Folder([string]$path, [string]$guestPath, [string]$readOnly) {
     "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape($path))</HostFolder><SandboxFolder>$guestPath</SandboxFolder><ReadOnly>$readOnly</ReadOnly></MappedFolder>"
 }
+if ($Setup) { $setupMap = Get-Folder (Split-Path $Setup) 'C:\setup' 'true' }
 @"
 <Configuration>
 <VGpu>Disable</VGpu>
@@ -109,13 +144,16 @@ function Get-Folder([string]$path, [string]$guestPath, [string]$readOnly) {
 <MappedFolders>
 $(Get-Folder (Split-Path $Exe) 'C:\app' 'true')
 $(Get-Folder $PSScriptRoot 'C:\scripts' 'true')
+$setupMap
 $(Get-Folder $Out 'C:\out' 'false')
 </MappedFolders>
 </Configuration>
 "@ | Set-Content (Join-Path $Out 'config.xml') -Encoding UTF8
 
 $sw = [Diagnostics.Stopwatch]::StartNew()
-$runner = Get-Process -Id ([HiddenDesktop]::Start('SectorTests', "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Hidden -Out `"$Out`"$(if ($Only) { " -Only $Only" })"))
+$onlyArg = if ($Only) { " -Only " + ($Only -join ',') } else { '' }
+$setupArg = if ($Setup) { " -Setup `"$Setup`"" } else { '' }
+$runner = Get-Process -Id ([HiddenDesktop]::Start('SectorTests', "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Hidden -Out `"$Out`"$setupArg$onlyArg"))
 if (-not $runner.WaitForExit($TimeoutSec * 1000)) {
     Write-Warning "Interrompu après $TimeoutSec s"
     # Arrêter la VM de ce test, et elle seule.
