@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Teste l'installeur Windows (Inno Setup) dans le Bac à sable Windows : installation silencieuse, raccourcis, registre,
   démarrage réduit, tâche planifiée admin, mise à niveau à chaud et désinstallation propre.

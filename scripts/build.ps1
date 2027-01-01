@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Compile, teste et publie Sector en Rust (exécutable natif autonome win-x64, sans runtime .NET ni CRT externe).
 .PARAMETER SkipTests

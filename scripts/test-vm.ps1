@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Lance les tests sur bureau réel dans le Bac à sable Windows (VM jetable), sans rien afficher ni gêner l'utilisateur.
 .DESCRIPTION

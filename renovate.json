@@ -3,13 +3,14 @@
   "extends": ["github>GuloLab/GuloLab//renovate/default"],
   "packageRules": [
     {
-      "description": "Jamais exécuté par la CI",
-      "matchPackageNames": ["coverlet.collector"],
-      "automerge": false
+      "description": "Les projets .NET historiques ne sont plus construits par la CI",
+      "matchManagers": ["nuget"],
+      "enabled": false
     },
     {
-      "description": "Le rendu visuel n'est pas contrôlé par la CI",
-      "matchPackageNames": ["Avalonia*"],
+      "description": "Le rendu visuel WebView2 et les intégrations bureau ne sont pas vérifiés visuellement par la CI",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["wry", "windows", "x11rb", "zbus"],
       "matchUpdateTypes": ["minor"],
       "automerge": false
     }

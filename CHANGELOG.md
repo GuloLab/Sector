@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié — 2.0.0
+## 2.0.0 — 2027-01-01
 
 ### Ajouts
 - **Migration complète en Rust (architecture S2)** : démon résident natif + interface éphémère à la demande (Windows : Win32 + WebView2 via `wry` ; Linux : X11/EWMH via `x11rb`, KWin/GNOME Wayland via `zbus`, fenêtre UI enfant X11 éphémère).
@@ -16,6 +16,7 @@
 - `installer/sector.iss` et `scripts/installer-test.ps1` (intégré à `scripts/test-vm.ps1 -Setup`).
 - `scripts/build.ps1` et `.github/workflows/ci.yml` basculés sur Rust + Inno Setup (les deux zips `Sector` et `SplitScreen` restent produits en `-Release` pour la compatibilité 1.5.0–1.7.0).
 - Les projets `.NET` historiques (`Sector.slnx`, `src/`, `tests/`) sont conservés intacts jusqu'à validation finale des mainteneurs.
+- Alignement de `CLAUDE.md`, `.claude/skills/release/SKILL.md`, `renovate.json` et `.gitattributes` sur Rust ; ajout de `stale.yml` et mesure CPU au repos portée à 20 s dans `caption-test.ps1`.
 
 ## 1.8.1 — 2026-12-22
 

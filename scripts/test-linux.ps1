@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Lance les tests Linux de l'intégration continue sur ce PC, dans WSL : X11 (openbox, xfwm4), KDE Plasma 6 et GNOME.
 .DESCRIPTION

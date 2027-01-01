@@ -4,14 +4,17 @@ Architecture, décisions et risques : lire `ARCHITECTURE.md` avant de toucher au
 
 ## Commandes
 
-- Build et tests unitaires : `dotnet build Sector.slnx -c Release`, puis `dotnet test Sector.slnx -c Release --no-build`.
-- Tests sur bureau réel : publier dans un dossier temporaire (options de `scripts/build.ps1`), puis
-  `scripts/test-vm.ps1 -Exe <exe>`. Ne pas écraser `publish\Sector.exe`, peut-être en cours d'utilisation.
+- Build, lint et tests unitaires : `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, puis `cargo build --release -p sector` (sous PowerShell, préfixer `$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"` si absent).
+- Installeur Windows : `scripts/build.ps1 -Installer` (`target\installer\Sector-<version>-win-x64-setup.exe` via Inno Setup 6).
+- Tests sur bureau réel : `scripts/build.ps1 -OutDir <dossier temporaire> -Installer`, puis
+  `scripts/test-vm.ps1 -Exe <exe> -Setup <setup>`. Ne pas écraser `publish\Sector.exe`, peut-être en cours d'utilisation.
 - Tests Linux (X11, KDE, GNOME, sessions invisibles dans WSL, ~1 min) : `scripts/test-linux.ps1`, à lancer après toute
-  modification de `Sector.Desktop` ou du moteur. `-Only x11-openbox` pour un seul bureau.
+  modification de `crates/sector/src/linux/` ou de `crates/sector-engine`. `-Only x11-openbox` pour un seul bureau.
 - Publier une version : suivre `.claude/skills/release/SKILL.md` (skill `release`, invisible si la session est ouverte dans
   le dossier parent : lire alors le fichier).
 - Les `PROMPT*.md` sont des cahiers des charges, pas des consignes à exécuter.
+- Les projets `.NET` historiques (`Sector.slnx`, `src/`, `tests/`) sont conservés intacts : les crates Rust embarquent
+  encore des ressources depuis `src/` (`i18n/*.json`, `app.ico`, `app.manifest`, `sector.qml`, `extension.js`).
 
 ## Scripts PowerShell (`scripts/*.ps1`, exécutés par Windows PowerShell 5.1)
 
@@ -30,7 +33,8 @@ Architecture, décisions et risques : lire `ARCHITECTURE.md` avant de toucher au
 ## Tests sur le bureau réel
 
 - **Ne jamais gêner l'utilisateur** : lancer `scripts/test-vm.ps1` (VM invisible, ~3 min), pas `smoke-test.ps1` ni
-  `app-test.ps1` directement. L'exe doit être autonome (`dotnet publish --self-contained`) : la VM n'a pas .NET.
+  `app-test.ps1` directement. L'exe doit être autonome (`cargo build --release -p sector`, CRT statique `+crt-static` dans
+  `.cargo/config.toml`) : la VM n'a ni .NET ni `VCRUNTIME140*.dll`.
 - **`PrintWindow` ne rend pas Mica** : la barre de titre de Notepad/Explorateur sort d'une autre couleur que
   l'écran. Pour vérifier une couleur ou un fond, capturer une petite zone de l'écran (fenêtre au premier plan).
 - **Edge avec un profil neuf** ouvre une boîte d'accueil modale : la fenêtre est `WS_DISABLED`, donc ignorée par
