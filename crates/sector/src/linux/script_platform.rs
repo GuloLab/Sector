@@ -11,7 +11,8 @@ use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct WindowState {
     pub i: String,
     pub r: [i32; 4],
@@ -28,7 +29,8 @@ pub struct WindowState {
     pub here: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct ScreenState {
     pub n: String,
     pub m: Option<String>,
@@ -37,7 +39,8 @@ pub struct ScreenState {
     pub p: i32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct DesktopState {
     pub w: Vec<WindowState>,
     pub d: Vec<String>,

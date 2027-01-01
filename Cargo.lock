@@ -2255,8 +2255,11 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 name = "sector"
 version = "2.0.0"
 dependencies = [
+ "async-io",
  "chrono",
+ "event-listener",
  "fast_image_resize",
+ "futures-lite",
  "image",
  "libc",
  "png",

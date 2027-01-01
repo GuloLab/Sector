@@ -60,3 +60,6 @@ winresource = "0.1"
 x11rb = { version = "0.13", features = ["randr", "xinput", "shape", "xkb"] }
 libc = "0.2"
 zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+async-io = "2"
+event-listener = "5"
+futures-lite = "2"

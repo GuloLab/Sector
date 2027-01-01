@@ -1,10 +1,12 @@
 pub mod autostart;
+pub mod dialog;
 pub mod gnome;
 pub mod kwin;
 pub mod script_platform;
 pub mod single_instance;
 pub mod test_window;
 pub mod ui_linux;
+pub mod wayland_keys;
 pub mod x11;
 
 use crate::linux::gnome::GnomePlatform;
@@ -18,7 +20,7 @@ use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 static SIG_WRITE_FD: AtomicI32 = AtomicI32::new(-1);
 
@@ -33,11 +35,11 @@ extern "C" fn on_posix_signal(_sig: libc::c_int) {
     }
 }
 
-fn setup_signal_pipe() -> Result<(i32, i32), String> {
+fn create_nonblocking_pipe() -> Result<(i32, i32), String> {
     let mut fds = [0i32; 2];
     // SAFETY: Appel POSIX pipe avec un tableau valide de 2 descripteurs.
     if unsafe { libc::pipe(fds.as_mut_ptr()) } != 0 {
-        return Err("Impossible de créer le tube de signaux.".to_string());
+        return Err("Impossible de créer le tube interne.".to_string());
     }
     for &fd in &fds {
         // SAFETY: fcntl sur descripteur valide fraîchement créé.
@@ -48,7 +50,23 @@ fn setup_signal_pipe() -> Result<(i32, i32), String> {
             let _ = libc::fcntl(fd, libc::F_SETFD, fd_flags | libc::FD_CLOEXEC);
         }
     }
-    SIG_WRITE_FD.store(fds[1], Ordering::Relaxed);
+    Ok((fds[0], fds[1]))
+}
+
+fn drain_pipe(fd: i32) {
+    let mut buf = [0u8; 64];
+    loop {
+        // SAFETY: Lecture non bloquante sur descripteur de tube valide.
+        let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
+        if n <= 0 {
+            break;
+        }
+    }
+}
+
+fn setup_signal_pipe() -> Result<(i32, i32), String> {
+    let (r, w) = create_nonblocking_pipe()?;
+    SIG_WRITE_FD.store(w, Ordering::Relaxed);
     // SAFETY: Enregistrement de gestionnaires async-signal-safe.
     unsafe {
         let mut sa: libc::sigaction = std::mem::zeroed();
@@ -59,7 +77,7 @@ fn setup_signal_pipe() -> Result<(i32, i32), String> {
             libc::sigaction(sig, &sa, std::ptr::null_mut());
         }
     }
-    Ok((fds[0], fds[1]))
+    Ok((r, w))
 }
 
 struct Options {
@@ -182,6 +200,14 @@ impl LinuxBackend {
         }
     }
 
+    fn compositor_gone(&self) -> bool {
+        match self {
+            LinuxBackend::X11(_) => false,
+            LinuxBackend::KWin(p) => p.compositor_gone(),
+            LinuxBackend::Gnome(p) => p.compositor_gone(),
+        }
+    }
+
     fn shutdown(&mut self) {
         match self {
             LinuxBackend::X11(_) => {}
@@ -288,18 +314,18 @@ fn spawn_ui(child: &mut Option<Child>, config_path: &Path, log_dir: &Path, page:
     }
 }
 
-fn connect_backend() -> Result<LinuxBackend, String> {
+fn connect_backend(wakeup_fd: i32) -> Result<Option<LinuxBackend>, String> {
     if std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland") {
         let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
         if desktop.split(':').any(|d| d.eq_ignore_ascii_case("KDE")) {
-            return KWinPlatform::connect().map(LinuxBackend::KWin);
+            return KWinPlatform::connect(wakeup_fd).map(|p| Some(LinuxBackend::KWin(p)));
         }
         if desktop.split(':').any(|d| d.eq_ignore_ascii_case("GNOME")) {
-            return GnomePlatform::connect().map(LinuxBackend::Gnome);
+            return GnomePlatform::connect(wakeup_fd).map(|opt| opt.map(LinuxBackend::Gnome));
         }
         return Err("Session Wayland non prise en charge (KDE Plasma 6 et GNOME uniquement).".to_string());
     }
-    X11Platform::connect().map(|p| LinuxBackend::X11(Box::new(p)))
+    X11Platform::connect().map(|p| Some(LinuxBackend::X11(Box::new(p))))
 }
 
 pub fn run() -> i32 {
@@ -378,11 +404,36 @@ pub fn run() -> i32 {
         }
     };
 
-    let mut backend = match connect_backend() {
-        Ok(b) => b,
+    let (wake_read_fd, wake_write_fd) = match create_nonblocking_pipe() {
+        Ok(fds) => fds,
+        Err(e) => {
+            Log::error(&e);
+            return 3;
+        }
+    };
+
+    let mut backend = match connect_backend(wake_write_fd) {
+        Ok(Some(b)) => b,
+        Ok(None) => {
+            // SAFETY: Fermeture propre des tubes avant sortie attendue (ex: session GNOME à rouvrir).
+            unsafe {
+                libc::close(wake_read_fd);
+                libc::close(wake_write_fd);
+                libc::close(sig_read_fd);
+                libc::close(sig_write_fd);
+            }
+            Log::info("Arrêt.");
+            return 3;
+        }
         Err(e) => {
             Log::error(&e);
             eprintln!("Sector : {e}");
+            unsafe {
+                libc::close(wake_read_fd);
+                libc::close(wake_write_fd);
+                libc::close(sig_read_fd);
+                libc::close(sig_write_fd);
+            }
             return 3;
         }
     };
@@ -458,29 +509,20 @@ pub fn run() -> i32 {
                 revents: 0,
             },
         ];
-        let is_x11 = if let Some(xfd) = backend.raw_fd() {
-            fds.push(libc::pollfd {
-                fd: xfd,
-                events: libc::POLLIN,
-                revents: 0,
-            });
-            true
-        } else {
-            false
-        };
+        let third_fd = backend.raw_fd().unwrap_or(wake_read_fd);
+        let is_x11 = backend.raw_fd().is_some();
+        fds.push(libc::pollfd {
+            fd: third_fd,
+            events: libc::POLLIN,
+            revents: 0,
+        });
 
         let timeout_ms: i32 = match backend.next_deadline() {
             Some(at) => {
                 let rem = at.saturating_duration_since(Instant::now());
                 rem.as_millis().min(i32::MAX as u128) as i32
             }
-            None => {
-                if is_x11 {
-                    -1
-                } else {
-                    Duration::from_millis(50).as_millis() as i32
-                }
-            }
+            None => -1,
         };
 
         // SAFETY: `fds` est un vecteur valide pendant toute la durée de `poll`.
@@ -499,6 +541,13 @@ pub fn run() -> i32 {
         }
         if is_x11 && (fds[2].revents & (libc::POLLERR | libc::POLLHUP) != 0) {
             Log::info("Serveur X11 fermé.");
+            break;
+        }
+        if !is_x11 && (fds[2].revents & libc::POLLIN != 0) {
+            drain_pipe(wake_read_fd);
+        }
+        if backend.compositor_gone() {
+            Log::info("Compositeur Wayland fermé.");
             break;
         }
 
@@ -561,8 +610,10 @@ pub fn run() -> i32 {
     backend.shutdown();
     let _ = backend.drain_events();
     SIG_WRITE_FD.store(-1, Ordering::Relaxed);
-    // SAFETY: Fermeture des descripteurs du self-pipe.
+    // SAFETY: Fermeture des descripteurs des tubes internes.
     unsafe {
+        libc::close(wake_read_fd);
+        libc::close(wake_write_fd);
         libc::close(sig_read_fd);
         libc::close(sig_write_fd);
     }

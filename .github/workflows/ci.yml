@@ -23,13 +23,10 @@ jobs:
       - name: Compile Windows installer (Inno Setup)
         shell: pwsh
         run: |
-          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
-          if (-not $iscc) {
-            $fallback = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
-            if (Test-Path $fallback) { $iscc = Get-Item $fallback }
-          }
-          if (-not $iscc) { throw 'ISCC.exe introuvable' }
-          & $iscc.FullName installer\sector.iss
+          $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+          $isccPath = if ($cmd) { $cmd.Source } elseif (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe') { 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' } else { $null }
+          if (-not $isccPath) { throw 'ISCC.exe introuvable' }
+          & $isccPath installer\sector.iss
           Get-Item target\release\Sector.exe, target\installer\Sector-*-win-x64-setup.exe | Select-Object Name, Length
 
   linux:
